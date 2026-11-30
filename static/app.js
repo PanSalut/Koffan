@@ -368,7 +368,6 @@ function shoppingList() {
             document.addEventListener('keydown', (e) => {
                 if (!((e.ctrlKey || e.metaKey) && e.key === 'f')) return;
                 if (window.innerWidth <= 768) return;
-                if (this.stats.total <= 5) return;
 
                 const activeEl = document.activeElement;
                 if (activeEl === this.$refs.searchInput) return;

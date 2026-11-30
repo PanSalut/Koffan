@@ -537,6 +537,21 @@
         .drag-drop-target h3 {
             pointer-events: none;
         }
+
+        /* Pendant une recherche, masque la ligne "Acheté (X)" d'une section
+           s'il n'y a aucun item acheté visible (la classe search-active est
+           posée par Alpine sur la racine de la liste, dans list.html). */
+        .search-active .completed-wrapper:not(:has(.completed-items > .shopping-item:not([style*="display: none"]))) {
+            display: none;
+        }
+
+        /* Desktop : la ligne d'ajout n'apparaît que lorsque la recherche
+           contient au moins 2 caractères (classe search-active). Le
+           display:none inline posé quand il n'y a aucune section reste prioritaire. */
+        @media (min-width: 768px) {
+            #desktop-add-form { display: none; }
+            .search-active #desktop-add-form { display: block; }
+        }
     </style>
 
     <!-- Tailwind CSS, prebuilt by `npm run build:css`. It follows the inline

@@ -1,5 +1,5 @@
 {{define "list"}}
-<div x-data="shoppingList()" x-init="init()" x-show="_crudReady || _crudShown" x-cloak @refresh-list.window="refreshList()" class="min-h-screen pb-28 md:pb-8 bg-stone-50 dark:bg-stone-900 transition-colors" data-list-id="{{.List.ID}}" data-show-completed="{{.ShowCompleted}}">
+<div x-data="shoppingList()" x-init="init()" x-show="_crudReady || _crudShown" x-cloak @refresh-list.window="refreshList()" :class="searchQuery && searchQuery.length >= 2 && 'search-active'" class="min-h-screen pb-28 md:pb-8 bg-stone-50 dark:bg-stone-900 transition-colors" data-list-id="{{.List.ID}}" data-show-completed="{{.ShowCompleted}}">
     <div x-show="crudError" x-cloak role="alert" class="mx-auto max-w-4xl p-3 text-sm bg-amber-50 dark:bg-amber-950 text-amber-900 dark:text-amber-100">
         <span x-text="crudError"></span>
         <button @click="crudRetry()" class="underline ml-2" x-text="t('offline.retry')"></button>
@@ -72,6 +72,18 @@
                         </svg>
                     </button>
 
+                    <!-- Manage sections -->
+                    <button
+                        type="button"
+                        @click="showManageSections = true"
+                        class="p-1.5 text-stone-400 hover:text-stone-600 dark:text-stone-500 dark:hover:text-stone-300 rounded-lg transition-colors"
+                        :title="t('sections.manage')"
+                    >
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path>
+                        </svg>
+                    </button>
+
                     <!-- Settings -->
                     <button
                         @click="showSettings = true"
@@ -116,6 +128,18 @@
                         </svg>
                     </button>
 
+                    <!-- Manage sections -->
+                    <button
+                        type="button"
+                        @click="showManageSections = true"
+                        class="p-1.5 text-stone-400 hover:text-stone-600 dark:text-stone-500 dark:hover:text-stone-300 rounded-lg transition-colors"
+                        :title="t('sections.manage')"
+                    >
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path>
+                        </svg>
+                    </button>
+
                     <!-- Settings -->
                     <button
                         @click="showSettings = true"
@@ -140,8 +164,8 @@
         </div>
     </header>
 
-    <!-- Search Bar -->
-    <div class="container mx-auto max-w-4xl px-4 mb-4" x-show="stats.total > 5" x-cloak>
+    <!-- Search Bar (Desktop / Web) -->
+    <div class="hidden md:block container mx-auto max-w-4xl px-4 mb-4">
         <div class="relative">
             <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400 dark:text-stone-500 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
@@ -149,8 +173,13 @@
             <input type="text"
                 x-ref="searchInput"
                 x-model="searchQuery"
+                @input="fetchSuggestions($event.target.value); syncSearchToWhatToBuy($event.target.value)"
                 @input.debounce.150ms="performSearch($event.target.value)"
+                @keydown="handleSuggestionKeydown($event)"
                 @keydown.escape="clearSearch()"
+                @blur="hideSuggestionsDelayed()"
+                @focus="$event.target.value.length >= 2 && fetchSuggestions($event.target.value)"
+                autocomplete="off"
                 :placeholder="t('history.search_placeholder')"
                 class="w-full pl-10 pr-10 py-2.5 text-sm border border-stone-200 dark:border-stone-600 rounded-xl bg-white dark:bg-stone-800 text-stone-800 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:outline-none focus:ring-2 focus:ring-pink-400 focus:border-transparent transition-colors">
             <button
@@ -163,6 +192,22 @@
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
                 </svg>
             </button>
+            <!-- Suggestions dropdown -->
+            <div x-show="showSuggestions && suggestions.length > 0" x-cloak
+                 x-transition:enter="transition ease-out duration-100"
+                 x-transition:enter-start="opacity-0 scale-95"
+                 x-transition:enter-end="opacity-100 scale-100"
+                 class="absolute top-full left-0 right-0 mt-1 bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-lg shadow-lg z-50 max-h-48 overflow-y-auto">
+                <template x-for="(suggestion, index) in suggestions" :key="suggestion.name">
+                    <button type="button"
+                        @mousedown.prevent="selectSuggestion(suggestion, $refs.searchInput, $refs.desktopSectionSelect)"
+                        :class="index === selectedSuggestionIndex ? 'bg-pink-50 dark:bg-pink-900/30' : 'hover:bg-stone-50 dark:hover:bg-stone-700'"
+                        class="w-full text-left px-4 py-2.5 text-sm flex items-center justify-between border-b border-stone-100 dark:border-stone-700 last:border-b-0">
+                        <span x-text="suggestion.name" class="text-stone-700 dark:text-stone-200"></span>
+                        <span class="text-xs text-stone-400 dark:text-stone-500" x-text="suggestion.usage_count + 'x'"></span>
+                    </button>
+                </template>
+            </div>
         </div>
         <p x-show="searchQuery && searchResults.length > 0" x-cloak class="mt-2 text-xs text-stone-500 dark:text-stone-400">
             <span x-text="t('items.search_found')"></span> <span x-text="searchResults.length"></span>
@@ -187,33 +232,9 @@
                         <option value="{{$section.ID}}" {{if eq $index 0}}selected{{end}}>{{$section.Name}}</option>
                         {{end}}
                     </select>
-                    <div class="flex-1 relative">
-                        <input type="text" name="name" id="item-name-input" x-ref="desktopNameInput" :placeholder="t('items.what_to_buy')" maxlength="200" required
-                            @input="fetchSuggestions($event.target.value)"
-                            @keydown="handleSuggestionKeydown($event)"
-                            @blur="hideSuggestionsDelayed()"
-                            @focus="$event.target.value.length >= 2 && fetchSuggestions($event.target.value)"
-                            autocomplete="off"
-                            class="w-full border border-stone-200 dark:border-stone-600 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-pink-400 focus:border-transparent placeholder:text-stone-400 dark:placeholder:text-stone-500 bg-white dark:bg-stone-700 text-stone-800 dark:text-stone-100">
-                        <!-- Suggestions dropdown -->
-                        <div x-show="showSuggestions && suggestions.length > 0" x-cloak
-                             x-transition:enter="transition ease-out duration-100"
-                             x-transition:enter-start="opacity-0 scale-95"
-                             x-transition:enter-end="opacity-100 scale-100"
-                             class="absolute top-full left-0 right-0 mt-1 bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-lg shadow-lg z-50 max-h-48 overflow-y-auto">
-                            <template x-for="(suggestion, index) in suggestions" :key="suggestion.name">
-                                <button type="button"
-                                    @mousedown.prevent="selectSuggestion(suggestion, $refs.desktopNameInput, $refs.desktopSectionSelect)"
-                                    :class="index === selectedSuggestionIndex ? 'bg-pink-50 dark:bg-pink-900/30' : 'hover:bg-stone-50 dark:hover:bg-stone-700'"
-                                    class="w-full text-left px-4 py-2.5 text-sm flex items-center justify-between border-b border-stone-100 dark:border-stone-700 last:border-b-0">
-                                    <span x-text="suggestion.name" class="text-stone-700 dark:text-stone-200"></span>
-                                    <span class="text-xs text-stone-400 dark:text-stone-500" x-text="suggestion.usage_count + 'x'"></span>
-                                </button>
-                            </template>
-                        </div>
-                    </div>
+                    <input type="hidden" name="name" id="item-name-input" x-ref="desktopNameInput" :value="searchQuery">
                     <input type="text" name="description" :placeholder="t('items.note')" maxlength="500"
-                        class="w-48 border border-stone-200 dark:border-stone-600 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-pink-400 focus:border-transparent placeholder:text-stone-400 dark:placeholder:text-stone-500 bg-white dark:bg-stone-700 text-stone-800 dark:text-stone-100">
+                        class="flex-1 min-w-0 border border-stone-200 dark:border-stone-600 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-pink-400 focus:border-transparent placeholder:text-stone-400 dark:placeholder:text-stone-500 bg-white dark:bg-stone-700 text-stone-800 dark:text-stone-100">
                     <div class="flex items-center gap-1.5">
                         <button type="button"
                             @click="addItemQuantity = Math.max(0, addItemQuantity - 1)"
@@ -247,16 +268,6 @@
                     <button type="submit"
                         class="bg-pink-400 hover:bg-pink-500 text-white px-5 py-2.5 rounded-lg text-sm font-medium transition-colors"
                         x-text="t('common.add')">
-                    </button>
-                    <button
-                        type="button"
-                        @click="showManageSections = true"
-                        class="p-2.5 text-stone-400 hover:text-stone-600 dark:text-stone-500 dark:hover:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-700 rounded-lg transition-colors"
-                        :title="t('sections.manage')"
-                    >
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path>
-                        </svg>
                     </button>
                 </form>
             </div>
@@ -304,45 +315,116 @@
         </div>
     </div>
 
-    <!-- Mobile Bottom Navigation Bar -->
-    <div class="md:hidden fixed bottom-6 left-5 right-5 z-40 bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 shadow-xl rounded-2xl safe-area-pb">
-        <div class="flex items-center justify-between px-4 py-3">
-            <!-- Stats -->
-            <div class="flex items-center gap-2">
-                <div class="w-2.5 h-2.5 rounded-full transition-colors"
-                     :class="stats.percentage === 100 ? 'bg-pink-500' : 'bg-pink-400'"></div>
-                <span class="text-sm font-medium text-stone-700 dark:text-stone-200" x-text="stats.completed + '/' + stats.total"></span>
-                <span class="text-sm text-stone-400 dark:text-stone-500" x-text="stats.percentage + '%'"></span>
+
+    <!-- Mobile Bottom Search Bar & Quick Add Template on Empty Search -->
+    <div class="md:hidden fixed bottom-6 left-5 right-5 z-40 safe-area-pb flex flex-col gap-2.5">
+        <!-- Quick Add Product Template when search has no exact match (ignoring accents & case) -->
+        <div x-show="searchQuery && searchQuery.length >= 2 && !hasExactItemMatch(searchQuery, searchResults)"
+             x-cloak
+             x-transition:enter="transition ease-out duration-150"
+             x-transition:enter-start="opacity-0 translate-y-2"
+             x-transition:enter-end="opacity-100 translate-y-0"
+             class="bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 shadow-xl rounded-2xl p-4">
+            <div class="flex items-center justify-between mb-3">
+                <h4 class="text-sm font-semibold text-stone-800 dark:text-stone-100" x-text="t('items.new_product')"></h4>
+                <span class="text-xs text-stone-400 dark:text-stone-500 truncate max-w-[160px]" x-text="searchQuery"></span>
             </div>
+            <form
+                @submit.prevent="$data.submitAddItemFormMobile($el); clearSearch()"
+                class="space-y-3"
+            >
+                <div class="flex gap-2">
+                    <select name="section_id" x-ref="mobileQuickAddSectionSelect" required
+                        class="w-full border border-stone-200 dark:border-stone-600 rounded-lg px-2.5 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-pink-400 bg-stone-50 dark:bg-stone-700 text-stone-800 dark:text-stone-100">
+                        {{range $index, $section := .Sections}}
+                        <option value="{{$section.ID}}" {{if eq $index 0}}selected{{end}}>{{$section.Name}}</option>
+                        {{end}}
+                    </select>
+                    <!-- Le nom du produit est le contenu de la barre de recherche -->
+                    <input type="hidden" name="name" :value="searchQuery">
+                </div>
+                <input type="text" name="description" :placeholder="t('items.note_optional')" maxlength="500"
+                    class="w-full border border-stone-200 dark:border-stone-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-pink-400 bg-white dark:bg-stone-700 text-stone-800 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-1 bg-stone-50 dark:bg-stone-700/60 border border-stone-200 dark:border-stone-600 rounded-lg px-1.5 py-1">
+                        <button type="button"
+                            @click="addItemQuantity = Math.max(0, addItemQuantity - 1)"
+                            :disabled="addItemQuantity <= 0"
+                            :class="addItemQuantity <= 0 ? 'opacity-30 cursor-not-allowed' : 'hover:bg-stone-200 dark:hover:bg-stone-600 active:scale-95'"
+                            class="w-7 h-7 rounded-full bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-600 text-sm font-medium text-stone-700 dark:text-stone-200 transition-all flex items-center justify-center">
+                            &minus;
+                        </button>
+                        <span class="text-sm font-semibold text-stone-800 dark:text-stone-100 w-6 text-center tabular-nums"
+                            x-text="addItemQuantity"></span>
+                        <button type="button"
+                            @click="addItemQuantity = Math.min(999, addItemQuantity + 1)"
+                            :disabled="addItemQuantity >= 999"
+                            :class="addItemQuantity >= 999 ? 'opacity-30 cursor-not-allowed' : 'hover:bg-stone-200 dark:hover:bg-stone-600 active:scale-95'"
+                            class="w-7 h-7 rounded-full bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-600 text-sm font-medium text-stone-700 dark:text-stone-200 transition-all flex items-center justify-center">
+                            +
+                        </button>
+                        <input type="hidden" name="quantity" :value="addItemQuantity">
+                    </div>
+                    <button type="submit"
+                        class="bg-pink-400 hover:bg-pink-500 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors shrink-0"
+                        x-text="t('common.add')">
+                    </button>
+                </div>
+            </form>
+        </div>
 
-            <!-- Actions -->
-            <div class="flex items-center gap-2">
-                <!-- Manage sections -->
+        <!-- Search Bar -->
+        <p x-show="searchQuery && searchResults.length > 0" x-cloak style="margin-bottom: 0.2em;" class="px-2 text-xs text-stone-500 dark:text-stone-400">
+            <span x-text="t('items.search_found')"></span> <span x-text="searchResults.length"></span>
+        </p>
+        <p x-show="searchQuery && searchQuery.length >= 2 && searchResults.length === 0" x-cloak style="margin-bottom: 0.2em;" class="px-2 text-xs text-stone-400 dark:text-stone-500">
+            <span x-text="t('items.search_no_results', {query: searchQuery})"></span>
+        </p>
+        <div class="bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 shadow-xl rounded-2xl p-2">
+            <div class="relative">
+                <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400 dark:text-stone-500 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                </svg>
+                <input type="text"
+                    x-ref="mobileSearchInput"
+                    x-model="searchQuery"
+                    @input="fetchSuggestions($event.target.value)"
+                    @input.debounce.150ms="performSearch($event.target.value)"
+                    @keydown.escape="clearSearch()"
+                    @blur="hideSuggestionsDelayed()"
+                    @focus="$event.target.value.length >= 2 && fetchSuggestions($event.target.value)"
+                    autocomplete="off"
+                    :placeholder="t('history.search_placeholder')"
+                    class="w-full pl-10 pr-10 py-2 text-sm border border-stone-200 dark:border-stone-600 rounded-xl bg-stone-50 dark:bg-stone-700/60 text-stone-800 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:outline-none focus:ring-2 focus:ring-pink-400 focus:border-transparent transition-colors">
                 <button
-                    @click="showManageSections = true"
-                    class="w-10 h-10 rounded-xl flex items-center justify-center transition-colors"
-                    :class="isOnline ? 'bg-stone-100 dark:bg-stone-700 text-stone-600 dark:text-stone-300 hover:bg-stone-200 dark:hover:bg-stone-600' : 'bg-stone-50 dark:bg-stone-800 text-stone-300 dark:text-stone-600'"
+                    x-show="searchQuery"
+                    x-cloak
+                    @click="clearSearch()"
+                    class="absolute right-3 top-1/2 -translate-y-1/2 p-0.5 text-stone-400 hover:text-stone-600 dark:text-stone-500 dark:hover:text-stone-300 transition-colors"
                 >
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path>
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
                     </svg>
                 </button>
-
-                <!-- Add product FAB -->
-                <button
-                    id="mobile-add-item-btn"
-                    @click="showAddItem = true"
-                    class="w-12 h-12 bg-pink-400 hover:bg-pink-500 text-white rounded-xl shadow-lg flex items-center justify-center active:scale-95 transition-transform"
-                    {{if not .Sections}}style="display:none"{{end}}
-                >
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
-                    </svg>
-                </button>
+                <!-- Autocomplete suggestions (open upward, the search bar is at the bottom) -->
+                <div x-show="showSuggestions && suggestions.length > 0" x-cloak
+                     x-transition:enter="transition ease-out duration-100"
+                     x-transition:enter-start="opacity-0 translate-y-1"
+                     x-transition:enter-end="opacity-100 translate-y-0"
+                     style="bottom: 100%; margin-bottom: 0.5rem;"
+                     class="absolute left-0 right-0 bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl shadow-xl z-50 max-h-48 overflow-y-auto">
+                    <template x-for="suggestion in suggestions" :key="suggestion.name">
+                        <button type="button"
+                            @mousedown.prevent="selectSuggestion(suggestion, $refs.mobileSearchInput, $refs.mobileQuickAddSectionSelect); searchQuery = suggestion.name; performSearch(suggestion.name)"
+                            class="w-full text-left px-4 py-2.5 text-sm flex items-center justify-between border-b border-stone-100 dark:border-stone-700 last:border-b-0 hover:bg-stone-50 dark:hover:bg-stone-700">
+                            <span x-text="suggestion.name" class="text-stone-700 dark:text-stone-200"></span>
+                            <span class="text-xs text-stone-400 dark:text-stone-500" x-text="suggestion.usage_count + 'x'"></span>
+                        </button>
+                    </template>
+                </div>
             </div>
         </div>
     </div>
-
 
     <!-- Mobile Add Item Modal -->
     <div x-show="showAddItem" x-cloak class="fixed inset-0 z-50 flex items-end md:items-center justify-center">
@@ -1183,5 +1265,843 @@ function clearFormKeepSection(form) {
 
     requestAnimationFrame(() => nameInput.focus());
 }
+
+// Normalize string by removing diacritics (accents) and lowercasing/trimming
+function normalizeForExactMatch(str) {
+    if (!str) return '';
+    return str
+        .toString()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .trim()
+        .replace(/\s+/g, ' ');
+}
+
+// Check if the search query matches at least one item in searchResults or DOM
+// ignoring accents, case, and extra whitespace.
+function hasExactItemMatch(query, searchResults) {
+    const normQuery = normalizeForExactMatch(query);
+    if (!normQuery) return false;
+
+    if (Array.isArray(searchResults)) {
+        const foundInResults = searchResults.some((item) => {
+            const name = typeof item === 'string' ? item : (item && (item.name || item.title || item.label));
+            return name && normalizeForExactMatch(name) === normQuery;
+        });
+        if (foundInResults) return true;
+    }
+
+    const container = document.getElementById('sections-list');
+    if (container) {
+        const candidates = container.querySelectorAll('[data-item-name], .item-name, li, .flex.items-center');
+        for (const el of candidates) {
+            const attrName = el.getAttribute('data-item-name');
+            if (attrName && normalizeForExactMatch(attrName) === normQuery) {
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
+// Synchronize desktop search bar input in real time with the hidden item name field for form submission
+function syncSearchToWhatToBuy(query) {
+    const nextValue = query ?? '';
+    const whatToBuyInput = document.getElementById('item-name-input');
+    if (whatToBuyInput && whatToBuyInput.value !== nextValue) {
+        whatToBuyInput.value = nextValue;
+    }
+    const form = document.getElementById('add-item-form');
+    const hiddenName = form ? form.querySelector('input[name="name"]') : null;
+    if (hiddenName && hiddenName.value !== nextValue) {
+        hiddenName.value = nextValue;
+    }
+}
+
+// Keep hidden name field synced right before desktop add-item-form submits
+document.addEventListener('submit', function (event) {
+    const form = event.target;
+    if (form && form.id === 'add-item-form') {
+        const searchInput = document.querySelector('input[x-ref="searchInput"]') || document.querySelector('input[x-model="searchQuery"]');
+        const val = searchInput ? searchInput.value : '';
+        syncSearchToWhatToBuy(val);
+    }
+}, true);
+
+// Definitive controller for "Acheté" zones (built on v29):
+// - "Acheté" zone headers (e.g. "> Acheté (2)") stay visible at all times.
+// - At page load (with empty search), all bought zones start collapsed by default.
+// - Clicking the "show/hide completed" button never hides the "Acheté" zones globally;
+//   instead, if all zones are expanded it collapses all of them, and if at least one
+//   zone is collapsed it expands all of them.
+// - Typing >= 1 character in search expands all bought zones; clearing search collapses all bought zones.
+// - Clicking an individual zone header (">") toggles that single zone via Alpine's native handler
+//   without colliding with programmatic state.
+(function () {
+    const BOUGHT_RE = /\b(achete|achetes|bought|completed|termine|termines)\b/i;
+
+    function normalizeText(str) {
+        return (str || '')
+            .toString()
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .replace(/\s+/g, ' ')
+            .trim();
+    }
+
+    function isBoughtLabel(el) {
+        if (!el || el.children.length > 6) return false;
+        const txt = normalizeText(el.textContent);
+        if (!txt || txt.length > 60) return false;
+        return BOUGHT_RE.test(txt);
+    }
+
+    function getAlpineScope(el) {
+        if (!el || !window.Alpine || typeof window.Alpine.$data !== 'function') return null;
+        let curr = el;
+        while (curr && curr !== document.body) {
+            if (curr._x_dataStack && curr._x_dataStack.length) {
+                try {
+                    return window.Alpine.$data(curr);
+                } catch (_) {}
+            }
+            curr = curr.parentElement;
+        }
+        return null;
+    }
+
+    function getRootScope() {
+        const rootListEl = document.querySelector('[x-data*="shoppingList"]');
+        return rootListEl ? getAlpineScope(rootListEl) : null;
+    }
+
+    function findToggleEl(labelEl) {
+        if (!labelEl) return null;
+        return (
+            labelEl.closest('button, [role="button"], summary, [aria-expanded]') ||
+            labelEl.querySelector('button, [role="button"], [aria-expanded]') ||
+            labelEl
+        );
+    }
+
+    function findBodyEl(labelEl, toggleEl) {
+        const details = (toggleEl && toggleEl.closest('details')) || (labelEl && labelEl.closest('details'));
+        if (details) {
+            return { type: 'details', el: details };
+        }
+
+        const controlsId = toggleEl && toggleEl.getAttribute && toggleEl.getAttribute('aria-controls');
+        if (controlsId) {
+            const target = document.getElementById(controlsId);
+            if (target) return { type: 'panel', el: target };
+        }
+
+        const anchor = toggleEl || labelEl;
+        const row = (anchor && anchor.closest('button, [role="button"], .flex.items-center, header')) || anchor;
+        if (row && row.nextElementSibling) {
+            return { type: 'panel', el: row.nextElementSibling };
+        }
+
+        const parent = anchor && anchor.parentElement;
+        if (parent) {
+            for (const child of Array.from(parent.children)) {
+                if (child !== anchor && child !== labelEl && !child.contains(anchor) && !isBoughtLabel(child)) {
+                    return { type: 'panel', el: child };
+                }
+            }
+        }
+
+        return { type: 'panel', el: null };
+    }
+
+    function ensureHeaderVisible(zone) {
+        for (const node of [zone.labelEl, zone.toggleEl]) {
+            if (!node) continue;
+            node.removeAttribute('hidden');
+            node.classList.remove('hidden', 'invisible', 'opacity-0');
+            if (node.style && node.style.display === 'none') {
+                node.style.display = '';
+            }
+        }
+    }
+
+    // Resolve the local Alpine boolean controlling this zone by reading its x-show / @click expressions
+    function resolveLocalAlpineState(zone) {
+        const rootScope = getRootScope();
+        const scope = getAlpineScope(zone.body.el) || getAlpineScope(zone.toggleEl);
+        if (!scope || scope === rootScope) return null;
+
+        const xShow = zone.body.el && zone.body.el.getAttribute ? (zone.body.el.getAttribute('x-show') || '').trim() : '';
+        if (xShow) {
+            const directMatch = xShow.match(/^(!)?\s*([a-zA-Z_$][\w$]*)$/);
+            if (directMatch && typeof scope[directMatch[2]] === 'boolean') {
+                return { scope, key: directMatch[2], inverted: Boolean(directMatch[1]) };
+            }
+        }
+
+        const clickExpr =
+            zone.toggleEl && zone.toggleEl.getAttribute
+                ? (zone.toggleEl.getAttribute('@click') || zone.toggleEl.getAttribute('x-on:click') || '').trim()
+                : '';
+        if (clickExpr) {
+            const toggleMatch = clickExpr.match(/([a-zA-Z_$][\w$]*)\s*=\s*!\s*\1\b/);
+            if (toggleMatch && typeof scope[toggleMatch[1]] === 'boolean') {
+                const inverted = new RegExp('!\\s*' + toggleMatch[1] + '\\b').test(xShow);
+                return { scope, key: toggleMatch[1], inverted };
+            }
+        }
+
+        for (const key of ['completedOpen', 'isCompletedOpen', 'openCompleted', 'showBought', 'boughtOpen', 'open', 'expanded', 'isOpen']) {
+            if (typeof scope[key] === 'boolean') return { scope, key, inverted: false };
+        }
+        for (const key of ['collapsed', 'isCollapsed']) {
+            if (typeof scope[key] === 'boolean') return { scope, key, inverted: true };
+        }
+
+        return null;
+    }
+
+    function isZoneExpanded(zone) {
+        const { toggleEl, body } = zone;
+
+        if (body.type === 'details' && body.el) {
+            return Boolean(body.el.open);
+        }
+
+        const localState = resolveLocalAlpineState(zone);
+        if (localState) {
+            const val = localState.scope[localState.key];
+            return localState.inverted ? !val : val;
+        }
+
+        if (toggleEl && toggleEl.hasAttribute('aria-expanded')) {
+            const attr = toggleEl.getAttribute('aria-expanded');
+            if (attr === 'true') return true;
+            if (attr === 'false') return false;
+        }
+
+        if (body.el) {
+            if (body.el.hasAttribute('hidden') || body.el.classList.contains('hidden')) {
+                return false;
+            }
+            const style = window.getComputedStyle(body.el);
+            if (style.display === 'none' || style.visibility === 'hidden') {
+                return false;
+            }
+            return true;
+        }
+
+        return true;
+    }
+
+    function setZoneExpanded(zone, expand) {
+        const desired = Boolean(expand);
+        ensureHeaderVisible(zone);
+        const { toggleEl, body } = zone;
+
+        if (body.type === 'details' && body.el) {
+            body.el.open = desired;
+            ensureHeaderVisible(zone);
+            return;
+        }
+
+        const localState = resolveLocalAlpineState(zone);
+        if (localState) {
+            // Clean any stale inline/class overrides so Alpine x-show controls visibility cleanly
+            if (body.el) {
+                body.el.removeAttribute('hidden');
+                body.el.classList.remove('hidden');
+            }
+            localState.scope[localState.key] = localState.inverted ? !desired : desired;
+            if (toggleEl && toggleEl.hasAttribute('aria-expanded')) {
+                toggleEl.setAttribute('aria-expanded', desired ? 'true' : 'false');
+            }
+            ensureHeaderVisible(zone);
+            return;
+        }
+
+        // Non-Alpine zone: only click native toggle once if state differs, otherwise manage DOM directly
+        if (isZoneExpanded(zone) !== desired && toggleEl && typeof toggleEl.click === 'function') {
+            const hasNativeHandler =
+                toggleEl.hasAttribute('@click') ||
+                toggleEl.hasAttribute('x-on:click') ||
+                toggleEl.hasAttribute('onclick');
+            if (hasNativeHandler) {
+                toggleEl.click();
+                ensureHeaderVisible(zone);
+                return;
+            }
+        }
+
+        if (toggleEl && toggleEl.hasAttribute('aria-expanded')) {
+            toggleEl.setAttribute('aria-expanded', desired ? 'true' : 'false');
+        }
+
+        if (body.el) {
+            if (desired) {
+                body.el.removeAttribute('hidden');
+                body.el.classList.remove('hidden');
+                if (body.el.style) {
+                    body.el.style.removeProperty('display');
+                    body.el.style.removeProperty('visibility');
+                }
+            } else {
+                body.el.classList.add('hidden');
+                if (body.el.style) {
+                    body.el.style.display = 'none';
+                }
+            }
+        }
+
+        ensureHeaderVisible(zone);
+    }
+
+    function collectBoughtZones() {
+        const root = document.getElementById('sections-list') || document;
+        const nodes = Array.from(root.querySelectorAll('button, [role="button"], summary, div, span, p, h2, h3, h4'));
+        const seen = new Set();
+        const zones = [];
+
+        for (const el of nodes) {
+            if (!isBoughtLabel(el)) continue;
+
+            const hasChildBought = Array.from(el.querySelectorAll('*')).some((child) => isBoughtLabel(child));
+            if (hasChildBought) continue;
+
+            const toggleEl = findToggleEl(el);
+            const key = toggleEl || el;
+            if (seen.has(key)) continue;
+            seen.add(key);
+
+            const body = findBodyEl(el, toggleEl);
+            zones.push({ labelEl: el, toggleEl, body });
+        }
+
+        return zones;
+    }
+
+    function getToggleButtons() {
+        return Array.from(document.querySelectorAll('button')).filter((btn) => {
+            const clickAttr = btn.getAttribute('@click') || btn.getAttribute('x-on:click') || '';
+            return clickAttr.includes('toggleShowCompleted');
+        });
+    }
+
+    function syncButtonsState() {
+        const zones = collectBoughtZones();
+        const allExpanded = zones.length > 0 && zones.every((z) => isZoneExpanded(z));
+        const title = allExpanded
+            ? 'Réduire toutes les zones achetées'
+            : 'Développer toutes les zones achetées';
+
+        getToggleButtons().forEach((btn) => {
+            btn.setAttribute('aria-pressed', allExpanded ? 'true' : 'false');
+            btn.setAttribute('title', title);
+            btn.setAttribute('aria-label', title);
+        });
+    }
+
+    function setAllBoughtZones(expand) {
+        const zones = collectBoughtZones();
+        zones.forEach(ensureHeaderVisible);
+        if (!zones.length) return;
+
+        zones.forEach((z) => setZoneExpanded(z, Boolean(expand)));
+
+        requestAnimationFrame(() => {
+            collectBoughtZones().forEach(ensureHeaderVisible);
+            syncButtonsState();
+        });
+    }
+
+    let lastSearchHasText = null;
+    function applyBoughtStateFromSearchQuery(rawQuery, force) {
+        const hasText = String(rawQuery || '').length >= 1;
+        if (!force && lastSearchHasText === hasText) return;
+        lastSearchHasText = hasText;
+        setAllBoughtZones(hasText);
+    }
+
+    function scheduleSearchBoughtSync() {
+        const getVal = () => {
+            const inputs = Array.from(document.querySelectorAll('input[x-model="searchQuery"]'));
+            const active = inputs.find((el) => el.offsetParent !== null) || inputs[0];
+            return active ? active.value : '';
+        };
+        const run = () => applyBoughtStateFromSearchQuery(getVal(), true);
+        run();
+        requestAnimationFrame(run);
+        setTimeout(run, 100);
+    }
+
+    function toggleAllBoughtZones() {
+        const zones = collectBoughtZones();
+        zones.forEach(ensureHeaderVisible);
+        if (!zones.length) return;
+
+        // If ALL bought zones are expanded -> collapse ALL.
+        // If AT LEAST ONE is collapsed -> expand ALL.
+        const allExpanded = zones.every((z) => isZoneExpanded(z));
+        const nextExpand = !allExpanded;
+
+        zones.forEach((z) => setZoneExpanded(z, nextExpand));
+
+        requestAnimationFrame(() => {
+            collectBoughtZones().forEach(ensureHeaderVisible);
+            syncButtonsState();
+        });
+    }
+
+    // Override shoppingList.prototype.toggleShowCompleted if exposed globally so Alpine calls it safely
+    function patchShoppingListMethod() {
+        if (typeof window.shoppingList === 'function' && window.shoppingList.prototype) {
+            window.shoppingList.prototype.toggleShowCompleted = function () {
+                this.showCompleted = true;
+                toggleAllBoughtZones();
+            };
+        }
+        const rootScope = getRootScope();
+        if (rootScope && typeof rootScope.toggleShowCompleted === 'function') {
+            rootScope.showCompleted = true;
+            rootScope.toggleShowCompleted = function () {
+                this.showCompleted = true;
+                toggleAllBoughtZones();
+            };
+        }
+    }
+
+    function bindCaptureListeners() {
+        getToggleButtons().forEach((btn) => {
+            if (btn.dataset.definitiveBoughtBound === '1') return;
+            btn.dataset.definitiveBoughtBound = '1';
+
+            btn.addEventListener(
+                'click',
+                function (event) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    if (typeof event.stopImmediatePropagation === 'function') {
+                        event.stopImmediatePropagation();
+                    }
+                    patchShoppingListMethod();
+                    toggleAllBoughtZones();
+                },
+                true
+            );
+        });
+
+        // When user clicks an individual bought-zone header (">"), let Alpine handle the toggle
+        // natively and simply resync the global eye button state on the next frame.
+        if (document.body && document.body.dataset.boughtZoneResyncBound !== '1') {
+            document.body.dataset.boughtZoneResyncBound = '1';
+            document.addEventListener(
+                'click',
+                function (event) {
+                    const sectionsRoot = document.getElementById('sections-list');
+                    if (!sectionsRoot || !sectionsRoot.contains(event.target)) return;
+                    requestAnimationFrame(() => {
+                        collectBoughtZones().forEach(ensureHeaderVisible);
+                        syncButtonsState();
+                    });
+                },
+                false
+            );
+        }
+    }
+
+    function bindSearchBoughtListeners() {
+        if (document.body && document.body.dataset.searchBoughtBound === '1') return;
+        if (document.body) document.body.dataset.searchBoughtBound = '1';
+
+        document.addEventListener('input', (event) => {
+            const target = event.target;
+            if (target && target.matches('input[x-model="searchQuery"]')) {
+                applyBoughtStateFromSearchQuery(target.value, false);
+            }
+        });
+
+        document.addEventListener(
+            'click',
+            (event) => {
+                const btn = event.target && event.target.closest && event.target.closest('button');
+                if (!btn) return;
+                const clickAttr = (btn.getAttribute('@click') || btn.getAttribute('x-on:click') || '').trim();
+                const inSearchBox = Boolean(btn.closest('.relative')?.querySelector('input[x-model="searchQuery"]'));
+                if (clickAttr.includes('clearSearch') || inSearchBox) {
+                    applyBoughtStateFromSearchQuery('', false);
+                }
+            },
+            true
+        );
+
+        const rootScope = getRootScope();
+        if (rootScope && typeof rootScope.$watch === 'function' && !rootScope._boughtSearchWatched) {
+            rootScope._boughtSearchWatched = true;
+            try {
+                rootScope.$watch('searchQuery', (val) => {
+                    applyBoughtStateFromSearchQuery(val, false);
+                });
+            } catch (_) {}
+        }
+    }
+
+    function boot() {
+        patchShoppingListMethod();
+        bindCaptureListeners();
+        bindSearchBoughtListeners();
+        collectBoughtZones().forEach(ensureHeaderVisible);
+        syncButtonsState();
+        scheduleSearchBoughtSync();
+    }
+
+    document.addEventListener('alpine:init', patchShoppingListMethod);
+    document.addEventListener('alpine:initialized', boot);
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', () => {
+            boot();
+            setTimeout(boot, 100);
+            setTimeout(boot, 350);
+        });
+    } else {
+        boot();
+        setTimeout(boot, 100);
+        setTimeout(boot, 350);
+    }
+})();
+
+// Clear product name input in the add bar whenever the search clear ("X") button is clicked
+(function () {
+    function clearAddProductInput() {
+        const inputs = Array.from(
+            document.querySelectorAll('#item-name-input, #add-item-form input[name="name"], input[name="name"]')
+        );
+        const seen = new Set();
+
+        inputs.forEach((input) => {
+            if (!input || seen.has(input)) return;
+            seen.add(input);
+            if (input.value !== '') {
+                input.value = '';
+                input.dispatchEvent(new Event('input', { bubbles: true }));
+                input.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+        });
+    }
+
+    function patchClearSearchMethod() {
+        if (typeof window.shoppingList === 'function' && window.shoppingList.prototype) {
+            const origProtoClear = window.shoppingList.prototype.clearSearch;
+            if (typeof origProtoClear === 'function' && !origProtoClear._clearsAddInput) {
+                const wrappedProto = function (...args) {
+                    const res = origProtoClear.apply(this, args);
+                    clearAddProductInput();
+                    return res;
+                };
+                wrappedProto._clearsAddInput = true;
+                window.shoppingList.prototype.clearSearch = wrappedProto;
+            }
+        }
+
+        const rootListEl = document.querySelector('[x-data*="shoppingList"]');
+        if (rootListEl && window.Alpine && typeof window.Alpine.$data === 'function') {
+            try {
+                const scope = window.Alpine.$data(rootListEl);
+                if (scope && typeof scope.clearSearch === 'function' && !scope.clearSearch._clearsAddInput) {
+                    const origScopeClear = scope.clearSearch;
+                    const wrappedScope = function (...args) {
+                        const res = origScopeClear.apply(this, args);
+                        clearAddProductInput();
+                        return res;
+                    };
+                    wrappedScope._clearsAddInput = true;
+                    scope.clearSearch = wrappedScope;
+                }
+            } catch (_) {}
+        }
+    }
+
+    function isSearchClearButton(target) {
+        if (!target || typeof target.closest !== 'function') return false;
+        const btn = target.closest('button');
+        if (!btn) return false;
+
+        const clickAttr = (btn.getAttribute('@click') || btn.getAttribute('x-on:click') || '').trim();
+        if (clickAttr.includes('clearSearch')) return true;
+
+        // Also match a clear ("X") button inside a search wrapper that contains an input[x-model="searchQuery"]
+        const wrapper = btn.closest('.relative');
+        if (wrapper && wrapper.querySelector('input[x-model="searchQuery"]')) {
+            return true;
+        }
+        return false;
+    }
+
+    document.addEventListener(
+        'click',
+        function (event) {
+            if (isSearchClearButton(event.target)) {
+                patchClearSearchMethod();
+                clearAddProductInput();
+                requestAnimationFrame(clearAddProductInput);
+                setTimeout(clearAddProductInput, 50);
+            }
+        },
+        true
+    );
+
+    document.addEventListener('alpine:init', patchClearSearchMethod);
+    document.addEventListener('alpine:initialized', patchClearSearchMethod);
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', patchClearSearchMethod);
+    } else {
+        patchClearSearchMethod();
+    }
+})();
+
+// Exclude products already present in the current list (bought or not) from autocomplete suggestions
+(function () {
+    function normalizeProductName(str) {
+        if (!str) return '';
+        return str
+            .toString()
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase()
+            .trim()
+            .replace(/\s+/g, ' ');
+    }
+
+    function getShoppingListScope() {
+        const root = document.querySelector('[x-data*="shoppingList"]');
+        if (!root || !window.Alpine || typeof window.Alpine.$data !== 'function') return null;
+        try {
+            return window.Alpine.$data(root);
+        } catch (_) {
+            return null;
+        }
+    }
+
+    function isBoughtOrSectionHeaderText(normText) {
+        if (!normText) return true;
+        if (/^(achete|achetes|bought|completed|termine|termines)(\s*\(\d+\))?$/i.test(normText)) {
+            return true;
+        }
+        if (/^>\s*(achete|achetes|bought|completed|termine|termines)/i.test(normText)) {
+            return true;
+        }
+        return false;
+    }
+
+    function collectListProductNames() {
+        const names = new Set();
+
+        const sectionsRoot = document.getElementById('sections-list');
+        if (sectionsRoot) {
+            // 1. Explicit data attributes on item elements
+            const attrEls = sectionsRoot.querySelectorAll('[data-item-name], [data-name], [data-product-name]');
+            attrEls.forEach((el) => {
+                const raw =
+                    el.getAttribute('data-item-name') ||
+                    el.getAttribute('data-name') ||
+                    el.getAttribute('data-product-name') ||
+                    '';
+                const norm = normalizeProductName(raw);
+                if (norm && !isBoughtOrSectionHeaderText(norm)) {
+                    names.add(norm);
+                }
+            });
+
+            // 2. Item rows / list items / item labels inside sections
+            const rowSelectors = [
+                '[data-item-id]',
+                '.item-row',
+                '.shopping-item',
+                'li[data-id]',
+                'li'
+            ];
+            const seenRows = new Set();
+            rowSelectors.forEach((sel) => {
+                sectionsRoot.querySelectorAll(sel).forEach((row) => {
+                    if (seenRows.has(row)) return;
+                    // Avoid treating the whole #sections-list or a section card as a single item row
+                    if (row.id === 'sections-list' || row.hasAttribute('data-section-id')) return;
+                    seenRows.add(row);
+
+                    const nameChild = row.querySelector('[data-item-name], .item-name, [x-text*="item.name"], [x-text*="name"]');
+                    const rawName = nameChild ? nameChild.textContent : row.textContent;
+                    const norm = normalizeProductName(rawName);
+                    if (norm && norm.length <= 200 && !isBoughtOrSectionHeaderText(norm)) {
+                        names.add(norm);
+                    }
+                });
+            });
+        }
+
+        // 3. Also check any item collections on the Alpine component scope if present
+        const scope = getShoppingListScope();
+        if (scope && typeof scope === 'object') {
+            for (const key of ['items', 'allItems', 'listItems']) {
+                if (Array.isArray(scope[key])) {
+                    scope[key].forEach((entry) => {
+                        const candidate = typeof entry === 'string' ? entry : (entry && (entry.name || entry.title || entry.label));
+                        const norm = normalizeProductName(candidate);
+                        if (norm && !isBoughtOrSectionHeaderText(norm)) {
+                            names.add(norm);
+                        }
+                    });
+                }
+            }
+        }
+
+        return names;
+    }
+
+    function filterScopeSuggestions(scope) {
+        if (!scope || !Array.isArray(scope.suggestions)) return;
+        const existingNames = collectListProductNames();
+        if (!existingNames.size) return;
+
+        const filtered = scope.suggestions.filter((sugg) => {
+            const rawName = typeof sugg === 'string' ? sugg : (sugg && (sugg.name || sugg.title || sugg.label || ''));
+            const norm = normalizeProductName(rawName);
+            if (!norm) return true;
+            return !existingNames.has(norm);
+        });
+
+        if (filtered.length !== scope.suggestions.length) {
+            scope.suggestions = filtered;
+        }
+    }
+
+    function hookAutocompleteFiltering() {
+        if (typeof window.shoppingList === 'function' && window.shoppingList.prototype) {
+            const origFetch = window.shoppingList.prototype.fetchSuggestions;
+            if (typeof origFetch === 'function' && !origFetch._filtersExistingListItems) {
+                const wrappedFetch = function (...args) {
+                    const res = origFetch.apply(this, args);
+                    const self = this;
+                    const applyFilter = () => filterScopeSuggestions(self);
+                    applyFilter();
+                    requestAnimationFrame(applyFilter);
+                    setTimeout(applyFilter, 120);
+                    setTimeout(applyFilter, 300);
+                    if (res && typeof res.then === 'function') {
+                        res.then(applyFilter).catch(() => {});
+                    }
+                    return res;
+                };
+                wrappedFetch._filtersExistingListItems = true;
+                window.shoppingList.prototype.fetchSuggestions = wrappedFetch;
+            }
+        }
+
+        const scope = getShoppingListScope();
+        if (scope) {
+            if (typeof scope.fetchSuggestions === 'function' && !scope.fetchSuggestions._filtersExistingListItems) {
+                const origScopeFetch = scope.fetchSuggestions;
+                const wrappedScopeFetch = function (...args) {
+                    const res = origScopeFetch.apply(this, args);
+                    const applyFilter = () => filterScopeSuggestions(this);
+                    applyFilter();
+                    requestAnimationFrame(applyFilter);
+                    setTimeout(applyFilter, 120);
+                    setTimeout(applyFilter, 300);
+                    if (res && typeof res.then === 'function') {
+                        res.then(applyFilter).catch(() => {});
+                    }
+                    return res;
+                };
+                wrappedScopeFetch._filtersExistingListItems = true;
+                scope.fetchSuggestions = wrappedScopeFetch;
+            }
+
+            if (typeof scope.$watch === 'function' && !scope._suggestionsWatched) {
+                scope._suggestionsWatched = true;
+                try {
+                    scope.$watch('suggestions', () => {
+                        filterScopeSuggestions(scope);
+                    });
+                } catch (_) {}
+            }
+
+            filterScopeSuggestions(scope);
+        }
+    }
+
+    document.addEventListener('input', (e) => {
+        if (e.target && e.target.matches('#item-name-input, #add-item-form input[name="name"], input[name="name"]')) {
+            hookAutocompleteFiltering();
+            const scope = getShoppingListScope();
+            filterScopeSuggestions(scope);
+            setTimeout(() => filterScopeSuggestions(getShoppingListScope()), 150);
+            setTimeout(() => filterScopeSuggestions(getShoppingListScope()), 350);
+        }
+    });
+
+    document.addEventListener('alpine:init', hookAutocompleteFiltering);
+    document.addEventListener('alpine:initialized', hookAutocompleteFiltering);
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', () => {
+            hookAutocompleteFiltering();
+            setTimeout(hookAutocompleteFiltering, 150);
+        });
+    } else {
+        hookAutocompleteFiltering();
+        setTimeout(hookAutocompleteFiltering, 150);
+    }
+})();
+
+// Automatically clear search box after submitting the "Ajouter" ("Add") form
+(function () {
+    function clearSearchInputsAfterSubmit() {
+        const searchInputs = Array.from(
+            document.querySelectorAll('input[x-model="searchQuery"]')
+        );
+        const seen = new Set();
+
+        searchInputs.forEach((input) => {
+            if (!input || seen.has(input)) return;
+            seen.add(input);
+            if (input.value !== '') {
+                input.value = '';
+                input.dispatchEvent(new Event('input', { bubbles: true }));
+                input.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+        });
+
+        const root = document.querySelector('[x-data*="shoppingList"]');
+        if (root && window.Alpine && typeof window.Alpine.$data === 'function') {
+            try {
+                const scope = window.Alpine.$data(root);
+                if (scope) {
+                    if (typeof scope.searchQuery === 'string' && scope.searchQuery !== '') {
+                        scope.searchQuery = '';
+                    }
+                    if (Array.isArray(scope.searchResults) && scope.searchResults.length > 0) {
+                        scope.searchResults = [];
+                    }
+                }
+            } catch (_) {}
+        }
+    }
+
+    document.addEventListener(
+        'submit',
+        function (event) {
+            const form = event.target;
+            if (form && (form.id === 'add-item-form' || form.querySelector('input[name="name"]'))) {
+                setTimeout(clearSearchInputsAfterSubmit, 0);
+                requestAnimationFrame(clearSearchInputsAfterSubmit);
+                setTimeout(clearSearchInputsAfterSubmit, 80);
+            }
+        },
+        false
+    );
+})();
 </script>
 {{end}}

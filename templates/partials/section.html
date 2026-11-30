@@ -180,10 +180,13 @@
         {{end}}
     </div>
 
-    <!-- Completed Items - Always rendered, hidden when empty -->
+    <!-- Completed Items - Always rendered, hidden when empty.
+         Pendant une recherche (>= 2 caractères), la classe "search-active" est posée par Alpine ;
+         la règle CSS de layout.html masque alors le bloc s'il ne contient aucun item visible. -->
     {{if .ShowCompleted}}
     <div class="border-t border-stone-100 dark:border-stone-700 bg-stone-50/50 dark:bg-stone-900/50 rounded-b-xl completed-wrapper"
          {{if eq $completedItems 0}}style="display:none"{{end}}
+         :class="searchQuery && searchQuery.length >= 2 && 'search-active'"
          x-data="{ open: false, init() { try { const s = localStorage.getItem('completedSections'); if (s) { this.open = JSON.parse(s)['section-{{.Section.ID}}'] || false; } } catch(e) {} } }">
         <button
             @click="open = !open; try { let s = JSON.parse(localStorage.getItem('completedSections') || '{}'); s['section-{{.Section.ID}}'] = open; localStorage.setItem('completedSections', JSON.stringify(s)); } catch(e) {}"
