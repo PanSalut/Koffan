@@ -111,7 +111,7 @@ test('section filters its own items, separates completion states and retains hid
     assert.ok(html.indexOf('id="item-8"') > html.indexOf('completed-wrapper'));
     assert.doesNotMatch(html, /id="item-9"/);
     assert.match(html, /crudUpdateSection\(-2,editName\)/);
-    assert.match(html, /submitQuickAdd\(-2\)/);
+    assert.doesNotMatch(html, /quick.?add/i);
     assert.match(html, /toggleAllItems\(-2\)/);
     const empty = view.section(sections[0], [], sections, true);
     assert.match(empty, /mb-4 hidden/);
@@ -125,6 +125,8 @@ test('section filters its own items, separates completion states and retains hid
 test('section management uses offline CRUD handlers and disables unavailable moves', () => {
     const html = view.manageSections([...sections].reverse());
     assert.ok(html.indexOf('id="manage-section--2"') < html.indexOf('id="manage-section-3"'));
+    assert.match(html, /data-manage-section-id="-2"/);
+    assert.match(html, /x-show="!selectMode && !editing"[^>]*data-section-drag-handle/);
     assert.match(decode(html), /crudMoveSection\(-2,'up'\)[^>]+disabled/);
     assert.match(decode(html), /crudMoveSection\(3,'down'\)[^>]+disabled/);
     for (const method of ['crudUpdateSection(-2,editName)', 'crudDeleteSection(-2)', 'toggleSection(-2)']) assert.ok(html.includes(method));

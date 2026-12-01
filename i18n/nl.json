@@ -32,6 +32,7 @@
     "hide_completed": "Gekochte items verbergen"
   },
   "items": {
+    "add_or_search_product": "Product toevoegen / zoeken",
     "what_to_buy": "Wat kopen?",
     "note": "Notitie...",
     "note_optional": "Notitie (optioneel)...",
@@ -43,7 +44,6 @@
     "add_more": "Meer toevoegen",
     "no_items": "Geen artikelen",
     "add_first_item": "Voeg je eerste product toe",
-    "quick_add": "Snel toevoegen aan categorie",
     "more_options": "Meer opties",
     "check_all": "Alle selecteren",
     "uncheck_all": "Alle deselecteren",

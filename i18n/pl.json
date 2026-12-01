@@ -32,6 +32,7 @@
     "hide_completed": "Ukryj kupione produkty"
   },
   "items": {
+    "add_or_search_product": "Dodaj / wyszukaj produkt",
     "what_to_buy": "Co kupić?",
     "note": "Notatka...",
     "note_optional": "Notatka (opcjonalnie)...",
@@ -43,7 +44,6 @@
     "add_more": "Dodaj więcej",
     "no_items": "Brak produktów",
     "add_first_item": "Dodaj swój pierwszy produkt",
-    "quick_add": "Szybkie dodanie do sekcji",
     "more_options": "Więcej opcji",
     "check_all": "Zaznacz wszystko",
     "uncheck_all": "Odznacz wszystko",

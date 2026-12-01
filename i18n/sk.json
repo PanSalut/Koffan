@@ -32,6 +32,7 @@
     "hide_completed": "Skryť kúpené položky"
   },
   "items": {
+    "add_or_search_product": "Pridať / vyhľadať produkt",
     "what_to_buy": "Čo treba kúpiť?",
     "note": "Poznámky...",
     "note_optional": "Poznámky (voliteľné)...",
@@ -43,7 +44,6 @@
     "add_more": "Pridať viac",
     "no_items": "Žiadne produkty",
     "add_first_item": "Pridaj svoj prvý produkt",
-    "quick_add": "Rýchle pridanie do sekcie",
     "more_options": "Viac možností",
     "check_all": "Označiť všetko",
     "uncheck_all": "Odznačiť všetko",

@@ -12,6 +12,7 @@ function deferred() {
 
 function harness() {
     const timers = new Map();
+    const stored = new Map();
     let timerID = 0;
     const location = { pathname: '/lists/1', search: '', href: '', protocol: 'http:', host: 'localhost' };
     const window = {
@@ -25,6 +26,11 @@ function harness() {
     };
     const context = vm.createContext({
         window, document, location, navigator: { onLine: false },
+        localStorage: {
+            getItem: key => stored.get(key) ?? null,
+            setItem: (key, value) => stored.set(key, String(value)),
+            removeItem: key => stored.delete(key)
+        },
         URLSearchParams, console, confirm: () => true, t: key => key,
         setTimeout(callback, delay) { const id = ++timerID; timers.set(id, { callback, delay }); return id; },
         clearTimeout(id) { timers.delete(id); }
@@ -279,6 +285,89 @@ test('bulk completion and reordering publish only their final durable state', as
     assert.equal(notifications.length, 1);
     assert.equal(app.crudFind('section', 3).sort_order, 0);
     assert.equal(app.crudFind('section', 2).sort_order, 1);
+});
+
+function sectionDragHarness(app, context, ids) {
+    const rows = new Map(ids.map(id => [id, { dataset: { manageSectionId: String(id) } }]));
+    let displayed = ids.map(id => rows.get(id));
+    let options;
+    context.Sortable = class {
+        constructor(_element, config) { options = config; }
+        option(name, value) { options[name] = value; }
+    };
+    const container = {
+        dataset: {},
+        querySelectorAll: () => displayed,
+        insertBefore(item, next) {
+            displayed = displayed.filter(row => row !== item);
+            displayed.splice(next ? displayed.indexOf(next) : displayed.length, 0, item);
+        }
+    };
+    app.initManageSectionsSortable(container);
+    const display = order => { displayed = order.map(id => rows.get(id)); };
+    return {
+        options, display,
+        order: () => displayed.map(row => Number(row.dataset.manageSectionId)),
+        drop(order, itemId, oldIndex, newIndex) {
+            options.onStart();
+            display(order);
+            return options.onEnd({item: rows.get(itemId), oldDraggableIndex: oldIndex, newDraggableIndex: newIndex});
+        }
+    };
+}
+
+test('dragging a section keeps the dropped order visible while saving one offline batch', async () => {
+    const { app, context } = await modelHarness();
+    const extra = await app._crud.mutate({entity:'section', action:'create', values:{list_id:1, name:'Pantry'}});
+    const third = extra.entity_id;
+    const panel = sectionDragHarness(app, context, [2, 3, third]);
+    assert.equal(panel.options.handle, '[data-section-drag-handle]');
+    app.selectMode = true;
+    assert.equal(panel.options.onMove(), false);
+    app.selectMode = false;
+    assert.equal(panel.options.onMove(), true);
+
+    const notifications = [];
+    app._crud.onChange = () => notifications.push(app.crudState());
+    const writeStarted = deferred();
+    const finishWrite = deferred();
+    const write = app._crud.storage.setMetadata;
+    app._crud.storage.setMetadata = async (...args) => {
+        writeStarted.resolve();
+        await finishWrite.promise;
+        return write(...args);
+    };
+    const droppedOrder = [third, 2, 3];
+    const drop = panel.drop(droppedOrder, third, 2, 0);
+    await writeStarted.promise;
+    try {
+        assert.deepEqual(panel.order(), droppedOrder, 'the drop stays visible before storage completes');
+        assert.equal(app._draggingManageSections, true, 'incoming renders must leave the panel alone while saving');
+        assert.equal(panel.options.disabled, true);
+        assert.equal(notifications.length, 0);
+    } finally {
+        finishWrite.resolve();
+        await drop;
+    }
+    assert.deepEqual(panel.order(), droppedOrder);
+    assert.deepEqual(droppedOrder.map(id => app.crudFind('section', id).sort_order), [0, 1, 2]);
+    assert.equal(notifications.length, 1);
+    assert.equal(panel.options.disabled, false);
+    assert.equal(app._draggingManageSections, false);
+
+    await app.crudReorderSections([third, 2, 99]);
+    assert.equal(notifications.length, 1, 'a stale drag cannot reorder missing or foreign sections');
+});
+
+test('a failed section reorder restores the last saved order', async () => {
+    const { app, context } = await modelHarness();
+    const panel = sectionDragHarness(app, context, [2, 3]);
+    app._crud.storage.setMetadata = async () => { throw Error('Storage write failed'); };
+
+    await panel.drop([3, 2], 3, 1, 0);
+    assert.deepEqual(panel.order(), [2, 3]);
+    assert.deepEqual([2, 3].map(id => app.crudFind('section', id).sort_order), [0, 1]);
+    assert.equal(panel.options.disabled, false);
 });
 
 test('legacy item creation ignores transport-only fields and clears only durable imports', async () => {

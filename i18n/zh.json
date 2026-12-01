@@ -32,6 +32,7 @@
     "hide_completed": "隐藏已购商品"
   },
   "items": {
+    "add_or_search_product": "添加 / 搜索商品",
     "what_to_buy": "想买什么？",
     "note": "备注...",
     "note_optional": "备注（可选）...",
@@ -43,7 +44,6 @@
     "add_more": "继续添加",
     "no_items": "暂无商品",
     "add_first_item": "添加第一个商品",
-    "quick_add": "快速添加到分类",
     "more_options": "更多选项",
     "check_all": "全部勾选",
     "uncheck_all": "取消全部勾选",

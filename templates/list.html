@@ -6,8 +6,6 @@
         <button x-show="_crudConflict" @click="crudDiscardConflict()" class="underline ml-2" x-text="t('offline.discard_change')"></button>
     </div>
 
-    <!-- Hidden input for iOS keyboard trick -->
-    <input type="text" id="ios-keyboard-trigger" class="absolute opacity-0 pointer-events-none" style="position: absolute; top: -9999px; left: -9999px;" tabindex="-1" aria-hidden="true">
     <!-- Header -->
     <header class="sticky top-0 z-30 bg-stone-50 dark:bg-stone-900 pt-3 transition-colors">
         <div class="container mx-auto max-w-4xl px-4">
@@ -167,8 +165,9 @@
     <!-- Search Bar (Desktop / Web) -->
     <div class="hidden md:block container mx-auto max-w-4xl px-4 mb-4">
         <div class="relative">
-            <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400 dark:text-stone-500 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+            <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400 dark:text-stone-500 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="10.5" cy="10.5" r="7" stroke-width="2"></circle>
+                <path stroke-linecap="round" stroke-width="2" d="M15.5 15.5 21 21M10.5 7.5v6m-3-3h6"></path>
             </svg>
             <input type="text"
                 x-ref="searchInput"
@@ -180,7 +179,8 @@
                 @blur="hideSuggestionsDelayed()"
                 @focus="$event.target.value.length >= 2 && fetchSuggestions($event.target.value)"
                 autocomplete="off"
-                :placeholder="t('history.search_placeholder')"
+                :placeholder="t('items.add_or_search_product')"
+                :aria-label="t('items.add_or_search_product')"
                 class="w-full pl-10 pr-10 py-2.5 text-sm border border-stone-200 dark:border-stone-600 rounded-xl bg-white dark:bg-stone-800 text-stone-800 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:outline-none focus:ring-2 focus:ring-pink-400 focus:border-transparent transition-colors">
             <button
                 x-show="searchQuery"
@@ -382,8 +382,9 @@
         </p>
         <div class="bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 shadow-xl rounded-2xl p-2">
             <div class="relative">
-                <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400 dark:text-stone-500 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400 dark:text-stone-500 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="10.5" cy="10.5" r="7" stroke-width="2"></circle>
+                    <path stroke-linecap="round" stroke-width="2" d="M15.5 15.5 21 21M10.5 7.5v6m-3-3h6"></path>
                 </svg>
                 <input type="text"
                     x-ref="mobileSearchInput"
@@ -394,8 +395,10 @@
                     @blur="hideSuggestionsDelayed()"
                     @focus="$event.target.value.length >= 2 && fetchSuggestions($event.target.value)"
                     autocomplete="off"
-                    :placeholder="t('history.search_placeholder')"
-                    class="w-full pl-10 pr-10 py-2 text-sm border border-stone-200 dark:border-stone-600 rounded-xl bg-stone-50 dark:bg-stone-700/60 text-stone-800 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:outline-none focus:ring-2 focus:ring-pink-400 focus:border-transparent transition-colors">
+                    :placeholder="t('items.add_or_search_product')"
+                    :aria-label="t('items.add_or_search_product')"
+                    :class="searchQuery ? 'pr-10' : 'pr-2'"
+                    class="w-full pl-9 py-2 text-sm border border-stone-200 dark:border-stone-600 rounded-xl bg-stone-50 dark:bg-stone-700/60 text-stone-800 dark:text-stone-100 placeholder:text-sm placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:outline-none focus:ring-2 focus:ring-pink-400 focus:border-transparent transition-colors">
                 <button
                     x-show="searchQuery"
                     x-cloak
@@ -561,7 +564,7 @@
                     ></button>
                 </div>
 
-                <div id="manage-sections-list" class="space-y-2 max-h-64 overflow-y-auto">
+                <div id="manage-sections-list" x-init="initManageSectionsSortable($el)" class="space-y-2 max-h-64 overflow-y-auto">
                     {{range $index, $section := .Sections}}
                     {{template "partials/manage_section_item" dict "Section" $section "Index" $index "Total" (len $.Sections)}}
                     {{end}}
@@ -1336,7 +1339,7 @@ document.addEventListener('submit', function (event) {
 // - Clicking the "show/hide completed" button never hides the "Acheté" zones globally;
 //   instead, if all zones are expanded it collapses all of them, and if at least one
 //   zone is collapsed it expands all of them.
-// - Typing >= 1 character in search expands all bought zones; clearing search collapses all bought zones.
+// - Search expands the bought zones at two characters and collapses them below that threshold.
 // - Clicking an individual zone header (">") toggles that single zone via Alpine's native handler
 //   without colliding with programmatic state.
 (function () {
@@ -1616,12 +1619,12 @@ document.addEventListener('submit', function (event) {
         });
     }
 
-    let lastSearchHasText = null;
+    let lastSearchActive = null;
     function applyBoughtStateFromSearchQuery(rawQuery, force) {
-        const hasText = String(rawQuery || '').length >= 1;
-        if (!force && lastSearchHasText === hasText) return;
-        lastSearchHasText = hasText;
-        setAllBoughtZones(hasText);
+        const searchActive = String(rawQuery || '').length >= 2;
+        if (!force && lastSearchActive === searchActive) return;
+        lastSearchActive = searchActive;
+        setAllBoughtZones(searchActive);
     }
 
     function scheduleSearchBoughtSync() {

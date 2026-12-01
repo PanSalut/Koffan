@@ -177,7 +177,10 @@
             const otherIndex = index + (direction === 'up' ? -1 : 1);
             if (otherIndex < 0 || otherIndex >= rows.length) return;
             [rows[index], rows[otherIndex]] = [rows[otherIndex], rows[index]];
-            await this.crudBatch(rows.map((row, index) => ({entity, action:'update', entity_id:row.id, values:{sort_order:index}})));
+            return this.crudSaveOrder(entity, rows.map(row => row.id));
+        },
+        crudSaveOrder(entity, ids) {
+            return this.crudBatch(ids.map((entity_id, sort_order) => ({entity, action:'update', entity_id, values:{sort_order}})));
         },
         async crudCreateSection(form) {
             const name = new FormData(form).get('name')?.trim();
@@ -258,10 +261,57 @@
                 try { if (JSON.parse(raw).type !== 'pong') { if (this._crudRefresh) this._crudRefreshAgain = true; this.fullRefresh(); } } catch (_) {}
             },
             destroy() {
+                this._manageSectionsContainer?._sortableInstance?.destroy();
                 window.removeEventListener('online', this._crudOnline);
                 window.removeEventListener('offline', this._crudOffline);
                 this._crud?.close?.();
                 destroy.call(this);
+            },
+            initManageSectionsSortable(container) {
+                if (typeof Sortable === 'undefined' || container._sortableInstance) return;
+                this._manageSectionsContainer = container;
+                container._sortableInstance = new Sortable(container, {
+                    draggable: '[data-manage-section-id]',
+                    handle: '[data-section-drag-handle]',
+                    direction: 'vertical',
+                    animation: 150,
+                    forceFallback: true,
+                    fallbackOnBody: true,
+                    fallbackTolerance: 3,
+                    onMove: () => !this.selectMode,
+                    onStart: () => { this._draggingManageSections = true; },
+                    onEnd: async ({item, oldDraggableIndex, newDraggableIndex}) => {
+                        if (oldDraggableIndex !== newDraggableIndex) {
+                            const sortable = container._sortableInstance;
+                            const rows = Array.from(container.querySelectorAll(':scope > [data-manage-section-id]'));
+                            const ids = rows.map(row => Number(row.dataset.manageSectionId));
+                            let saved = false;
+                            // Keep Sortable's placement visible while the local write is pending.
+                            sortable.option('disabled', true);
+                            try {
+                                if (!this.selectMode) saved = Boolean(await this.crudReorderSections(ids));
+                            } catch (_) {
+                                // crudBatch displays the persistence error.
+                            } finally {
+                                if (!saved) {
+                                    const others = rows.filter(row => row !== item);
+                                    container.insertBefore(item, others[oldDraggableIndex] || null);
+                                }
+                                sortable.option('disabled', false);
+                            }
+                        }
+                        this._draggingManageSections = false;
+                        this.renderCRUD();
+                    }
+                });
+            },
+            async crudReorderSections(ids) {
+                await this.initCRUD();
+                const listId = this.currentListId();
+                const sections = new Set(this.crudState().sections.filter(section => section.list_id === listId).map(section => section.id));
+                const order = ids.map(id => this._crud.resolveID('section', id));
+                if (new Set(order).size !== sections.size || order.length !== sections.size || order.some(id => !sections.has(id))) return;
+                return this.crudSaveOrder('section', order);
             },
             // Draws the durable model, or `state` when given (the page snapshot
             // drawn before the model has loaded).
@@ -370,8 +420,14 @@
                     this.updateSectionSelects(sections);
                     this.refreshAllMoveMenus(sections);
                     this._crudSectionsSignature = selectSignature;
-                    const manage = document.getElementById('manage-sections-list');
-                    if (manage) manage.innerHTML = window.OfflineView.manageSections(sections);
+                }
+                const manage = document.getElementById('manage-sections-list');
+                if (manage && !this._draggingManageSections) {
+                    const signature = JSON.stringify(rawSections.map(section => [section.id, section.name, section.sort_order]));
+                    if (manage.dataset.signature !== signature) {
+                        manage.innerHTML = window.OfflineView.manageSections(rawSections);
+                        manage.dataset.signature = signature;
+                    }
                 }
                 const destinationSignature = JSON.stringify(destinations);
                 if (this._crudDestinationsSignature !== destinationSignature) {
@@ -457,11 +513,6 @@
                 if (!values.name?.trim()) return;
                 await this.crudAddItem(values.section_id,values.name.trim(),values.description?.trim()||'',values.quantity);
                 this._resetMobileAddForm(form);
-            },
-            async submitQuickAdd(sectionId) {
-                if (!this.quickAddName.trim()) return;
-                await this.crudAddItem(sectionId,this.quickAddName.trim());
-                this.closeQuickAdd();
             },
             async deleteItemDirect(id) { await this.crudMutate('item','delete',Number(id)); },
             async deleteItem() {

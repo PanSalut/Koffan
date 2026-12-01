@@ -32,6 +32,7 @@
     "hide_completed": "Slėpti nupirktus produktus"
   },
   "items": {
+    "add_or_search_product": "Pridėti produktą / ieškoti produkto",
     "what_to_buy": "Ką pirkti?",
     "note": "Pastaba...",
     "note_optional": "Pastaba (nebūtina)...",
@@ -43,7 +44,6 @@
     "add_more": "Pridėti dar",
     "no_items": "Nėra produktų",
     "add_first_item": "Pridėkite pirmą produktą",
-    "quick_add": "Greitai pridėti į skyrių",
     "more_options": "Daugiau parinkčių",
     "check_all": "Pažymėti viską",
     "uncheck_all": "Atžymėti viską",
