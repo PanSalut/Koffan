@@ -106,7 +106,7 @@ test('the history plus adds to the remembered section without submitting the vis
 
 test('the mobile add button preserves the product name for submission', async () => {
     const { app, context } = await modelHarness();
-    const mobileForm = { name: 'Pears', section_id: '3', description: 'Ripe', quantity: '2' };
+    const mobileForm = { name: 'Pears', section_id: '3', quantity: '2' };
     const nameInput = {
         get value() { return mobileForm.name; },
         set value(value) { mobileForm.name = value; },
@@ -141,7 +141,7 @@ test('the mobile add button preserves the product name for submission', async ()
     app._resetMobileAddForm = () => {};
     await app.submitAddItemFormMobile(mobileForm);
     const item = app.crudState().items.find(item => item.name === 'Pears');
-    assert.deepEqual([item.section_id, item.description, item.quantity], [3, 'Ripe', 2]);
+    assert.deepEqual([item.section_id, item.description, item.quantity], [3, '', 2]);
     assert.equal(app.searchQuery, '');
 
     events.get('click')({ target: target(true) });

@@ -340,10 +340,7 @@
 
 
     <!-- Mobile search and quick add -->
-    <div class="shopping-list-controls md:hidden relative mx-5 mb-6 z-40 safe-area-pb flex min-h-0 flex-col gap-2.5">
-        <p x-show="searchQuery && searchResults.length > 0" x-cloak style="margin-bottom: 0.2em;" class="shrink-0 px-2 text-xs text-stone-500 dark:text-stone-400">
-            <span x-text="t('items.search_found')"></span> <span x-text="searchResults.length"></span>
-        </p>
+    <div class="shopping-list-controls md:hidden relative mx-5 mb-3 z-40 safe-area-pb flex min-h-0 flex-col gap-2.5">
         <p x-show="searchQuery && searchQuery.length >= 2 && searchResults.length === 0" x-cloak style="margin-bottom: 0.2em;" class="shrink-0 px-2 text-xs text-stone-400 dark:text-stone-500">
             <span x-text="t('items.search_no_results', {query: searchQuery})"></span>
         </p>
@@ -385,7 +382,7 @@
                 x-transition:enter-start="opacity-0 translate-y-2"
                 x-transition:enter-end="opacity-100 translate-y-0"
                 @submit.prevent="$data.submitAddItemFormMobile($el)"
-                class="mt-2 min-h-0 space-y-2 overflow-y-auto p-0.5"
+                class="mt-1.5 min-h-0 overflow-y-auto p-0.5"
             >
                 <div class="flex gap-2">
                     <select name="section_id" x-ref="mobileQuickAddSectionSelect" required
@@ -402,14 +399,14 @@
                         <div class="flex flex-col border-l border-stone-200 dark:border-stone-600">
                             <button type="button" @click="addItemQuantity = Math.min(999, addItemQuantity + 1)"
                                     :disabled="addItemQuantity >= 999" :aria-label="t('items.quantity') + ' +1'"
-                                    class="flex h-6 w-9 items-center justify-center border-b border-stone-200 active:bg-stone-200 disabled:opacity-40 dark:border-stone-600 dark:active:bg-stone-600">
+                                    class="flex h-5 w-9 items-center justify-center border-b border-stone-200 active:bg-stone-200 disabled:opacity-40 dark:border-stone-600 dark:active:bg-stone-600">
                                 <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m6 15 6-6 6 6"></path>
                                 </svg>
                             </button>
                             <button type="button" @click="addItemQuantity = Math.max(0, addItemQuantity - 1)"
                                     :disabled="addItemQuantity <= 0" :aria-label="t('items.quantity') + ' −1'"
-                                    class="flex h-6 w-9 items-center justify-center active:bg-stone-200 disabled:opacity-40 dark:active:bg-stone-600">
+                                    class="flex h-5 w-9 items-center justify-center active:bg-stone-200 disabled:opacity-40 dark:active:bg-stone-600">
                                 <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m6 9 6 6 6-6"></path>
                                 </svg>
@@ -417,12 +414,8 @@
                         </div>
                         <input type="hidden" name="quantity" :value="addItemQuantity">
                     </div>
-                </div>
-                <div class="flex gap-2">
-                    <input type="text" name="description" :placeholder="t('items.note_optional')" maxlength="500"
-                        class="min-w-0 flex-1 border border-stone-200 dark:border-stone-600 rounded-lg px-3 text-sm focus:outline-none focus:ring-2 focus:ring-yuzu-600 dark:focus:ring-yuzu-400 bg-white dark:bg-stone-700 text-stone-800 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500">
                     <button type="submit" :aria-label="t('common.add')"
-                        class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-yuzu-400 text-yuzu-950 transition-colors hover:bg-yuzu-500">
+                        class="flex w-11 shrink-0 items-center justify-center rounded-lg bg-yuzu-400 text-yuzu-950 transition-colors hover:bg-yuzu-500">
                         <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                             <path stroke-linecap="round" stroke-width="2" d="M12 5v14M5 12h14"></path>
                         </svg>
