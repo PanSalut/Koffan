@@ -24,7 +24,11 @@
 ## Screenshots
 
 <p align="center">
-  <img src="screenshots/hero.png" alt="Yuzu" width="700">
+  <img src="screenshots/yuzu-desktop.png" alt="Yuzu on desktop, showing a grocery list organized by section" width="760">
+</p>
+
+<p align="center">
+  <img src="screenshots/yuzu-mobile.png" alt="Yuzu on mobile, showing a grocery list in dark mode" width="300">
 </p>
 
 ---
@@ -76,13 +80,9 @@ Initial setup and login, imports, history management and switching workspaces re
 
 ## Tech Stack
 
-- **Backend:** Go 1.25+ (Go 1.26.6 toolchain) + Fiber
+- **Backend:** Go + Fiber
 - **Frontend:** HTMX + Alpine.js + Tailwind CSS
 - **Database:** SQLite
-
-## Upgrading
-
-> **Upgrading to 2.16.0? Back up your database file first.** On its first start, 2.16.0 migrates the database (item history becomes per workspace), whether or not you enable accounts. Older versions cannot save item history on a migrated database, and they ignore workspaces, so anyone with the shared password would see the lists of every workspace. There is no downgrade path: to go back, stop Yuzu and restore the backup (changes made since then are lost). The database is the file set in `DB_PATH` (`/data/shopping.db` in Docker).
 
 ## Local Setup (without Docker)
 
@@ -128,15 +128,6 @@ npm run build:css
 
 ## Docker
 
-> **Upgrading from 2.9.x or earlier?** The default container port changed from `80` to `8080` in 2.10.0 so the image can run as a non-root user. If you are upgrading, update your port mappings and any reverse proxy upstreams accordingly:
->
-> - `docker run -p 80:80` → `docker run -p 80:8080`
-> - `docker run -p 3000:80` → `docker run -p 3000:8080`
-> - Reverse proxies (nginx / Caddy / Traefik): point the upstream to the container's port `8080`
-> - If you previously overrode `PORT` via env to work around the privileged port, you can drop that override
->
-> Coolify and other auto-discovery setups that read the image's `EXPOSE` will pick up the new port on redeploy without any manual change.
-
 ### Build from source
 
 ```bash
@@ -174,7 +165,7 @@ By default Yuzu has one shared password and behaves exactly as before. Set `MULT
 
 #### Turning accounts on
 
-1. Back up your database file (see [Upgrading](#upgrading)).
+1. Back up your database file.
 2. Set `MULTI_USER=true` and your own `APP_PASSWORD` (at least 8 characters). Optionally set `ADMIN_USER` (default `admin`). If `APP_PASSWORD` is still the built-in default `shopping123`, the administrator gets that password and the log shows a warning: change it right after signing in.
 3. Restart Yuzu and look for `Created administrator "admin"` in the log. Everyone signed in with the shared password is signed out.
 4. Sign in as the administrator and open *Manage workspaces* from the workspace menu in the header. Create an account for each person and keep *Add to the current workspace* ticked to put them in "Home", the default workspace that holds all your existing lists.
