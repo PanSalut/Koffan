@@ -444,6 +444,8 @@
                     if (switcher.dataset.signature !== signature) { switcher.innerHTML = window.OfflineView.listOptions(state.lists); switcher.dataset.signature = signature; }
                 }
                 window.checkEmptyStates();
+                // Refresh reactive search results after changing the item rows.
+                if (this.searchQuery?.length >= 2) this.performSearch(this.searchQuery);
                 this.stats = stats;
                 this._crudHasRendered = true;
                 this._crudShown = true;

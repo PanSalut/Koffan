@@ -2644,11 +2644,12 @@ function shoppingList() {
             if (!this.searchQuery || this.searchQuery.length < 2) return true;
 
             // Check if any item in section matches
+            const searchResults = this.searchResults;
             const sectionEl = document.getElementById('section-' + sectionId);
             if (!sectionEl) return true;
 
             const items = sectionEl.querySelectorAll('[data-item-id]');
-            return Array.from(items).some(el => this.searchResults.includes(el.dataset.itemId));
+            return Array.from(items).some(el => searchResults.includes(el.dataset.itemId));
         },
 
         showEmptyDropTargets() {

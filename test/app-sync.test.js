@@ -60,6 +60,57 @@ function loadApp({ elements = {}, actions = [], sections = [], querySelector = (
     return { app, queued, cleared, timers, context, listeners };
 }
 
+test('removing the only matched product hides its section until the search is cleared', () => {
+    const rows = new Map();
+    for (const [id, name] of [[7, 'Milk'], [8, 'Bread']]) {
+        rows.set(id, {
+            dataset: { itemId: String(id) },
+            querySelector: () => ({ textContent: name }),
+            remove: () => rows.delete(id)
+        });
+    }
+    const section = { id: 2, list_id: 1, name: 'Pantry', sort_mode: 'manual' };
+    const sectionElement = {
+        dataset: { sectionId: '2', crudSignature: JSON.stringify(['Pantry', 'manual', true]) },
+        querySelector: () => null,
+        querySelectorAll: selector => selector === '.active-items, .completed-items' ? [] : [...rows.values()]
+    };
+    const { app: baseApp, context } = loadApp({
+        elements: {
+            'section-2': sectionElement,
+            'sections-list': { firstElementChild: sectionElement, querySelectorAll: () => [sectionElement] }
+        },
+        querySelector: selector => selector === '[data-list-id]' ? { dataset: { listId: '1' }, querySelector: () => null } : null
+    });
+    context.window.shoppingList = () => baseApp;
+    context.window.homePage = () => ({});
+    context.window.OfflineView = require('../static/offline-view.js');
+    context.window.checkEmptyStates = () => {};
+    context.location = context.window.location;
+    context.document.querySelectorAll = selector => selector === '[data-item-id]' ? [...rows.values()] : [];
+    context.localStorage.setItem = () => {};
+    vm.runInContext(fs.readFileSync(require.resolve('../static/offline-app.js'), 'utf8'), context);
+    const app = context.window.shoppingList();
+    app.updateSectionCounter = app.updateCompletedCount = app.updateCompletedVisibility = () => {};
+
+    app.searchQuery = 'Milk';
+    app.performSearch(app.searchQuery);
+    assert.equal(app.searchResults.length, 1);
+    assert.equal(app.isSectionVisible(2), true);
+
+    app.renderCRUD({
+        lists: [{ id: 1, show_completed: true }], sections: [section],
+        items: [{ id: 8, section_id: 2, name: 'Bread', completed: false }]
+    });
+    assert.equal(app.searchQuery, 'Milk');
+    assert.equal(app.searchResults.length, 0);
+    assert.equal(app.isSectionVisible(2), false);
+    assert.equal(rows.has(8), true);
+
+    app.clearSearch();
+    assert.equal(app.isSectionVisible(2), true);
+});
+
 test('pull to refresh respects the scroll position of the mobile list and ignores its controls', () => {
     const list = { scrollTop: 40 };
     const classes = new Set();
