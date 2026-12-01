@@ -32,6 +32,7 @@
     "hide_completed": "Hide bought items"
   },
   "items": {
+    "deleted": "“{{name}}” deleted",
     "add_or_search_product": "Add / search for a product",
     "what_to_buy": "What to buy?",
     "note": "Note...",

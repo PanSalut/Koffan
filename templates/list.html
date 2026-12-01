@@ -1,5 +1,5 @@
 {{define "list"}}
-<div x-data="shoppingList()" x-init="init()" x-show="_crudReady || _crudShown" x-cloak @refresh-list.window="refreshList()" :class="searchQuery && searchQuery.length >= 2 && 'search-active'" class="min-h-screen pb-28 md:pb-8 bg-stone-50 dark:bg-stone-900 transition-colors" data-list-id="{{.List.ID}}" data-show-completed="{{.ShowCompleted}}">
+<div x-data="shoppingList()" x-init="init()" x-show="_crudReady || _crudShown" x-cloak @refresh-list.window="refreshList()" :class="searchQuery && searchQuery.length >= 2 && 'search-active'" class="shopping-list-page md:min-h-screen md:pb-8 bg-stone-50 dark:bg-stone-900 transition-colors" data-list-id="{{.List.ID}}" data-show-completed="{{.ShowCompleted}}">
     <div x-show="crudError" x-cloak role="alert" class="mx-auto max-w-4xl p-3 text-sm bg-amber-50 dark:bg-amber-950 text-amber-900 dark:text-amber-100">
         <span x-text="crudError"></span>
         <button @click="crudRetry()" class="underline ml-2" x-text="t('offline.retry')"></button>
@@ -185,6 +185,7 @@
             <button
                 x-show="searchQuery"
                 x-cloak
+                data-search-clear
                 @click="clearSearch()"
                 class="absolute right-3 top-1/2 -translate-y-1/2 p-0.5 text-stone-400 hover:text-stone-600 dark:text-stone-500 dark:hover:text-stone-300 transition-colors"
             >
@@ -217,7 +218,7 @@
         </p>
     </div>
 
-    <div class="container mx-auto px-4 max-w-4xl">
+    <div class="shopping-list-content container mx-auto px-4 max-w-4xl">
         <!-- Desktop controls -->
         <div id="desktop-add-form" class="hidden md:block mb-6" {{if not .Sections}}style="display:none"{{end}}>
             <div class="bg-white dark:bg-stone-800 rounded-2xl border border-stone-200 dark:border-stone-700 p-5">
@@ -317,20 +318,21 @@
 
 
     <!-- Mobile Bottom Search Bar & Quick Add Template on Empty Search -->
-    <div class="md:hidden fixed bottom-6 left-5 right-5 z-40 safe-area-pb flex flex-col gap-2.5">
+    <div class="shopping-list-controls md:hidden relative mx-5 mb-6 z-40 safe-area-pb flex min-h-0 flex-col gap-2.5">
         <!-- Quick Add Product Template when search has no exact match (ignoring accents & case) -->
         <div x-show="searchQuery && searchQuery.length >= 2 && !hasExactItemMatch(searchQuery, searchResults)"
              x-cloak
              x-transition:enter="transition ease-out duration-150"
              x-transition:enter-start="opacity-0 translate-y-2"
              x-transition:enter-end="opacity-100 translate-y-0"
-             class="bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 shadow-xl rounded-2xl p-4">
+             class="min-h-0 overflow-y-auto bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 shadow-xl rounded-2xl p-4">
             <div class="flex items-center justify-between mb-3">
                 <h4 class="text-sm font-semibold text-stone-800 dark:text-stone-100" x-text="t('items.new_product')"></h4>
                 <span class="text-xs text-stone-400 dark:text-stone-500 truncate max-w-[160px]" x-text="searchQuery"></span>
             </div>
             <form
-                @submit.prevent="$data.submitAddItemFormMobile($el); clearSearch()"
+                id="mobile-quick-add-form"
+                @submit.prevent="$data.submitAddItemFormMobile($el)"
                 class="space-y-3"
             >
                 <div class="flex gap-2">
@@ -374,13 +376,13 @@
         </div>
 
         <!-- Search Bar -->
-        <p x-show="searchQuery && searchResults.length > 0" x-cloak style="margin-bottom: 0.2em;" class="px-2 text-xs text-stone-500 dark:text-stone-400">
+        <p x-show="searchQuery && searchResults.length > 0" x-cloak style="margin-bottom: 0.2em;" class="shrink-0 px-2 text-xs text-stone-500 dark:text-stone-400">
             <span x-text="t('items.search_found')"></span> <span x-text="searchResults.length"></span>
         </p>
-        <p x-show="searchQuery && searchQuery.length >= 2 && searchResults.length === 0" x-cloak style="margin-bottom: 0.2em;" class="px-2 text-xs text-stone-400 dark:text-stone-500">
+        <p x-show="searchQuery && searchQuery.length >= 2 && searchResults.length === 0" x-cloak style="margin-bottom: 0.2em;" class="shrink-0 px-2 text-xs text-stone-400 dark:text-stone-500">
             <span x-text="t('items.search_no_results', {query: searchQuery})"></span>
         </p>
-        <div class="bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 shadow-xl rounded-2xl p-2">
+        <div class="shrink-0 bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 shadow-xl rounded-2xl p-2">
             <div class="relative">
                 <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400 dark:text-stone-500 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                     <circle cx="10.5" cy="10.5" r="7" stroke-width="2"></circle>
@@ -402,6 +404,7 @@
                 <button
                     x-show="searchQuery"
                     x-cloak
+                    data-search-clear
                     @click="clearSearch()"
                     class="absolute right-3 top-1/2 -translate-y-1/2 p-0.5 text-stone-400 hover:text-stone-600 dark:text-stone-500 dark:hover:text-stone-300 transition-colors"
                 >
@@ -1728,11 +1731,7 @@ document.addEventListener('submit', function (event) {
         document.addEventListener(
             'click',
             (event) => {
-                const btn = event.target && event.target.closest && event.target.closest('button');
-                if (!btn) return;
-                const clickAttr = (btn.getAttribute('@click') || btn.getAttribute('x-on:click') || '').trim();
-                const inSearchBox = Boolean(btn.closest('.relative')?.querySelector('input[x-model="searchQuery"]'));
-                if (clickAttr.includes('clearSearch') || inSearchBox) {
+                if (event.target?.closest?.('[data-search-clear]')) {
                     applyBoughtStateFromSearchQuery('', false);
                 }
             },
@@ -1779,7 +1778,7 @@ document.addEventListener('submit', function (event) {
 (function () {
     function clearAddProductInput() {
         const inputs = Array.from(
-            document.querySelectorAll('#item-name-input, #add-item-form input[name="name"], input[name="name"]')
+            document.querySelectorAll('#item-name-input, #mobile-quick-add-form input[name="name"]')
         );
         const seen = new Set();
 
@@ -1826,26 +1825,10 @@ document.addEventListener('submit', function (event) {
         }
     }
 
-    function isSearchClearButton(target) {
-        if (!target || typeof target.closest !== 'function') return false;
-        const btn = target.closest('button');
-        if (!btn) return false;
-
-        const clickAttr = (btn.getAttribute('@click') || btn.getAttribute('x-on:click') || '').trim();
-        if (clickAttr.includes('clearSearch')) return true;
-
-        // Also match a clear ("X") button inside a search wrapper that contains an input[x-model="searchQuery"]
-        const wrapper = btn.closest('.relative');
-        if (wrapper && wrapper.querySelector('input[x-model="searchQuery"]')) {
-            return true;
-        }
-        return false;
-    }
-
     document.addEventListener(
         'click',
         function (event) {
-            if (isSearchClearButton(event.target)) {
+            if (event.target?.closest?.('[data-search-clear]')) {
                 patchClearSearchMethod();
                 clearAddProductInput();
                 requestAnimationFrame(clearAddProductInput);
@@ -2059,7 +2042,7 @@ document.addEventListener('submit', function (event) {
     }
 })();
 
-// Automatically clear search box after submitting the "Ajouter" ("Add") form
+// Clear the desktop search on form submission. The mobile form clears it after saving.
 (function () {
     function clearSearchInputsAfterSubmit() {
         const searchInputs = Array.from(
@@ -2097,7 +2080,7 @@ document.addEventListener('submit', function (event) {
         'submit',
         function (event) {
             const form = event.target;
-            if (form && (form.id === 'add-item-form' || form.querySelector('input[name="name"]'))) {
+            if (form?.id === 'add-item-form') {
                 setTimeout(clearSearchInputsAfterSubmit, 0);
                 requestAnimationFrame(clearSearchInputsAfterSubmit);
                 setTimeout(clearSearchInputsAfterSubmit, 80);

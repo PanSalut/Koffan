@@ -331,11 +331,23 @@
                         const id = action === 'create' ? record.next_temp_id-- : input.entity_id;
                         if (!validID(id)) throw error('Entity ID must be a nonzero integer');
                         const operation = remapOperation({ id: uuid(), entity, action, entity_id: id, values }, record.aliases);
+                        const undoMs = input.undo_ms ?? 0;
+                        if (undoMs) {
+                            if (entity !== 'item' || action !== 'delete' || !Number.isSafeInteger(undoMs) || undoMs < 0) {
+                                throw error('Only item deletions can have an undo window');
+                            }
+                            if (!find(record.state, entity, operation.entity_id)) return null;
+                        }
                         if (action === 'create') operation.values = defaults(record.state, entity, operation.values);
                         apply(record.state, operation);
                         record.operations.push(operation);
                         if (legacyID !== null) record.importedLegacyIds[legacyID] = clone(operation);
                         changed = true;
+                        if (undoMs) {
+                            const undo_until = Date.now() + undoMs;
+                            (record.undo_deadlines ||= {})[operation.id] = undo_until;
+                            return { ...clone(operation), undo_until };
+                        }
                         return clone(operation);
                     });
                     return { save: changed, value: operations };
@@ -343,10 +355,13 @@
             } catch (cause) { this._report(cause); throw cause; }
         }
 
-        async discardOperation(id) {
+        async discardOperation(id, { undoDeletion = false } = {}) {
             await this.init();
             try {
                 return await this._transact(record => {
+                    if (undoDeletion && (!(record.undo_deadlines?.[id] > Date.now()) || record.sent_ids.includes(id))) {
+                        return { save: false, value: [] };
+                    }
                     const discarded = new Set([id]);
                     const removedEntities = { list: new Set(), section: new Set(), item: new Set() };
                     // Discarding a new parent also discards operations that require
@@ -362,6 +377,7 @@
                     if (!removed.length) return { save: false, value: [] };
                     record.operations = record.operations.filter(operation => !discarded.has(operation.id));
                     record.sent_ids = record.sent_ids.filter(operationID => !discarded.has(operationID));
+                    if (record.undo_deadlines) removed.forEach(operationID => { delete record.undo_deadlines[operationID]; });
                     rebase(record);
                     return { value: removed };
                 });
@@ -430,10 +446,17 @@
                     let synced = false;
                     while (!this._closed) {
                         const batch = await this._transact(record => {
-                            const operations = record.operations.slice(0, 100);
+                            // Hold undoable deletes locally while allowing other edits to sync.
+                            const now = Date.now();
+                            const operations = record.operations
+                                .filter(operation => !(record.undo_deadlines?.[operation.id] > now))
+                                .slice(0, 100);
                             if (!operations.length) return { save: false, value: null };
                             const sent = new Set(record.sent_ids);
-                            operations.forEach(operation => sent.add(operation.id));
+                            for (const operation of operations) {
+                                sent.add(operation.id);
+                                if (record.undo_deadlines) delete record.undo_deadlines[operation.id];
+                            }
                             record.sent_ids = [...sent];
                             return { value: { client_id: record.client_id, operations: clone(operations) } };
                         });

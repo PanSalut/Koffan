@@ -90,7 +90,7 @@
         const done = completed(value.completed), uncertain = completed(value.uncertain), count = quantity(value.quantity);
         const attributes = `data-item-id="${itemId}" data-item-name="${escape(value.name)}" data-item-description="${escape(value.description)}" data-item-quantity="${count}" data-section-id="${sectionId}" data-uncertain="${uncertain}"`;
         const edit = `$data.editItem({id:Number($el.dataset.itemId),name:$el.dataset.itemName,description:$el.dataset.itemDescription,quantity:Number($el.dataset.itemQuantity)})`;
-        const remove = `if(confirm(t('confirm.delete_item',{name:$el.dataset.itemName}))) $data.deleteItemDirect(${itemId},${sectionId})`;
+        const remove = `$data.deleteItemDirect(${itemId})`;
         const moves = sortEntities(sections).filter(section => id(section.id) !== sectionId).map(section => `<button type="button" @click="open=false; $data.moveItemDesktop(${itemId},${sectionId},${id(section.id)})" class="block w-full text-left px-3 py-1.5 text-sm text-stone-600 dark:text-stone-300 hover:bg-stone-50 dark:hover:bg-stone-700">${escape(section.name)}</button>`).join('');
         return `<div id="item-${itemId}" ${attributes} data-completed="${done}" data-sort-order="${numeric(value.sort_order)}" data-sort-name="${escape(value.name)}" class="shopping-item px-4 py-3 flex items-center gap-0.5 hover:bg-stone-50 dark:hover:bg-stone-700 active:bg-stone-100 dark:active:bg-stone-700 transition-colors group select-none${uncertain ? ' bg-amber-50/50 dark:bg-amber-900/30' : ''}" x-show="isItemVisible(${itemId})">
     <div class="drag-handle flex-shrink-0 w-5 h-10 flex items-center justify-center -ml-2 touch-none cursor-grab active:cursor-grabbing text-stone-300 dark:text-stone-600">${svg('menu')}</div>
@@ -104,7 +104,7 @@
         ${button(remove, 'common.delete', 'close', `data-item-name="${escape(value.name)}"`)}
     </div>
     <button type="button" ${attributes} @click="$dispatch('open-mobile-action',{id:Number($el.dataset.itemId),name:$el.dataset.itemName,description:$el.dataset.itemDescription,quantity:Number($el.dataset.itemQuantity),section_id:Number($el.dataset.sectionId),uncertain:$el.dataset.uncertain==='true'})" :aria-label="t('items.more_options')" class="item-active-actions md:hidden p-2 rounded-lg text-stone-400 dark:text-stone-500 hover:bg-stone-100 dark:hover:bg-stone-700">${svg('dots', 'w-5 h-5')}</button>
-    <button type="button" data-item-name="${escape(value.name)}" @click="${escape(remove)}" :aria-label="t('common.delete')" class="item-completed-delete hidden p-1.5 rounded-md text-stone-300 dark:text-stone-500 hover:text-red-500 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30 opacity-0 group-hover:opacity-100 transition-opacity">${svg('close')}</button>
+    <button type="button" @click="${escape(remove)}" :aria-label="t('common.delete')" class="item-completed-delete hidden p-1.5 rounded-md text-stone-300 dark:text-stone-500 hover:text-red-500 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30 opacity-0 group-hover:opacity-100 transition-opacity">${svg('close')}</button>
 </div>`;
     }
 

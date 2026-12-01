@@ -32,6 +32,7 @@
     "hide_completed": "Скрыть купленные товары"
   },
   "items": {
+    "deleted": "«{{name}}» удалён",
     "add_or_search_product": "Добавить / найти товар",
     "what_to_buy": "Что нужно купить?",
     "note": "Комментарий",

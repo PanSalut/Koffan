@@ -32,6 +32,7 @@
     "hide_completed": "Приховати куплені товари"
   },
   "items": {
+    "deleted": "«{{name}}» видалено",
     "add_or_search_product": "Додати / знайти товар",
     "what_to_buy": "Що купити?",
     "note": "Примітка...",

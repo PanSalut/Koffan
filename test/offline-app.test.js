@@ -83,6 +83,86 @@ test('shopping UI completion, editing, moving, quantity and deletion use durable
     assert.equal(app._crud.pendingCount, 6);
 });
 
+test('the mobile add button preserves the product name for submission', async () => {
+    const { app, context } = await modelHarness();
+    const mobileForm = { name: 'Pears', section_id: '3', description: 'Ripe', quantity: '2' };
+    const nameInput = {
+        get value() { return mobileForm.name; },
+        set value(value) { mobileForm.name = value; },
+        dispatchEvent() {}
+    };
+    const events = new Map();
+    context.document.addEventListener = (name, callback) => events.set(name, callback);
+    context.document.querySelectorAll = () => [nameInput];
+    context.requestAnimationFrame = callback => callback();
+    context.Event = class {};
+    context.FormData = class { constructor(form) { return Object.entries(form); } };
+    const template = fs.readFileSync(require.resolve('../templates/list.html'), 'utf8');
+    const start = template.indexOf('// Clear product name input in the add bar');
+    const end = template.indexOf('// Exclude products', start);
+    vm.runInContext(template.slice(start, end), context);
+
+    // Both buttons share a positioned ancestor containing the search input.
+    const wrapper = { querySelector: () => ({}) };
+    const target = clear => ({
+        closest(selector) {
+            if (selector === '[data-search-clear]') return clear ? this : null;
+            if (selector === 'button') return this;
+            return selector === '.relative' ? wrapper : null;
+        },
+        getAttribute: () => clear ? 'clearSearch()' : ''
+    });
+    events.get('click')({ target: target(false) });
+    assert.equal(mobileForm.name, 'Pears');
+
+    app.searchQuery = 'Pears';
+    app.clearSearch = () => { app.searchQuery = ''; };
+    app._resetMobileAddForm = () => {};
+    await app.submitAddItemFormMobile(mobileForm);
+    const item = app.crudState().items.find(item => item.name === 'Pears');
+    assert.deepEqual([item.section_id, item.description, item.quantity], [3, 'Ripe', 2]);
+    assert.equal(app.searchQuery, '');
+
+    events.get('click')({ target: target(true) });
+    assert.equal(mobileForm.name, '');
+});
+
+test('a failed mobile add keeps the search and form open for correction', async () => {
+    const { app, context } = await modelHarness();
+    context.FormData = class { constructor(form) { return Object.entries(form); } };
+    app.searchQuery = 'Pears';
+    app.clearSearch = () => assert.fail('Search was cleared before the save succeeded');
+    app._resetMobileAddForm = () => assert.fail('Form was reset before the save succeeded');
+    await assert.rejects(app.submitAddItemFormMobile({name: 'Pears', section_id: '99'}), /destination section/);
+    assert.equal(app.searchQuery, 'Pears');
+    assert.equal(app._crud.pendingCount, 0);
+});
+
+test('mobile deletion closes the action sheet and the toast restores the same product offline', async () => {
+    const { app, context } = await modelHarness();
+    await app.crudMutate('item', 'update', 7, { name: 'Milk & cream', completed: true, description: 'Whole milk' });
+    const item = app.crudFind('item', 7);
+    const notifications = [];
+    context.window.OfflineView = require('../static/offline-view.js');
+    context.window.Toast = { show: (message, type, duration, action) => notifications.push({ message, type, duration, action }) };
+    context.t = (key, values) => values ? key + ': ' + values.name : key;
+    context.confirm = () => { throw Error('Deleting one product must not prompt for confirmation'); };
+
+    app.mobileActionItem = item;
+    await app.deleteItem();
+    assert.equal(app.mobileActionItem, null);
+    assert.equal(app.crudFind('item', 7), undefined);
+    assert.equal(notifications.length, 1);
+    const toast = notifications[0];
+    assert.equal(toast.message, 'items.deleted: Milk &amp; cream');
+    assert.equal(toast.action.label, 'common.cancel');
+    assert.ok(toast.duration > 0 && toast.duration <= 6000);
+
+    await toast.action.onClick();
+    assert.deepEqual(app.crudFind('item', 7), item);
+    assert.equal(app._crud.pendingCount, 1, 'undo preserves the existing edit and removes only the deletion');
+});
+
 test('new temporary list, section and item remain editable before synchronization', async () => {
     const { app } = await modelHarness();
     const list = await app.crudMutate('list', 'create', undefined, { name: 'Weekend' });

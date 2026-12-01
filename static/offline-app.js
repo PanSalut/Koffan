@@ -2,6 +2,7 @@
 (function () {
     const clone = value => JSON.parse(JSON.stringify(value));
     const byOrder = (a, b) => a.sort_order - b.sort_order || a.id - b.id;
+    const ITEM_DELETE_UNDO_MS = 6000;
     const entityItems = (state, entity) => state[entity === 'list' ? 'lists' : entity === 'section' ? 'sections' : 'items'];
     // Pages embed the snapshot current when they were rendered. It is drawn
     // before IndexedDB opens only when it is at least as new as the stored model
@@ -119,21 +120,24 @@
         async crudMutate(entity, action, entity_id, values = {}, extras = {}) {
             return (await this.crudBatch([{ entity, action, entity_id, values, ...extras }]))[0];
         },
-        async crudBatch(operations) {
+        crudBatch(operations) {
+            return this.crudWrite(() => this._crud.mutateMany(operations));
+        },
+        async crudWrite(write) {
             await this.initCRUD();
             this._queueWrites = (this._queueWrites || 0) + 1;
             this._crudLocalMutation = true;
             try {
-                const op = await this._crud.mutateMany(operations);
+                const result = await write();
                 this._mutationRevision = (this._mutationRevision || 0) + 1;
                 this.renderCRUD();
-                return op;
+                return result;
             } catch (error) {
                 window.Toast?.show(t('error.update_failed'), 'warning');
                 throw error;
             } finally {
                 this._queueWrites--;
-                this._crudLocalMutation = false;
+                this._crudLocalMutation = this._queueWrites > 0;
                 this.scheduleQueueRetry();
                 this.fullRefresh();
             }
@@ -511,14 +515,41 @@
             async submitAddItemFormMobile(form) {
                 const values = Object.fromEntries(new FormData(form));
                 if (!values.name?.trim()) return;
+                const searchQuery = this.searchQuery;
                 await this.crudAddItem(values.section_id,values.name.trim(),values.description?.trim()||'',values.quantity);
                 this._resetMobileAddForm(form);
+                if (this.searchQuery === searchQuery) this.clearSearch();
             },
-            async deleteItemDirect(id) { await this.crudMutate('item','delete',Number(id)); },
+            async deleteItemDirect(id) {
+                await this.initCRUD();
+                const item = this.crudFind('item', id);
+                if (!item) return;
+                const deletion = await this.crudMutate('item', 'delete', item.id, {}, { undo_ms: ITEM_DELETE_UNDO_MS });
+                if (!deletion) return;
+
+                const duration = deletion.undo_until - Date.now();
+                if (duration > 0) {
+                    window.Toast?.show(window.OfflineView.escape(t('items.deleted', {name: item.name})), 'info', duration, {
+                        label: t('common.cancel'),
+                        onClick: () => this.undoItemDeletion(deletion)
+                    });
+                }
+            },
+            async undoItemDeletion(deletion) {
+                try {
+                    const discarded = await this.crudWrite(() => this._crud.discardOperation(deletion.id, { undoDeletion: true }));
+                    if (!discarded.length || !this.crudFind('item', deletion.entity_id)) {
+                        window.Toast?.show(t('error.update_failed'), 'warning');
+                    }
+                } catch (_) {
+                    // crudWrite already reports storage failures.
+                }
+            },
             async deleteItem() {
-                if (!this.mobileActionItem || !confirm(t('confirm.delete_item',{name:this.mobileActionItem.name}))) return;
-                await this.deleteItemDirect(this.mobileActionItem.id);
+                if (!this.mobileActionItem) return;
+                const id = this.mobileActionItem.id;
                 this.mobileActionItem = null;
+                await this.deleteItemDirect(id);
             },
             async deleteCompletedItems() {
                 if (!confirm(t('confirm.delete_completed_items'))) return;

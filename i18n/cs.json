@@ -32,6 +32,7 @@
     "hide_completed": "Skrýt koupené položky"
   },
   "items": {
+    "deleted": "Produkt „{{name}}“ byl odstraněn",
     "add_or_search_product": "Přidat / vyhledat produkt",
     "what_to_buy": "Co koupit?",
     "note": "Poznámka...",

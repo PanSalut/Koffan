@@ -28,7 +28,7 @@ test('new local items retain the existing row contracts and all item controls', 
     for (const className of ['shopping-item', 'item-content', 'item-name', 'item-quantity', 'item-description', 'item-active-actions', 'item-completed-delete', 'drag-handle']) {
         assert.ok(html.includes(className), className);
     }
-    for (const method of ['toggleItem(-7,-2)', 'toggleUncertainFetch(-7)', 'moveItemDesktop(-7,-2,3)', 'deleteItemDirect(-7,-2)', 'editItem(', 'open-mobile-action']) {
+    for (const method of ['toggleItem(-7,-2)', 'toggleUncertainFetch(-7)', 'moveItemDesktop(-7,-2,3)', 'deleteItemDirect(-7)', 'editItem(', 'open-mobile-action']) {
         assert.ok(html.includes(method), method);
     }
     assert.doesNotMatch(html, /pending-sync|offline-sync-badge|status\.syncing|bg-rose-50/);

@@ -32,6 +32,7 @@
     "hide_completed": "Ukryj kupione produkty"
   },
   "items": {
+    "deleted": "Usunięto „{{name}}”",
     "add_or_search_product": "Dodaj / wyszukaj produkt",
     "what_to_buy": "Co kupić?",
     "note": "Notatka...",

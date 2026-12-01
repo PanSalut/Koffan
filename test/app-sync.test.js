@@ -9,18 +9,19 @@ function deferred() {
     return { promise, resolve };
 }
 
-function loadApp({ elements = {}, actions = [], sections = [] } = {}) {
+function loadApp({ elements = {}, actions = [], sections = [], querySelector = () => null } = {}) {
     const timers = new Map();
+    const listeners = new Map();
     let nextTimer = 0;
     let nextAction = Math.max(0, ...actions.map(action => action.id || 0));
     const queued = actions.map(action => ({ ...action }));
     const cleared = [];
     const document = {
         visibilityState: 'visible',
-        addEventListener() {},
+        addEventListener(event, callback) { listeners.set(event, callback); },
         removeEventListener() {},
         getElementById: id => elements[id] || null,
-        querySelector: () => null,
+        querySelector,
         querySelectorAll: () => [],
         body: { addEventListener() {} }
     };
@@ -56,8 +57,66 @@ function loadApp({ elements = {}, actions = [], sections = [] } = {}) {
     app.$nextTick = callback => callback();
     app.initMobileSortable = () => {};
     app._applyOfflineToggle = async () => {};
-    return { app, queued, cleared, timers, context };
+    return { app, queued, cleared, timers, context, listeners };
 }
+
+test('pull to refresh respects the scroll position of the mobile list and ignores its controls', () => {
+    const list = { scrollTop: 40 };
+    const classes = new Set();
+    const spinner = {
+        style: {},
+        querySelector: () => ({ style: {} }),
+        classList: { add: name => classes.add(name), remove: name => classes.delete(name) }
+    };
+    const { context, listeners } = loadApp({
+        elements: { 'pull-to-refresh': spinner },
+        querySelector: selector => selector === '.shopping-list-content' ? list : null
+    });
+    context.window.scrollY = 0;
+    const pull = (fromControls = false) => {
+        const target = { closest: () => fromControls ? {} : null };
+        listeners.get('touchstart')({ target, touches: [{ pageY: 100 }] });
+        listeners.get('touchmove')({ touches: [{ pageY: 160 }] });
+    };
+
+    pull();
+    assert.equal(classes.has('visible'), false);
+
+    list.scrollTop = 0;
+    pull(true);
+    assert.equal(classes.has('visible'), false);
+    pull();
+    assert.equal(classes.has('visible'), true);
+});
+
+test('a toast action stays clickable and dismisses the notification when used', () => {
+    let clicked;
+    let dismissed = false;
+    let actions = 0;
+    const button = {
+        addEventListener(event, callback) {
+            assert.equal(event, 'click');
+            clicked = callback;
+        }
+    };
+    const toast = { style: {}, setAttribute() {}, appendChild: child => assert.equal(child, button), remove() { dismissed = true; } };
+    const container = { appendChild: child => assert.equal(child, toast) };
+    const { context, timers } = loadApp({ elements: { 'toast-container': container } });
+    context.document.createElement = tag => tag === 'button' ? button : toast;
+    context.requestAnimationFrame = callback => callback();
+
+    context.window.Toast.show('Item deleted', 'info', 8000, { label: 'Undo', onClick() { actions++; } });
+    assert.equal(button.textContent, 'Undo');
+    assert.match(button.className, /pointer-events-auto/);
+    assert.equal(toast.style.opacity, '1');
+    clicked();
+    assert.equal(actions, 1);
+    assert.equal(button.disabled, true);
+    assert.equal(toast.style.opacity, '0');
+    assert.ok([...timers.values()].every(timer => timer.delay !== 8000));
+    [...timers.values()].find(timer => timer.delay === 300).callback();
+    assert.ok(dismissed);
+});
 
 test('a tap queued during foreground refresh schedules retry and is sent after that refresh', async () => {
     const { app, queued, cleared, timers } = loadApp();

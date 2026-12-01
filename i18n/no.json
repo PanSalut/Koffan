@@ -32,6 +32,7 @@
     "hide_completed": "Skjul kjøpte varer"
   },
   "items": {
+    "deleted": "«{{name}}» er slettet",
     "add_or_search_product": "Legg til / søk etter et produkt",
     "what_to_buy": "Hva skal kjøpes?",
     "note": "Notat...",

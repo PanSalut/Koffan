@@ -32,6 +32,7 @@
     "hide_completed": "Dölj köpta varor"
   },
   "items": {
+    "deleted": "”{{name}}” har tagits bort",
     "add_or_search_product": "Lägg till / sök efter en produkt",
     "what_to_buy": "Vad skall köpas?",
     "note": "Notis...",

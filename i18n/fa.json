@@ -32,6 +32,7 @@
     "hide_completed": "مخفی کردن اقلام خریداری شده"
   },
   "items": {
+    "deleted": "«{{name}}» حذف شد",
     "add_or_search_product": "افزودن / جستجوی محصول",
     "what_to_buy": "چی بخریم؟",
     "note": "یادداشت ...",

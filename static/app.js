@@ -6,7 +6,7 @@ window.Toast = {
         this.container = document.getElementById('toast-container');
     },
 
-    show(message, type = 'info', duration = 3000) {
+    show(message, type = 'info', duration = 3000, action) {
         if (!this.container) this.init();
         if (!this.container) return;
 
@@ -25,12 +25,33 @@ window.Toast = {
                 ${type === 'success' ? '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>' : ''}
                 ${type === 'info' ? '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>' : ''}
             </svg>
-            <span class="flex-1">${message}</span>
+            <span class="flex-1 min-w-0 break-words">${message}</span>
         `;
 
         // Start hidden
         toast.style.opacity = '0';
         toast.style.transform = 'translateY(1rem)';
+
+        let actionButton;
+        const dismiss = () => {
+            clearTimeout(timeout);
+            if (actionButton) actionButton.disabled = true;
+            toast.style.opacity = '0';
+            toast.style.transform = 'translateY(1rem)';
+            setTimeout(() => toast.remove(), 300);
+        };
+        if (action) {
+            toast.setAttribute('role', 'status');
+            actionButton = document.createElement('button');
+            actionButton.type = 'button';
+            actionButton.className = 'pointer-events-auto shrink-0 rounded px-2 py-1 font-semibold underline underline-offset-2';
+            actionButton.textContent = action.label;
+            actionButton.addEventListener('click', () => {
+                dismiss();
+                action.onClick();
+            }, { once: true });
+            toast.appendChild(actionButton);
+        }
 
         this.container.appendChild(toast);
 
@@ -40,12 +61,7 @@ window.Toast = {
             toast.style.transform = 'translateY(0)';
         });
 
-        // Remove after duration
-        setTimeout(() => {
-            toast.style.opacity = '0';
-            toast.style.transform = 'translateY(1rem)';
-            setTimeout(() => toast.remove(), 300);
-        }, duration);
+        const timeout = setTimeout(dismiss, duration);
     }
 };
 
@@ -1766,49 +1782,6 @@ function shoppingList() {
             }
         },
 
-        async deleteItem() {
-            if (!this.mobileActionItem) return;
-            if (!this.isOnline) {
-                window.Toast.show(t('offline.action_blocked'), 'warning');
-                this.mobileActionItem = null;
-                return;
-            }
-            const confirmed = confirm(t('confirm.delete_item', { name: this.mobileActionItem.name }));
-            if (!confirmed) return;
-
-            const itemId = this.mobileActionItem.id;
-            const sectionId = this.mobileActionItem.section_id;
-            this.mobileActionItem = null;
-
-            await this.deleteItemDirect(itemId, sectionId);
-        },
-
-        // Delete item via fetch + DOM removal (used by both desktop and mobile)
-        async deleteItemDirect(itemId, sectionId) {
-            this.markLocalAction('item_deleted');
-            try {
-                const response = await fetch(`/items/${itemId}`, { method: 'DELETE' });
-                if (!response.ok) return;
-
-                const item = document.getElementById(`item-${itemId}`);
-                if (item) {
-                    Alpine.destroyTree(item);
-                    item.remove();
-                }
-
-                const section = document.getElementById(`section-${sectionId}`);
-                if (section) {
-                    this.updateSectionCounter(section);
-                    this.updateCompletedVisibility(section);
-                }
-
-                window.checkEmptyStates();
-                this.refreshStats();
-            } catch (error) {
-                console.error('[Delete] Failed:', error);
-            }
-        },
-
         // Delete all completed items
         async deleteCompletedItems() {
             if (!this.isOnline) {
@@ -3209,6 +3182,7 @@ window.getCompletedSectionState = function(sectionId) {
     const spinner = document.getElementById('pull-to-refresh');
     if (!spinner) return;
 
+    const listContent = document.querySelector('.shopping-list-content');
     const svg = spinner.querySelector('svg');
     const threshold = 70; // px to trigger refresh
     const maxPull = 140; // max pull distance
@@ -3218,16 +3192,20 @@ window.getCompletedSectionState = function(sectionId) {
     let isPulling = false;
     let isRefreshing = false;
 
+    function isAtTop() {
+        return window.scrollY === 0 && (listContent?.scrollTop ?? 0) <= 0;
+    }
+
     function canPull() {
         // Only pull when at top of page and no modal is open
-        return window.scrollY === 0 &&
+        return isAtTop() &&
                !document.querySelector('[x-show="showAddItem"]:not([style*="display: none"])') &&
                !document.querySelector('[x-show="showManageSections"]:not([style*="display: none"])') &&
                !document.querySelector('[x-show="showSettings"]:not([style*="display: none"])');
     }
 
     document.addEventListener('touchstart', (e) => {
-        if (isRefreshing || !canPull()) return;
+        if (isRefreshing || !canPull() || e.target.closest?.('.shopping-list-controls')) return;
         startY = e.touches[0].pageY;
         isPulling = false;
     }, { passive: true });
@@ -3239,7 +3217,7 @@ window.getCompletedSectionState = function(sectionId) {
         const pullDistance = currentY - startY;
 
         // Only activate if pulling down from top
-        if (pullDistance > 0 && window.scrollY === 0) {
+        if (pullDistance > 0 && isAtTop()) {
             isPulling = true;
 
             // Calculate position with resistance (follows finger with dampening)

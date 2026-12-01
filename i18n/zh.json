@@ -32,6 +32,7 @@
     "hide_completed": "隐藏已购商品"
   },
   "items": {
+    "deleted": "已删除“{{name}}”",
     "add_or_search_product": "添加 / 搜索商品",
     "what_to_buy": "想买什么？",
     "note": "备注...",

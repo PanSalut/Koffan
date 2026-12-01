@@ -425,6 +425,31 @@
         }
 
         @media (max-width: 767px) {
+            .shopping-list-page {
+                display: flex;
+                flex-direction: column;
+                height: var(--app-viewport-height, 100vh);
+            }
+
+            .shopping-list-page > header,
+            .shopping-list-page > [role="alert"] {
+                flex-shrink: 0;
+            }
+
+            .shopping-list-content {
+                display: flex;
+                flex: 1 1 0;
+                flex-direction: column;
+                min-height: 0;
+                overflow-y: auto;
+                overscroll-behavior-y: contain;
+            }
+
+            .shopping-list-content > #sections-list {
+                flex: none;
+                margin-top: auto;
+            }
+
             .mobile-sheet {
                 max-height: calc(var(--app-viewport-height, 100vh) - var(--mobile-sheet-offset));
             }
