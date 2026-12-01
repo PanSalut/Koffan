@@ -28,7 +28,9 @@
 </p>
 
 <p align="center">
-  <img src="screenshots/yuzu-mobile.png" alt="Yuzu on mobile, showing a grocery list in dark mode" width="300">
+  <img src="screenshots/yuzu-mobile-light.png" alt="Yuzu on mobile, showing a grocery list in light mode" width="31%">
+  <img src="screenshots/yuzu-mobile.png" alt="Yuzu on mobile, showing the same grocery list in dark mode" width="31%">
+  <img src="screenshots/yuzu-mobile-history.png" alt="Yuzu on mobile, adding a product with suggestions from product history" width="31%">
 </p>
 
 ---
@@ -86,43 +88,62 @@ Initial setup and login, imports, history management and switching workspaces re
 
 ## Local Setup (without Docker)
 
-You can run Yuzu directly on your machine using Go. This works on any system (macOS, Linux, Windows).
+Yuzu builds from source on macOS, Linux, and Windows. Install Git, a Go toolchain that meets the requirements in [go.mod](go.mod), and a C compiler for the SQLite driver.
 
-### 1. Install Go
+### 1. Install Go and a C compiler
 
 **macOS (Homebrew):**
 ```bash
 brew install go
+xcode-select --install
 ```
 
 **Linux (Debian/Ubuntu):**
 ```bash
-sudo apt install golang-go
+sudo apt install golang-go build-essential
 ```
 
-**Windows:**
-Download from [go.dev/dl](https://go.dev/dl/)
+If the distribution package is too old for `go.mod`, install Go from [go.dev/dl](https://go.dev/dl/).
+
+**Windows:** Install [Go](https://go.dev/dl/) and a MinGW-w64 toolchain that matches your Go architecture. Add the compiler's `bin` directory to `PATH` and check `gcc --version` in PowerShell. On Windows ARM64, LLVM-MinGW provides a compatible toolchain.
 
 ### 2. Clone and Run
 
 ```bash
 git clone https://github.com/SouSouleBarbu/Yuzu.git
 cd Yuzu
+```
+
+**macOS and Linux:**
+```bash
+export CGO_ENABLED=1
 go run .
 ```
 
-App available at http://localhost:3000
+**Windows PowerShell:**
+```powershell
+$env:CGO_ENABLED = "1"
+go run .
+```
 
-Default password: `shopping123`
+Open http://localhost:3000 and sign in with `shopping123`. To choose another password, set `APP_PASSWORD` before starting Yuzu.
 
-To set a custom password:
+**macOS and Linux:**
 ```bash
 APP_PASSWORD=yourpassword go run .
 ```
 
-The stylesheet `static/app.css` is prebuilt with Tailwind CSS. After changing classes in `templates/` or `static/*.js`, rebuild it (Node.js required):
+**Windows PowerShell:**
+```powershell
+$env:APP_PASSWORD = "yourpassword"
+go run .
+```
+
+To build an executable with CGO enabled, run `go build -o yuzu .` on macOS or Linux, or `go build -o yuzu.exe .` on Windows. Start it with `./yuzu` or `.\yuzu.exe`, respectively.
+
+The repository includes the prebuilt stylesheet. After changing Tailwind classes in `templates/` or `static/*.js`, use Node.js to rebuild it:
 ```bash
-npm install
+npm ci
 npm run build:css
 ```
 
@@ -130,23 +151,25 @@ npm run build:css
 
 ### Build from source
 
+Run this from the cloned Yuzu directory with Docker and Docker Compose installed.
+
 ```bash
-docker compose -f docker-compose.local.yaml up -d
+docker compose -f docker-compose.local.yaml up -d --build
 # App available at http://localhost:8080
 ```
 
-`docker-compose.yaml` only exposes the port to other containers (for Coolify and reverse proxies); `docker-compose.local.yaml` also publishes it on the host.
+Yuzu listens on port `8080` inside both containers. `docker-compose.local.yaml` publishes that port on the host. `docker-compose.yaml` leaves it available on the Docker network for Coolify and other reverse proxies. To set a custom password for either file, add `APP_PASSWORD=yourpassword` to a `.env` file next to it.
 
 ## Environment Variables
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `APP_ENV` | `development` | Set to `production` for secure cookies |
+| `APP_ENV` | `production` (Docker) / development mode (local) | `production` disables template reloading. The session cookie uses `Secure` on HTTPS requests, including when a reverse proxy sets `X-Forwarded-Proto: https`. |
 | `APP_PASSWORD` | `shopping123` | Shared login password; with `MULTI_USER`, the password of the first administrator |
 | `DISABLE_AUTH` | `false` | Set to `true` to disable authentication (for reverse proxy setups) |
 | `PORT` | `8080` (Docker) / `3000` (local) | Server port |
 | `HTTP_READ_BUFFER_SIZE` | `16384` | Max size in bytes for request headers (raise if you see HTTP 431 behind an SSO proxy) |
-| `DB_PATH` | `./shopping.db` | Database file path |
+| `DB_PATH` | `/data/shopping.db` (Docker) / `./shopping.db` (local) | Database file path |
 | `DEFAULT_LANG` | `en` | Default UI language ([supported codes](i18n/README.md#supported-languages)) |
 | `LOGIN_MAX_ATTEMPTS` | `5` | Max failed login attempts before lockout; set to `0` to disable login rate limiting |
 | `LOGIN_WINDOW_MINUTES` | `15` | Time window for counting attempts |
@@ -240,11 +263,11 @@ docker run -d -p 80:8080 -e APP_PASSWORD=your-password -v koffan-data:/data yuzu
 
 ### Coolify
 
-1. Add new resource → **Docker Compose** → Select your Git repository or use `https://github.com/SouSouleBarbu/Yuzu`
-2. Set domain in **Domains** section
-3. Enable **Connect to Predefined Network** in Advanced settings
-4. Add environment variable `APP_PASSWORD` with your password
-5. Deploy
+1. Add a **Docker Compose** application from `https://github.com/SouSouleBarbu/Yuzu`. Select the `mes-modifs` branch and `docker-compose.yaml`.
+2. In **Domains**, configure an HTTPS domain for the `shopping-list` service and target container port `8080`.
+3. Add the `APP_PASSWORD` environment variable and deploy.
+
+Enable **Connect to Predefined Network** if Yuzu needs to communicate with other resources on that Coolify network.
 
 ### Persistent Storage
 
