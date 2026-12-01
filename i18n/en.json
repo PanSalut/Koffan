@@ -198,6 +198,7 @@
     "persistence_hint": "Your changes stay saved when you reopen the app. Imports and history management require an internet connection."
   },
   "history": {
+    "section_title": "History",
     "title": "Product history",
     "description": "Products used for auto-suggestions. Remove items added by mistake or ones you no longer need.",
     "manage": "Manage history",

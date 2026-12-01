@@ -198,6 +198,7 @@
     "persistence_hint": "Endringene dine forblir lagret når du åpner appen igjen. Import og administrasjon av historikk krever internettforbindelse."
   },
   "history": {
+    "section_title": "Historikk",
     "title": "Produkthistorikk",
     "description": "Produkter brukt for automatiske forslag. Fjern varer lagt til ved en feil eller som du ikke lenger trenger.",
     "manage": "Administrer historikk",

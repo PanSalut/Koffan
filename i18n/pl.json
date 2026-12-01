@@ -198,6 +198,7 @@
     "persistence_hint": "Zmiany zostają po ponownym otwarciu aplikacji. Import i zarządzanie historią wymagają internetu."
   },
   "history": {
+    "section_title": "Historia",
     "title": "Historia produktów",
     "description": "Lista produktów używanych w podpowiedziach. Usuń produkty dodane przypadkowo lub te, których już nie potrzebujesz.",
     "manage": "Zarządzaj historią",

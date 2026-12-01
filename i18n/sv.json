@@ -198,6 +198,7 @@
     "persistence_hint": "Dina ändringar finns kvar när du öppnar appen igen. Import och hantering av historik kräver internetanslutning."
   },
   "history": {
+    "section_title": "Historik",
     "title": "Varuhistorik",
     "description": "Varor som används för automatiska förslag. Ta bort varor som lagts till av misstag eller som du inte längre behöver.",
     "manage": "Hantera historik",

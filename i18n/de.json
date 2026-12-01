@@ -198,6 +198,7 @@
     "persistence_hint": "Deine Änderungen bleiben beim erneuten Öffnen der App gespeichert. Import und Verlaufsverwaltung erfordern eine Internetverbindung."
   },
   "history": {
+    "section_title": "Verlauf",
     "title": "Produktverlauf",
     "description": "Produkte für Auto-Vorschläge. Entfernen Sie versehentlich hinzugefügte oder nicht mehr benötigte Artikel.",
     "manage": "Verlauf verwalten",

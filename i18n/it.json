@@ -198,6 +198,7 @@
     "persistence_hint": "Le tue modifiche restano salvate quando riapri l’app. Le importazioni e la gestione della cronologia richiedono una connessione Internet."
   },
   "history": {
+    "section_title": "Cronologia",
     "title": "Cronologia del prodotto",
     "description": "Prodotti utilizzati per i suggerimenti automatici. Rimuovi gli articoli aggiunti per errore o quelli che non ti servono più.",
     "manage": "Gestisci cronologia",

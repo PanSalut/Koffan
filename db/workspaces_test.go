@@ -62,6 +62,10 @@ func TestQueriesAreScopedToTheWorkspace(t *testing.T) {
 		if len(history) != 1 {
 			t.Fatalf("%s sees %d history entries", h.workspace.Name, len(history))
 		}
+		matches, err := GetItemSuggestions(h.workspace.ID, "milk", 8)
+		if err != nil || len(matches) != 1 || matches[0].ID != history[0].ID || suggestions[0].ID != history[0].ID {
+			t.Fatalf("%s sees mismatched suggestion IDs: matches %#v, cache %#v, history %#v (err %v)", h.workspace.Name, matches, suggestions, history, err)
+		}
 	}
 
 	// The same name can exist in both workspaces.

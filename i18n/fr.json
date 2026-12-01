@@ -198,6 +198,7 @@
     "persistence_hint": "Vos modifications restent enregistrées lorsque vous rouvrez l’application. Les importations et la gestion de l’historique nécessitent une connexion internet."
   },
   "history": {
+    "section_title": "Historique",
     "title": "Historique des produits",
     "description": "Produits utilisés pour les suggestions automatiques. Supprimez ceux ajoutés par erreur ou dont vous n'avez plus besoin.",
     "manage": "Gérer l'historique",

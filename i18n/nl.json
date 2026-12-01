@@ -198,6 +198,7 @@
     "persistence_hint": "Uw wijzigingen blijven bewaard wanneer u de app opnieuw opent. Importeren en het beheren van de geschiedenis vereisen een internetverbinding."
   },
   "history": {
+    "section_title": "Geschiedenis",
     "title": "Aankoopgeschiedenis",
     "description": "artikelen voor automatische suggesties. Verwijder onbedoeld toegevoegde of niet langer vereiste artikelen.",
     "manage": "Aankoopgeschiedenis beheren",

@@ -136,6 +136,15 @@ window.checkEmptyStates = function() {
 };
 
 // Fuzzy Search Utilities
+function normalizeForExactMatch(value) {
+    return String(value ?? '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .trim()
+        .replace(/\s+/g, ' ');
+}
+
 function normalizePolish(str) {
     const map = {
         'ą': 'a', 'ć': 'c', 'ę': 'e', 'ł': 'l', 'ń': 'n',
@@ -289,6 +298,11 @@ function shoppingList() {
         // Auto-completion
         suggestions: [],
         showSuggestions: false,
+        suggestionSource: null,
+        suggestionQuery: '',
+        _suggestionRequest: 0,
+        _currentProductNames: new Set(),
+        _removedSuggestionIds: new Set(),
         selectedSuggestionIndex: -1,
         itemNameInput: '',
         _suggestionTimer: null,
@@ -1335,7 +1349,7 @@ function shoppingList() {
             // Find all section selects
             const selects = document.querySelectorAll('select[name="section_id"]');
             selects.forEach(select => {
-                const currentValue = select.value;
+                const currentValue = this._crud?.resolveID?.('section', select.value) ?? select.value;
 
                 // Clear all options
                 select.innerHTML = '';
@@ -1921,23 +1935,25 @@ function shoppingList() {
             }
         },
 
-        async deleteHistoryItem(item) {
+        async deleteHistoryItem(item, { confirmDeletion = true } = {}) {
             if (!this.isOnline) {
                 window.Toast.show(t('offline.action_blocked'), 'warning');
                 return;
             }
 
-            const confirmed = confirm(t('history.confirm_delete', { name: item.name }));
-            if (!confirmed) return;
+            if (confirmDeletion && !confirm(t('history.confirm_delete', { name: item.name }))) return;
+            if (!Number.isSafeInteger(item.id) || item.id <= 0) return;
 
             try {
                 const response = await fetch(`/api/history/${item.id}`, { method: 'DELETE' });
-                if (response.ok) {
-                    this.historyItems = this.historyItems.filter(h => h.id !== item.id);
-                    this.selectedHistoryIds = this.selectedHistoryIds.filter(id => id !== item.id);
-                    // Refresh suggestions cache
-                    this.cacheSuggestions();
-                }
+                if (!response.ok && response.status !== 404) throw new Error('Failed to delete history item');
+                this._removedSuggestionIds.add(item.id);
+                this.historyItems = this.historyItems.filter(h => h.id !== item.id);
+                this.selectedHistoryIds = this.selectedHistoryIds.filter(id => id !== item.id);
+                await window.offlineStorage.removeSuggestion(item.name).catch(error => {
+                    console.warn('[App] Failed to update cached suggestions:', error);
+                });
+                this.cacheSuggestions();
             } catch (error) {
                 console.error('[App] Failed to delete history item:', error);
                 window.Toast.show(t('error.generic'), 'warning');
@@ -1986,7 +2002,7 @@ function shoppingList() {
                     const response = await fetch('/api/suggestions?limit=100');
                     if (response.ok) {
                         const suggestions = await response.json();
-                        await window.offlineStorage.saveSuggestions(suggestions);
+                        await window.offlineStorage.saveSuggestions(suggestions.filter(suggestion => !this._removedSuggestionIds.has(suggestion.id)));
                     }
                 } catch (error) {
                     console.error('[App] Failed to cache suggestions:', error);
@@ -1994,37 +2010,49 @@ function shoppingList() {
             }
         },
 
-        async fetchSuggestions(query) {
-            // Clear previous timer
-            if (this._suggestionTimer) {
-                clearTimeout(this._suggestionTimer);
-            }
+        get availableSuggestions() {
+            return this.suggestions.filter(suggestion =>
+                !this._currentProductNames.has(normalizeForExactMatch(suggestion.name)) &&
+                !this._removedSuggestionIds.has(suggestion.id)
+            );
+        },
 
-            // Don't search for very short queries
-            if (!query || query.length < 2) {
-                this.suggestions = [];
-                this.showSuggestions = false;
-                return;
-            }
+        get historySuggestions() {
+            return this.suggestionSource === 'history' && this.suggestionQuery === this.searchQuery && this.showSuggestions
+                ? this.availableSuggestions
+                : [];
+        },
 
-            // Debounce 150ms
+        clearSuggestions() {
+            clearTimeout(this._suggestionTimer);
+            this._suggestionRequest++;
+            this.suggestions = [];
+            this.showSuggestions = false;
+            this.selectedSuggestionIndex = -1;
+        },
+
+        fetchSuggestions(query, source = 'modal') {
+            this.clearSuggestions();
+            this.suggestionSource = source;
+            this.suggestionQuery = query;
+            if (!query || query.length < 2) return;
+
+            const request = this._suggestionRequest;
             this._suggestionTimer = setTimeout(async () => {
                 try {
+                    let suggestions;
                     if (this.isOnline) {
                         const response = await fetch(`/api/suggestions?q=${encodeURIComponent(query)}&limit=8`);
-                        if (response.ok) {
-                            this.suggestions = await response.json();
-                        }
+                        if (!response.ok) return;
+                        suggestions = await response.json();
                     } else {
-                        // Offline: search in cached suggestions
-                        this.suggestions = await window.offlineStorage.getSuggestions(query);
+                        suggestions = await window.offlineStorage.getSuggestions(query);
                     }
-                    this.showSuggestions = this.suggestions && this.suggestions.length > 0;
-                    this.selectedSuggestionIndex = -1;
+                    if (this._suggestionRequest !== request) return;
+                    this.suggestions = suggestions;
+                    this.showSuggestions = suggestions.length > 0;
                 } catch (error) {
                     console.error('[App] Failed to fetch suggestions:', error);
-                    this.suggestions = [];
-                    this.showSuggestions = false;
                 }
             }, 150);
         },
@@ -2152,17 +2180,18 @@ function shoppingList() {
             this.selectedSuggestionIndex = -1;
         },
 
-        handleSuggestionKeydown(event) {
-            if (!this.showSuggestions || this.suggestions.length === 0) {
-                return;
-            }
+        handleSuggestionKeydown(event, source = 'modal') {
+            if (source !== this.suggestionSource || !this.showSuggestions) return;
+            const fromHistory = source === 'history';
+            const suggestions = fromHistory ? this.historySuggestions : this.availableSuggestions;
+            if (!suggestions.length) return;
 
             switch (event.key) {
                 case 'ArrowDown':
                     event.preventDefault();
                     this.selectedSuggestionIndex = Math.min(
                         this.selectedSuggestionIndex + 1,
-                        this.suggestions.length - 1
+                        suggestions.length - 1
                     );
                     break;
                 case 'ArrowUp':
@@ -2170,9 +2199,11 @@ function shoppingList() {
                     this.selectedSuggestionIndex = Math.max(this.selectedSuggestionIndex - 1, -1);
                     break;
                 case 'Enter':
-                    if (this.selectedSuggestionIndex >= 0) {
+                    if (suggestions[this.selectedSuggestionIndex]) {
                         event.preventDefault();
-                        this.selectSuggestion(this.suggestions[this.selectedSuggestionIndex]);
+                        const suggestion = suggestions[this.selectedSuggestionIndex];
+                        if (fromHistory) this.selectHistorySuggestion(suggestion);
+                        else this.selectSuggestion(suggestion, this.$refs.itemNameInput, this.$refs.mobileSectionSelect);
                     }
                     break;
                 case 'Escape':
@@ -2183,9 +2214,9 @@ function shoppingList() {
         },
 
         hideSuggestionsDelayed() {
-            // Delay to allow click on suggestion
+            const request = this._suggestionRequest;
             setTimeout(() => {
-                this.showSuggestions = false;
+                if (this.suggestionSource === 'modal' && this._suggestionRequest === request) this.clearSuggestions();
             }, 200);
         },
 
@@ -2633,6 +2664,7 @@ function shoppingList() {
         clearSearch() {
             this.searchQuery = '';
             this.searchResults = [];
+            this.clearSuggestions();
         },
 
         isItemVisible(itemId) {

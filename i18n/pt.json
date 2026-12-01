@@ -198,6 +198,7 @@
     "persistence_hint": "Suas alterações continuam salvas quando você reabre o aplicativo. As importações e o gerenciamento do histórico exigem conexão com a internet."
   },
   "history": {
+    "section_title": "Histórico",
     "title": "Histórico de produtos",
     "description": "Produtos usados para auto-sugestões. Remova itens adicionados por engano ou que não precisa mais.",
     "manage": "Gerenciar histórico",

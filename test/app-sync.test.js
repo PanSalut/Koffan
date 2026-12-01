@@ -60,6 +60,80 @@ function loadApp({ elements = {}, actions = [], sections = [], querySelector = (
     return { app, queued, cleared, timers, context, listeners };
 }
 
+test('history suggestions show only current results and remove an entry without a confirmation', async () => {
+    const { app, context, timers } = loadApp();
+    const stale = deferred();
+    const suggestion = { id: 71, name: 'Milk chocolate' };
+    const requests = [];
+    context.fetch = async (path, options) => {
+        requests.push([path, options?.method]);
+        if (options?.method === 'DELETE') return { ok: true };
+        if (path.includes('q=mi&')) return stale.promise;
+        return { ok: true, json: async () => [suggestion, { id: 72, name: 'Mílk' }] };
+    };
+    context.confirm = () => assert.fail('the history section removes suggestions directly');
+    let removedName;
+    context.window.offlineStorage.removeSuggestion = async name => { removedName = name; };
+    app.cacheSuggestions = () => {};
+    app._currentProductNames.add('milk');
+
+    app.searchQuery = 'mi';
+    app.fetchSuggestions('mi', 'history');
+    const first = [...timers.values()].at(-1).callback();
+    app.searchQuery = 'milk';
+    app.fetchSuggestions('milk', 'history');
+    await [...timers.values()].at(-1).callback();
+    stale.resolve({ ok: true, json: async () => [{ id: 73, name: 'Mint' }] });
+    await first;
+    assert.deepEqual(Array.from(app.historySuggestions), [suggestion]);
+
+    await app.deleteHistoryItem(suggestion, { confirmDeletion: false });
+    assert.deepEqual(requests.at(-1), ['/api/history/71', 'DELETE']);
+    assert.equal(removedName, suggestion.name);
+    assert.equal(app.historySuggestions.length, 0);
+    assert.equal(app.searchQuery, 'milk');
+});
+
+test('the history edit action fills both add forms after the row is detached', async () => {
+    const { app: baseApp, context } = loadApp();
+    context.window.shoppingList = () => baseApp;
+    context.window.homePage = () => ({});
+    context.location = context.window.location;
+    vm.runInContext(fs.readFileSync(require.resolve('../static/offline-app.js'), 'utf8'), context);
+    const app = context.window.shoppingList();
+    app.crudState = () => ({
+        sections: [
+            { id: 2, list_id: 1, name: 'Pantry' },
+            { id: 3, list_id: 1, name: 'Dairy' },
+            { id: 9, list_id: 2, name: 'Dairy' }
+        ]
+    });
+    app.crudMutate = () => assert.fail('selecting a suggestion only fills the form');
+    const options = [{ value: '2' }, { value: '3' }];
+    const desktop = { value: '2', options };
+    const mobile = { value: '2', options };
+    context.MutationObserver = class {};
+    context.window.Element = class {};
+    context.document.createElement = () => ({});
+    context.queueMicrotask = () => {};
+    vm.runInContext(fs.readFileSync(require.resolve('../static/alpine.min.js'), 'utf8'), context);
+    const alpine = context.window.Alpine;
+    const root = { _x_refs: { desktopSectionSelect: desktop, mobileQuickAddSectionSelect: mobile } };
+    const button = { parentNode: root };
+    alpine.addScopeToNode(root, app);
+    app.initCRUD = async () => { button.parentNode = null; };
+    app.searchQuery = 'mi';
+    app.suggestions = [{ id: 71, name: 'Milk', last_section_id: 9, last_section_name: 'Dairy' }];
+
+    const click = alpine.evaluateLater(button, 'selectHistorySuggestion(suggestion)');
+    await new Promise(resolve => click(resolve, { scope: { suggestion: app.suggestions[0] } }));
+
+    assert.equal(app.searchQuery, 'Milk');
+    assert.equal(desktop.value, '3');
+    assert.equal(mobile.value, '3');
+    assert.equal(app.suggestions.length, 0);
+});
+
 test('removing the only matched product hides its section until the search is cleared', () => {
     const rows = new Map();
     for (const [id, name] of [[7, 'Milk'], [8, 'Bread']]) {

@@ -198,6 +198,7 @@
     "persistence_hint": "重新打开应用后，您的更改仍会保留。导入和历史记录管理需要网络连接。"
   },
   "history": {
+    "section_title": "历史记录",
     "title": "商品历史",
     "description": "用于自动建议的商品历史记录。删除误添加或不再需要的商品。",
     "manage": "管理历史",

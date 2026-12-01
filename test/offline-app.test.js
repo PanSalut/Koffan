@@ -32,6 +32,7 @@ function harness() {
             removeItem: key => stored.delete(key)
         },
         URLSearchParams, console, confirm: () => true, t: key => key,
+        normalizeForExactMatch: name => name.toLowerCase(),
         setTimeout(callback, delay) { const id = ++timerID; timers.set(id, { callback, delay }); return id; },
         clearTimeout(id) { timers.delete(id); }
     });
@@ -83,6 +84,26 @@ test('shopping UI completion, editing, moving, quantity and deletion use durable
     assert.equal(app._crud.pendingCount, 6);
 });
 
+test('the history plus adds to the remembered section without submitting the visible form', async () => {
+    const { app } = await modelHarness();
+    const select = { value: '2', options: [{ value: '2' }, { value: '3' }] };
+    app.$refs = { desktopSectionSelect: select };
+    app.searchQuery = 'pea';
+    const suggestion = { name: 'Pears', last_section_id: 3, last_section_name: 'Other' };
+
+    await Promise.all([app.addHistorySuggestion(suggestion), app.addHistorySuggestion(suggestion)]);
+
+    const matches = app.crudState().items.filter(item => item.name === 'Pears');
+    assert.equal(matches.length, 1);
+    assert.equal(matches[0].section_id, 3);
+    assert.equal(matches[0].description, '');
+    assert.equal(matches[0].quantity, 0);
+    assert.equal(app._crud.pendingCount, 1);
+    assert.equal(app.searchQuery, 'pea');
+    assert.equal(select.value, '2');
+    assert.equal(app.addingHistorySuggestion, false);
+});
+
 test('the mobile add button preserves the product name for submission', async () => {
     const { app, context } = await modelHarness();
     const mobileForm = { name: 'Pears', section_id: '3', description: 'Ripe', quantity: '2' };
@@ -99,7 +120,7 @@ test('the mobile add button preserves the product name for submission', async ()
     context.FormData = class { constructor(form) { return Object.entries(form); } };
     const template = fs.readFileSync(require.resolve('../templates/list.html'), 'utf8');
     const start = template.indexOf('// Clear product name input in the add bar');
-    const end = template.indexOf('// Exclude products', start);
+    const end = template.indexOf('// Clear the desktop search on form submission.', start);
     vm.runInContext(template.slice(start, end), context);
 
     // Both buttons share a positioned ancestor containing the search input.

@@ -240,6 +240,8 @@
         const init = original.init;
         const destroy = original.destroy;
         return Object.assign(original, common, {
+            addingHistorySuggestion: false,
+
             async init() {
                 if (this._crudStarted) return;
                 this._crudStarted = true;
@@ -346,6 +348,7 @@
                 const rawSections = state.sections.filter(section => section.list_id === listId).sort(byOrder);
                 const sectionIds = new Set(rawSections.map(section => section.id));
                 const items = state.items.filter(item => sectionIds.has(item.section_id));
+                this._currentProductNames = new Set(items.map(item => normalizeForExactMatch(item.name)));
 
                 const isSectionComplete = (section) => {
                     const secItems = items.filter(i => i.section_id === section.id);
@@ -497,6 +500,63 @@
                 if (!this.editingItem || !this.editItemName.trim()) return;
                 await this.crudMutate('item','update',this.editingItem.id,{name:this.editItemName.trim(),description:this.editItemDescription.trim(),quantity:Number(this.editItemQuantity)||0});
                 this.editingItem = null;
+            },
+            async selectHistorySuggestion(suggestion) {
+                // Changing the search removes the row that provides Alpine's $refs.
+                const { desktopSectionSelect, mobileQuickAddSectionSelect } = this.$refs;
+                this.searchQuery = suggestion.name;
+                this.performSearch(suggestion.name);
+                this.clearSuggestions();
+
+                await this.initCRUD();
+                if (this.searchQuery !== suggestion.name) return;
+                const sectionId = await this.resolveHistorySection(suggestion, desktopSectionSelect ?? mobileQuickAddSectionSelect);
+                if (this.searchQuery !== suggestion.name) return;
+
+                for (const select of [desktopSectionSelect, mobileQuickAddSectionSelect]) {
+                    if (!select) continue;
+                    const match = Array.from(select.options).find(option => option.value === String(sectionId));
+                    select.value = match?.value ?? select.options[0]?.value ?? '';
+                }
+            },
+            async addHistorySuggestion(suggestion) {
+                if (this.addingHistorySuggestion) return;
+                this.addingHistorySuggestion = true;
+                const { desktopSectionSelect, mobileQuickAddSectionSelect } = this.$refs;
+                try {
+                    await this.initCRUD();
+                    const sectionId = await this.resolveHistorySection(suggestion, desktopSectionSelect ?? mobileQuickAddSectionSelect);
+                    if (!sectionId) {
+                        window.Toast?.show(t('sections.add_first_section'), 'warning');
+                        return;
+                    }
+                    await this.crudAddItem(sectionId, suggestion.name);
+                } finally {
+                    this.addingHistorySuggestion = false;
+                }
+            },
+            async resolveHistorySection(suggestion, sectionSelect) {
+                const listId = this.currentListId();
+                const sections = this.crudState().sections.filter(section => section.list_id === listId);
+                const sectionName = normalizeForExactMatch(suggestion.last_section_name);
+                const section = sections.find(row => row.id === suggestion.last_section_id)
+                    || (sectionName && sections.find(row => normalizeForExactMatch(row.name) === sectionName));
+                if (section) return section.id;
+
+                if (sectionName && this.isOnline && this.historySectionMode === 'auto_create_section') {
+                    try {
+                        const created = await this.crudMutate('section', 'create', undefined, {
+                            list_id: listId,
+                            name: suggestion.last_section_name
+                        });
+                        return this._crud.resolveID('section', created.entity_id);
+                    } catch (_) {
+                        // The mutation already displayed an error. Use the first available section.
+                    }
+                }
+
+                const firstOptionId = Number(sectionSelect?.options[0]?.value);
+                return sections.find(row => row.id === firstOptionId)?.id ?? sections.sort(byOrder)[0]?.id;
             },
             async crudAddItem(sectionId,name,description='',quantity=0) {
                 await this.initCRUD();

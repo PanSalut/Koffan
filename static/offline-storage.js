@@ -284,6 +284,16 @@ class OfflineStorage {
         });
     }
 
+    async removeSuggestion(name) {
+        await this.init();
+        return new Promise((resolve, reject) => {
+            const tx = this.db.transaction('suggestions', 'readwrite');
+            tx.oncomplete = () => resolve();
+            tx.onerror = tx.onabort = () => reject(tx.error || new Error('Offline suggestion deletion failed'));
+            tx.objectStore('suggestions').delete(name);
+        });
+    }
+
     // Calculate Levenshtein distance between two strings
     _levenshteinDistance(s1, s2) {
         s1 = s1.toLowerCase();

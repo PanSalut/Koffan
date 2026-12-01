@@ -198,6 +198,7 @@
     "persistence_hint": "Tus cambios siguen guardados cuando vuelves a abrir la aplicación. Las importaciones y la gestión del historial requieren conexión a internet."
   },
   "history": {
+    "section_title": "Historial",
     "title": "Historial de productos",
     "description": "Productos usados para auto-sugerencias. Elimina los agregados por error o los que ya no necesitas.",
     "manage": "Gestionar historial",

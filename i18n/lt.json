@@ -198,6 +198,7 @@
     "persistence_hint": "Pakeitimai lieka išsaugoti ir vėl atidarius programėlę. Importui ir istorijos tvarkymui reikalingas interneto ryšys."
   },
   "history": {
+    "section_title": "Istorija",
     "title": "Produktų istorija",
     "description": "Produktai, naudojami automatiniams pasiūlymams. Pašalinkite per klaidą pridėtus arba nebereikalingus produktus.",
     "manage": "Tvarkyti istoriją",

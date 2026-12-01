@@ -1225,6 +1225,7 @@ func DeleteSections(ids []int64) error {
 // ==================== ITEM HISTORY (Auto-completion) ====================
 
 type ItemSuggestion struct {
+	ID              int64  `json:"id"`
 	Name            string `json:"name"`
 	LastSectionID   int64  `json:"last_section_id"`
 	LastSectionName string `json:"last_section_name"`
@@ -1364,7 +1365,7 @@ func GetItemSuggestions(workspaceID int64, query string, limit int) ([]ItemSugge
 
 	// Fetch more items to allow for fuzzy matching and scoring
 	rows, err := DB.Query(`
-		SELECT h.name, COALESCE(h.last_section_id, 0), COALESCE(s.name, ''), h.usage_count
+		SELECT h.id, h.name, COALESCE(h.last_section_id, 0), COALESCE(s.name, ''), h.usage_count
 		FROM item_history h
 		LEFT JOIN sections s ON h.last_section_id = s.id
 		WHERE h.workspace_id = ?
@@ -1384,7 +1385,7 @@ func GetItemSuggestions(workspaceID int64, query string, limit int) ([]ItemSugge
 	var scored []scoredSuggestion
 	for rows.Next() {
 		var s ItemSuggestion
-		if err := rows.Scan(&s.Name, &s.LastSectionID, &s.LastSectionName, &s.UsageCount); err != nil {
+		if err := rows.Scan(&s.ID, &s.Name, &s.LastSectionID, &s.LastSectionName, &s.UsageCount); err != nil {
 			return nil, err
 		}
 
@@ -1420,7 +1421,7 @@ func GetAllItemSuggestions(workspaceID int64, limit int) ([]ItemSuggestion, erro
 	}
 
 	rows, err := DB.Query(`
-		SELECT h.name, COALESCE(h.last_section_id, 0), COALESCE(s.name, ''), h.usage_count
+		SELECT h.id, h.name, COALESCE(h.last_section_id, 0), COALESCE(s.name, ''), h.usage_count
 		FROM item_history h
 		LEFT JOIN sections s ON h.last_section_id = s.id
 		WHERE h.workspace_id = ?
@@ -1435,7 +1436,7 @@ func GetAllItemSuggestions(workspaceID int64, limit int) ([]ItemSuggestion, erro
 	var suggestions []ItemSuggestion
 	for rows.Next() {
 		var s ItemSuggestion
-		if err := rows.Scan(&s.Name, &s.LastSectionID, &s.LastSectionName, &s.UsageCount); err != nil {
+		if err := rows.Scan(&s.ID, &s.Name, &s.LastSectionID, &s.LastSectionName, &s.UsageCount); err != nil {
 			return nil, err
 		}
 		suggestions = append(suggestions, s)

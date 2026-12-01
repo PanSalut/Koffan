@@ -198,6 +198,7 @@
     "persistence_hint": "Zmeny zostanú uložené aj po opätovnom otvorení aplikácie. Import a správa histórie vyžadujú pripojenie k internetu."
   },
   "history": {
+    "section_title": "História",
     "title": "História produktov",
     "description": "Produkty používané pre automatické návrhy. Odstráň položky, ktoré boli pridané omylom alebo ich už viac nepotrebuješ.",
     "manage": "Správa histórie",

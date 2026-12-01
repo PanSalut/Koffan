@@ -172,12 +172,11 @@
             <input type="text"
                 x-ref="searchInput"
                 x-model="searchQuery"
-                @input="fetchSuggestions($event.target.value); syncSearchToWhatToBuy($event.target.value)"
+                @input="fetchSuggestions($event.target.value, 'history'); syncSearchToWhatToBuy($event.target.value)"
                 @input.debounce.150ms="performSearch($event.target.value)"
-                @keydown="handleSuggestionKeydown($event)"
+                @keydown="handleSuggestionKeydown($event, 'history')"
                 @keydown.escape="clearSearch()"
-                @blur="hideSuggestionsDelayed()"
-                @focus="$event.target.value.length >= 2 && fetchSuggestions($event.target.value)"
+                @focus="$event.target.value.length >= 2 && fetchSuggestions($event.target.value, 'history')"
                 autocomplete="off"
                 :placeholder="t('items.add_or_search_product')"
                 :aria-label="t('items.add_or_search_product')"
@@ -193,22 +192,6 @@
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
                 </svg>
             </button>
-            <!-- Suggestions dropdown -->
-            <div x-show="showSuggestions && suggestions.length > 0" x-cloak
-                 x-transition:enter="transition ease-out duration-100"
-                 x-transition:enter-start="opacity-0 scale-95"
-                 x-transition:enter-end="opacity-100 scale-100"
-                 class="absolute top-full left-0 right-0 mt-1 bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-lg shadow-lg z-50 max-h-48 overflow-y-auto">
-                <template x-for="(suggestion, index) in suggestions" :key="suggestion.name">
-                    <button type="button"
-                        @mousedown.prevent="selectSuggestion(suggestion, $refs.searchInput, $refs.desktopSectionSelect)"
-                        :class="index === selectedSuggestionIndex ? 'bg-pink-50 dark:bg-pink-900/30' : 'hover:bg-stone-50 dark:hover:bg-stone-700'"
-                        class="w-full text-left px-4 py-2.5 text-sm flex items-center justify-between border-b border-stone-100 dark:border-stone-700 last:border-b-0">
-                        <span x-text="suggestion.name" class="text-stone-700 dark:text-stone-200"></span>
-                        <span class="text-xs text-stone-400 dark:text-stone-500" x-text="suggestion.usage_count + 'x'"></span>
-                    </button>
-                </template>
-            </div>
         </div>
         <p x-show="searchQuery && searchResults.length > 0" x-cloak class="mt-2 text-xs text-stone-500 dark:text-stone-400">
             <span x-text="t('items.search_found')"></span> <span x-text="searchResults.length"></span>
@@ -314,6 +297,45 @@
             </div>
             {{end}}
         </div>
+
+        <section x-show="historySuggestions.length > 0" x-cloak aria-labelledby="history-suggestions-title"
+                 class="mb-4 shrink-0 rounded-xl border border-stone-200 bg-white dark:border-stone-700 dark:bg-stone-800">
+            <h3 id="history-suggestions-title" class="px-3 py-2 text-sm font-semibold text-stone-700 dark:text-stone-200"
+                x-text="t('history.section_title')"></h3>
+            <ul>
+                <template x-for="(suggestion, index) in historySuggestions" :key="suggestion.id || suggestion.name">
+                    <li class="flex min-h-8 items-center border-t border-stone-100 dark:border-stone-700"
+                        :class="index === selectedSuggestionIndex && 'bg-pink-50 dark:bg-pink-900/30'">
+                        <button type="button" @click="addHistorySuggestion(suggestion)"
+                                :disabled="addingHistorySuggestion"
+                                :aria-label="t('common.add') + ' ' + suggestion.name"
+                                class="flex h-8 w-11 shrink-0 items-center justify-center text-pink-600 hover:bg-pink-50 disabled:opacity-40 dark:text-pink-300 dark:hover:bg-pink-900/30">
+                            <span class="flex h-5 w-5 items-center justify-center rounded-full border border-pink-400" aria-hidden="true">
+                                <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-width="2" d="M12 5v14M5 12h14"></path>
+                                </svg>
+                            </span>
+                        </button>
+                        <button type="button" @click="selectHistorySuggestion(suggestion)"
+                                :aria-label="t('common.edit') + ' ' + suggestion.name"
+                                class="flex min-h-8 min-w-0 flex-1 items-center gap-2 py-1 text-left text-sm text-stone-700 hover:bg-stone-50 dark:text-stone-200 dark:hover:bg-stone-700">
+                            <svg class="h-4 w-4 shrink-0 text-stone-500 dark:text-stone-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
+                            </svg>
+                            <span class="min-w-0 break-words" x-text="suggestion.name"></span>
+                        </button>
+                        <button type="button" @click="deleteHistoryItem(suggestion, {confirmDeletion: false})"
+                                :disabled="!isOnline || !suggestion.id"
+                                :aria-label="t('common.delete') + ' ' + suggestion.name"
+                                class="flex h-8 w-11 shrink-0 items-center justify-center text-stone-500 hover:text-red-600 disabled:opacity-40 dark:text-stone-400 dark:hover:text-red-400">
+                            <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-width="2" d="M6 6l12 12M18 6 6 18"></path>
+                            </svg>
+                        </button>
+                    </li>
+                </template>
+            </ul>
+        </section>
     </div>
 
 
@@ -325,51 +347,55 @@
              x-transition:enter="transition ease-out duration-150"
              x-transition:enter-start="opacity-0 translate-y-2"
              x-transition:enter-end="opacity-100 translate-y-0"
-             class="min-h-0 overflow-y-auto bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 shadow-xl rounded-2xl p-4">
-            <div class="flex items-center justify-between mb-3">
+             class="min-h-0 overflow-y-auto bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 shadow-xl rounded-2xl p-3">
+            <div class="flex items-center justify-between mb-2">
                 <h4 class="text-sm font-semibold text-stone-800 dark:text-stone-100" x-text="t('items.new_product')"></h4>
                 <span class="text-xs text-stone-400 dark:text-stone-500 truncate max-w-[160px]" x-text="searchQuery"></span>
             </div>
             <form
                 id="mobile-quick-add-form"
                 @submit.prevent="$data.submitAddItemFormMobile($el)"
-                class="space-y-3"
+                class="space-y-2"
             >
                 <div class="flex gap-2">
                     <select name="section_id" x-ref="mobileQuickAddSectionSelect" required
-                        class="w-full border border-stone-200 dark:border-stone-600 rounded-lg px-2.5 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-pink-400 bg-stone-50 dark:bg-stone-700 text-stone-800 dark:text-stone-100">
+                        class="min-w-0 flex-1 border border-stone-200 dark:border-stone-600 rounded-lg px-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-pink-400 bg-stone-50 dark:bg-stone-700 text-stone-800 dark:text-stone-100">
                         {{range $index, $section := .Sections}}
                         <option value="{{$section.ID}}" {{if eq $index 0}}selected{{end}}>{{$section.Name}}</option>
                         {{end}}
                     </select>
                     <!-- Le nom du produit est le contenu de la barre de recherche -->
                     <input type="hidden" name="name" :value="searchQuery">
-                </div>
-                <input type="text" name="description" :placeholder="t('items.note_optional')" maxlength="500"
-                    class="w-full border border-stone-200 dark:border-stone-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-pink-400 bg-white dark:bg-stone-700 text-stone-800 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500">
-                <div class="flex items-center justify-between gap-2">
-                    <div class="flex items-center gap-1 bg-stone-50 dark:bg-stone-700/60 border border-stone-200 dark:border-stone-600 rounded-lg px-1.5 py-1">
-                        <button type="button"
-                            @click="addItemQuantity = Math.max(0, addItemQuantity - 1)"
-                            :disabled="addItemQuantity <= 0"
-                            :class="addItemQuantity <= 0 ? 'opacity-30 cursor-not-allowed' : 'hover:bg-stone-200 dark:hover:bg-stone-600 active:scale-95'"
-                            class="w-7 h-7 rounded-full bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-600 text-sm font-medium text-stone-700 dark:text-stone-200 transition-all flex items-center justify-center">
-                            &minus;
-                        </button>
-                        <span class="text-sm font-semibold text-stone-800 dark:text-stone-100 w-6 text-center tabular-nums"
-                            x-text="addItemQuantity"></span>
-                        <button type="button"
-                            @click="addItemQuantity = Math.min(999, addItemQuantity + 1)"
-                            :disabled="addItemQuantity >= 999"
-                            :class="addItemQuantity >= 999 ? 'opacity-30 cursor-not-allowed' : 'hover:bg-stone-200 dark:hover:bg-stone-600 active:scale-95'"
-                            class="w-7 h-7 rounded-full bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-600 text-sm font-medium text-stone-700 dark:text-stone-200 transition-all flex items-center justify-center">
-                            +
-                        </button>
+                    <div role="group" :aria-label="t('items.quantity')"
+                         class="flex shrink-0 items-center rounded-lg border border-stone-200 bg-stone-50 text-stone-800 dark:border-stone-600 dark:bg-stone-700 dark:text-stone-100">
+                        <span class="w-9 text-center text-sm font-semibold tabular-nums" x-text="addItemQuantity"></span>
+                        <div class="flex flex-col border-l border-stone-200 dark:border-stone-600">
+                            <button type="button" @click="addItemQuantity = Math.min(999, addItemQuantity + 1)"
+                                    :disabled="addItemQuantity >= 999" :aria-label="t('items.quantity') + ' +1'"
+                                    class="flex h-6 w-9 items-center justify-center border-b border-stone-200 active:bg-stone-200 disabled:opacity-40 dark:border-stone-600 dark:active:bg-stone-600">
+                                <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m6 15 6-6 6 6"></path>
+                                </svg>
+                            </button>
+                            <button type="button" @click="addItemQuantity = Math.max(0, addItemQuantity - 1)"
+                                    :disabled="addItemQuantity <= 0" :aria-label="t('items.quantity') + ' −1'"
+                                    class="flex h-6 w-9 items-center justify-center active:bg-stone-200 disabled:opacity-40 dark:active:bg-stone-600">
+                                <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m6 9 6 6 6-6"></path>
+                                </svg>
+                            </button>
+                        </div>
                         <input type="hidden" name="quantity" :value="addItemQuantity">
                     </div>
-                    <button type="submit"
-                        class="bg-pink-400 hover:bg-pink-500 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors shrink-0"
-                        x-text="t('common.add')">
+                </div>
+                <div class="flex gap-2">
+                    <input type="text" name="description" :placeholder="t('items.note_optional')" maxlength="500"
+                        class="min-w-0 flex-1 border border-stone-200 dark:border-stone-600 rounded-lg px-3 text-sm focus:outline-none focus:ring-2 focus:ring-pink-400 bg-white dark:bg-stone-700 text-stone-800 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500">
+                    <button type="submit" :aria-label="t('common.add')"
+                        class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-pink-400 text-white transition-colors hover:bg-pink-500">
+                        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-width="2" d="M12 5v14M5 12h14"></path>
+                        </svg>
                     </button>
                 </div>
             </form>
@@ -391,11 +417,10 @@
                 <input type="text"
                     x-ref="mobileSearchInput"
                     x-model="searchQuery"
-                    @input="fetchSuggestions($event.target.value)"
+                    @input="fetchSuggestions($event.target.value, 'history')"
                     @input.debounce.150ms="performSearch($event.target.value)"
                     @keydown.escape="clearSearch()"
-                    @blur="hideSuggestionsDelayed()"
-                    @focus="$event.target.value.length >= 2 && fetchSuggestions($event.target.value)"
+                    @focus="$event.target.value.length >= 2 && fetchSuggestions($event.target.value, 'history')"
                     autocomplete="off"
                     :placeholder="t('items.add_or_search_product')"
                     :aria-label="t('items.add_or_search_product')"
@@ -412,22 +437,6 @@
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
                     </svg>
                 </button>
-                <!-- Autocomplete suggestions (open upward, the search bar is at the bottom) -->
-                <div x-show="showSuggestions && suggestions.length > 0" x-cloak
-                     x-transition:enter="transition ease-out duration-100"
-                     x-transition:enter-start="opacity-0 translate-y-1"
-                     x-transition:enter-end="opacity-100 translate-y-0"
-                     style="bottom: 100%; margin-bottom: 0.5rem;"
-                     class="absolute left-0 right-0 bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl shadow-xl z-50 max-h-48 overflow-y-auto">
-                    <template x-for="suggestion in suggestions" :key="suggestion.name">
-                        <button type="button"
-                            @mousedown.prevent="selectSuggestion(suggestion, $refs.mobileSearchInput, $refs.mobileQuickAddSectionSelect); searchQuery = suggestion.name; performSearch(suggestion.name)"
-                            class="w-full text-left px-4 py-2.5 text-sm flex items-center justify-between border-b border-stone-100 dark:border-stone-700 last:border-b-0 hover:bg-stone-50 dark:hover:bg-stone-700">
-                            <span x-text="suggestion.name" class="text-stone-700 dark:text-stone-200"></span>
-                            <span class="text-xs text-stone-400 dark:text-stone-500" x-text="suggestion.usage_count + 'x'"></span>
-                        </button>
-                    </template>
-                </div>
             </div>
         </div>
     </div>
@@ -459,12 +468,12 @@
                         autocomplete="off"
                         class="w-full border border-stone-200 dark:border-stone-600 rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-pink-400 bg-white dark:bg-stone-700 text-stone-800 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500">
                     <!-- Suggestions dropdown -->
-                    <div x-show="showSuggestions && suggestions.length > 0" x-cloak
+                    <div x-show="suggestionSource === 'modal' && showSuggestions && availableSuggestions.length > 0" x-cloak
                          x-transition:enter="transition ease-out duration-100"
                          x-transition:enter-start="opacity-0 -translate-y-1"
                          x-transition:enter-end="opacity-100 translate-y-0"
                          class="absolute top-full left-0 right-0 mt-1 bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-lg shadow-lg z-50 max-h-48 overflow-y-auto">
-                        <template x-for="(suggestion, index) in suggestions" :key="suggestion.name">
+                        <template x-for="(suggestion, index) in availableSuggestions" :key="suggestion.name">
                             <button type="button"
                                 @mousedown.prevent="selectSuggestion(suggestion, $refs.itemNameInput, $refs.mobileSectionSelect)"
                                 :class="index === selectedSuggestionIndex ? 'bg-pink-50 dark:bg-pink-900/30' : 'hover:bg-stone-50 dark:hover:bg-stone-700'"
@@ -1272,18 +1281,6 @@ function clearFormKeepSection(form) {
     requestAnimationFrame(() => nameInput.focus());
 }
 
-// Normalize string by removing diacritics (accents) and lowercasing/trimming
-function normalizeForExactMatch(str) {
-    if (!str) return '';
-    return str
-        .toString()
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .toLowerCase()
-        .trim()
-        .replace(/\s+/g, ' ');
-}
-
 // Check if the search query matches at least one item in searchResults or DOM
 // ignoring accents, case, and extra whitespace.
 function hasExactItemMatch(query, searchResults) {
@@ -1845,200 +1842,6 @@ document.addEventListener('submit', function (event) {
         document.addEventListener('DOMContentLoaded', patchClearSearchMethod);
     } else {
         patchClearSearchMethod();
-    }
-})();
-
-// Exclude products already present in the current list (bought or not) from autocomplete suggestions
-(function () {
-    function normalizeProductName(str) {
-        if (!str) return '';
-        return str
-            .toString()
-            .normalize('NFD')
-            .replace(/[\u0300-\u036f]/g, '')
-            .toLowerCase()
-            .trim()
-            .replace(/\s+/g, ' ');
-    }
-
-    function getShoppingListScope() {
-        const root = document.querySelector('[x-data*="shoppingList"]');
-        if (!root || !window.Alpine || typeof window.Alpine.$data !== 'function') return null;
-        try {
-            return window.Alpine.$data(root);
-        } catch (_) {
-            return null;
-        }
-    }
-
-    function isBoughtOrSectionHeaderText(normText) {
-        if (!normText) return true;
-        if (/^(achete|achetes|bought|completed|termine|termines)(\s*\(\d+\))?$/i.test(normText)) {
-            return true;
-        }
-        if (/^>\s*(achete|achetes|bought|completed|termine|termines)/i.test(normText)) {
-            return true;
-        }
-        return false;
-    }
-
-    function collectListProductNames() {
-        const names = new Set();
-
-        const sectionsRoot = document.getElementById('sections-list');
-        if (sectionsRoot) {
-            // 1. Explicit data attributes on item elements
-            const attrEls = sectionsRoot.querySelectorAll('[data-item-name], [data-name], [data-product-name]');
-            attrEls.forEach((el) => {
-                const raw =
-                    el.getAttribute('data-item-name') ||
-                    el.getAttribute('data-name') ||
-                    el.getAttribute('data-product-name') ||
-                    '';
-                const norm = normalizeProductName(raw);
-                if (norm && !isBoughtOrSectionHeaderText(norm)) {
-                    names.add(norm);
-                }
-            });
-
-            // 2. Item rows / list items / item labels inside sections
-            const rowSelectors = [
-                '[data-item-id]',
-                '.item-row',
-                '.shopping-item',
-                'li[data-id]',
-                'li'
-            ];
-            const seenRows = new Set();
-            rowSelectors.forEach((sel) => {
-                sectionsRoot.querySelectorAll(sel).forEach((row) => {
-                    if (seenRows.has(row)) return;
-                    // Avoid treating the whole #sections-list or a section card as a single item row
-                    if (row.id === 'sections-list' || row.hasAttribute('data-section-id')) return;
-                    seenRows.add(row);
-
-                    const nameChild = row.querySelector('[data-item-name], .item-name, [x-text*="item.name"], [x-text*="name"]');
-                    const rawName = nameChild ? nameChild.textContent : row.textContent;
-                    const norm = normalizeProductName(rawName);
-                    if (norm && norm.length <= 200 && !isBoughtOrSectionHeaderText(norm)) {
-                        names.add(norm);
-                    }
-                });
-            });
-        }
-
-        // 3. Also check any item collections on the Alpine component scope if present
-        const scope = getShoppingListScope();
-        if (scope && typeof scope === 'object') {
-            for (const key of ['items', 'allItems', 'listItems']) {
-                if (Array.isArray(scope[key])) {
-                    scope[key].forEach((entry) => {
-                        const candidate = typeof entry === 'string' ? entry : (entry && (entry.name || entry.title || entry.label));
-                        const norm = normalizeProductName(candidate);
-                        if (norm && !isBoughtOrSectionHeaderText(norm)) {
-                            names.add(norm);
-                        }
-                    });
-                }
-            }
-        }
-
-        return names;
-    }
-
-    function filterScopeSuggestions(scope) {
-        if (!scope || !Array.isArray(scope.suggestions)) return;
-        const existingNames = collectListProductNames();
-        if (!existingNames.size) return;
-
-        const filtered = scope.suggestions.filter((sugg) => {
-            const rawName = typeof sugg === 'string' ? sugg : (sugg && (sugg.name || sugg.title || sugg.label || ''));
-            const norm = normalizeProductName(rawName);
-            if (!norm) return true;
-            return !existingNames.has(norm);
-        });
-
-        if (filtered.length !== scope.suggestions.length) {
-            scope.suggestions = filtered;
-        }
-    }
-
-    function hookAutocompleteFiltering() {
-        if (typeof window.shoppingList === 'function' && window.shoppingList.prototype) {
-            const origFetch = window.shoppingList.prototype.fetchSuggestions;
-            if (typeof origFetch === 'function' && !origFetch._filtersExistingListItems) {
-                const wrappedFetch = function (...args) {
-                    const res = origFetch.apply(this, args);
-                    const self = this;
-                    const applyFilter = () => filterScopeSuggestions(self);
-                    applyFilter();
-                    requestAnimationFrame(applyFilter);
-                    setTimeout(applyFilter, 120);
-                    setTimeout(applyFilter, 300);
-                    if (res && typeof res.then === 'function') {
-                        res.then(applyFilter).catch(() => {});
-                    }
-                    return res;
-                };
-                wrappedFetch._filtersExistingListItems = true;
-                window.shoppingList.prototype.fetchSuggestions = wrappedFetch;
-            }
-        }
-
-        const scope = getShoppingListScope();
-        if (scope) {
-            if (typeof scope.fetchSuggestions === 'function' && !scope.fetchSuggestions._filtersExistingListItems) {
-                const origScopeFetch = scope.fetchSuggestions;
-                const wrappedScopeFetch = function (...args) {
-                    const res = origScopeFetch.apply(this, args);
-                    const applyFilter = () => filterScopeSuggestions(this);
-                    applyFilter();
-                    requestAnimationFrame(applyFilter);
-                    setTimeout(applyFilter, 120);
-                    setTimeout(applyFilter, 300);
-                    if (res && typeof res.then === 'function') {
-                        res.then(applyFilter).catch(() => {});
-                    }
-                    return res;
-                };
-                wrappedScopeFetch._filtersExistingListItems = true;
-                scope.fetchSuggestions = wrappedScopeFetch;
-            }
-
-            if (typeof scope.$watch === 'function' && !scope._suggestionsWatched) {
-                scope._suggestionsWatched = true;
-                try {
-                    scope.$watch('suggestions', () => {
-                        filterScopeSuggestions(scope);
-                    });
-                } catch (_) {}
-            }
-
-            filterScopeSuggestions(scope);
-        }
-    }
-
-    document.addEventListener('input', (e) => {
-        if (e.target && e.target.matches('#item-name-input, #add-item-form input[name="name"], input[name="name"]')) {
-            hookAutocompleteFiltering();
-            const scope = getShoppingListScope();
-            filterScopeSuggestions(scope);
-            setTimeout(() => filterScopeSuggestions(getShoppingListScope()), 150);
-            setTimeout(() => filterScopeSuggestions(getShoppingListScope()), 350);
-        }
-    });
-
-    document.addEventListener('alpine:init', hookAutocompleteFiltering);
-    document.addEventListener('alpine:initialized', hookAutocompleteFiltering);
-
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', () => {
-            hookAutocompleteFiltering();
-            setTimeout(hookAutocompleteFiltering, 150);
-        });
-    } else {
-        hookAutocompleteFiltering();
-        setTimeout(hookAutocompleteFiltering, 150);
     }
 })();
 
