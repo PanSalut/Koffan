@@ -116,7 +116,7 @@ test('section filters its own items, separates completion states and retains hid
     assert.doesNotMatch(html, /quick.?add/i);
     assert.match(html, /toggleAllItems\(-2\)/);
     const empty = view.section(sections[0], [], sections, true);
-    assert.match(empty, /mb-4 hidden/);
+    assert.match(empty, /mb-2 hidden/);
     assert.match(empty, /data-crud-toggle-all/);
     assert.match(empty, /toggleAllItems\(-2\)/);
     const button = empty.match(/<button\b[^>]*data-crud-toggle-all[^>]*>/)?.[0];

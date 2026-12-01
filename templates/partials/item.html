@@ -6,7 +6,7 @@
     data-completed="{{.Item.Completed}}"
     data-sort-order="{{.Item.SortOrder}}"
     data-sort-name="{{.Item.Name}}"
-    class="shopping-item px-4 py-1.5 flex items-center gap-0.5 hover:bg-stone-50 dark:hover:bg-stone-700 active:bg-stone-100 dark:active:bg-stone-700 transition-colors group select-none {{if .Item.Uncertain}}bg-amber-50/50 dark:bg-amber-900/30{{end}}"
+    class="shopping-item px-4 py-px md:py-0.5 flex items-center gap-0.5 hover:bg-stone-50 dark:hover:bg-stone-700 active:bg-stone-100 dark:active:bg-stone-700 transition-colors group select-none {{if .Item.Uncertain}}bg-amber-50/50 dark:bg-amber-900/30{{end}}"
     x-show="isItemVisible({{.Item.ID}})"
 >
     <!-- Drag Handle -->

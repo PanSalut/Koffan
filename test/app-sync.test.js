@@ -340,7 +340,7 @@ test('a toast action stays clickable and dismisses the notification when used', 
             clicked = callback;
         }
     };
-    const toast = { style: {}, setAttribute() {}, appendChild: child => assert.equal(child, button), remove() { dismissed = true; } };
+    const toast = { style: {}, setAttribute() {}, addEventListener() {}, appendChild: child => assert.equal(child, button), remove() { dismissed = true; } };
     const container = { appendChild: child => assert.equal(child, toast) };
     const { context, timers } = loadApp({ elements: { 'toast-container': container } });
     context.document.createElement = tag => tag === 'button' ? button : toast;
@@ -350,13 +350,56 @@ test('a toast action stays clickable and dismisses the notification when used', 
     assert.equal(button.textContent, 'Undo');
     assert.match(button.className, /pointer-events-auto/);
     assert.equal(toast.style.opacity, '1');
+    assert.deepEqual([...timers.values()].map(timer => timer.delay), [3000]);
     clicked();
     assert.equal(actions, 1);
     assert.equal(button.disabled, true);
     assert.equal(toast.style.opacity, '0');
-    assert.ok([...timers.values()].every(timer => timer.delay !== 8000));
+    assert.ok([...timers.values()].every(timer => timer.delay !== 3000));
     [...timers.values()].find(timer => timer.delay === 300).callback();
     assert.ok(dismissed);
+});
+
+test('a toast can be swiped away in either direction without triggering its action', () => {
+    for (const direction of [-1, 1]) {
+        const listeners = {};
+        let captured;
+        const toast = {
+            style: {},
+            addEventListener(type, cb) { listeners[type] = cb; },
+            setPointerCapture(id) { captured = id; },
+            setAttribute() {},
+            appendChild() {},
+            remove() { this.removed = true; }
+        };
+        let clicked;
+        const button = { addEventListener(_, cb) { clicked = cb; } };
+        const { context, timers } = loadApp({ elements: { 'toast-container': { appendChild() {} } } });
+        context.document.createElement = tag => tag === 'button' ? button : toast;
+        context.requestAnimationFrame = cb => cb();
+        context.window.Toast.show('Item deleted', 'info', 3000, {
+            label: 'Undo',
+            onClick: () => assert.fail('swiping should not confirm the action')
+        });
+        const send = (type, x, y = 0) => listeners[type]({ type, isPrimary: true, button: 0, pointerId: 1, clientX: x, clientY: y });
+        send('pointerdown', 0);
+        send('pointermove', direction * 24);
+        assert.equal(captured, 1);
+        assert.equal(toast.style.transform, `translateX(${direction * 24}px)`);
+        send('pointerup', direction * 24);
+        clicked({ detail: 1 });
+        assert.equal(toast.style.transform, 'translateX(0)');
+        assert.equal(toast.style.opacity, '1');
+
+        send('pointerdown', 0);
+        send('pointermove', direction * 80);
+        send('pointerup', direction * 80);
+        assert.equal(toast.style.transform, `translateX(${direction * 100}vw)`);
+        assert.equal(toast.style.opacity, '0');
+        assert.deepEqual([...timers.values()].map(timer => timer.delay), [300]);
+        [...timers.values()][0].callback();
+        assert.equal(toast.removed, true);
+    }
 });
 
 test('a tap queued during foreground refresh schedules retry and is sent after that refresh', async () => {

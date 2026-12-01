@@ -2,7 +2,7 @@
 (function () {
     const clone = value => JSON.parse(JSON.stringify(value));
     const byOrder = (a, b) => a.sort_order - b.sort_order || a.id - b.id;
-    const ITEM_DELETE_UNDO_MS = 6000;
+    const ITEM_DELETE_UNDO_MS = 3000;
     const entityItems = (state, entity) => state[entity === 'list' ? 'lists' : entity === 'section' ? 'sections' : 'items'];
     // Pages embed the snapshot current when they were rendered. It is drawn
     // before IndexedDB opens only when it is at least as new as the stored model

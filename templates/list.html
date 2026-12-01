@@ -299,12 +299,12 @@
         </div>
 
         <section x-show="historySuggestions.length > 0" x-cloak aria-labelledby="history-suggestions-title"
-                 class="mb-4 shrink-0 rounded-xl border border-stone-200 bg-white dark:border-stone-700 dark:bg-stone-800">
-            <h3 id="history-suggestions-title" class="px-3 py-2 text-sm font-semibold text-stone-700 dark:text-stone-200"
+                 class="mb-2 shrink-0 rounded-xl border border-stone-200 bg-white dark:border-stone-700 dark:bg-stone-800">
+            <h3 id="history-suggestions-title" class="px-4 py-1 truncate font-medium text-stone-800 dark:text-stone-100"
                 x-text="t('history.section_title')"></h3>
             <ul>
                 <template x-for="(suggestion, index) in historySuggestions" :key="suggestion.id || suggestion.name">
-                    <li class="flex items-center border-t border-stone-100 py-1.5 dark:border-stone-700"
+                    <li class="flex items-center border-t border-stone-100 py-px md:py-0.5 dark:border-stone-700"
                         :class="index === selectedSuggestionIndex && 'bg-yuzu-50 dark:bg-yuzu-900/30'">
                         <button type="button" @click="addHistorySuggestion(suggestion)"
                                 :disabled="addingHistorySuggestion"
@@ -318,11 +318,11 @@
                         </button>
                         <button type="button" @click="selectHistorySuggestion(suggestion)"
                                 :aria-label="t('common.edit') + ' ' + suggestion.name"
-                                class="flex min-w-0 flex-1 items-center gap-2 self-stretch text-left text-sm text-stone-700 hover:bg-stone-50 dark:text-stone-200 dark:hover:bg-stone-700">
+                                class="flex min-w-0 flex-1 items-center gap-2 self-stretch text-left hover:bg-stone-50 dark:hover:bg-stone-700">
                             <svg class="h-4 w-4 shrink-0 text-stone-500 dark:text-stone-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
                             </svg>
-                            <span class="min-w-0 break-words" x-text="suggestion.name"></span>
+                            <span class="min-w-0 line-clamp-2 break-words text-sm text-stone-700 dark:text-stone-200" x-text="suggestion.name"></span>
                         </button>
                         <button type="button" @click="deleteHistoryItem(suggestion, {confirmDeletion: false})"
                                 :disabled="!isOnline || !suggestion.id"

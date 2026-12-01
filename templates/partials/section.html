@@ -9,9 +9,9 @@
 {{if gt $totalItems 0}}{{$percentage = div (mul $completedItems 100) $totalItems}}{{end}}
 
 <!-- Always render section for offline support - hidden when empty via CSS -->
-<div id="section-{{.Section.ID}}" class="bg-white dark:bg-stone-800 rounded-xl border border-stone-200 dark:border-stone-700 mb-4 {{if eq $totalItems 0}}hidden{{end}}" data-section-id="{{.Section.ID}}" data-sort-mode="{{.Section.SortMode}}" x-show="isSectionVisible({{.Section.ID}})" x-transition>
+<div id="section-{{.Section.ID}}" class="bg-white dark:bg-stone-800 rounded-xl border border-stone-200 dark:border-stone-700 mb-2 {{if eq $totalItems 0}}hidden{{end}}" data-section-id="{{.Section.ID}}" data-sort-mode="{{.Section.SortMode}}" x-show="isSectionVisible({{.Section.ID}})" x-transition>
     <!-- Section Header -->
-    <div class="px-4 py-3 border-b border-stone-100 dark:border-stone-700 flex items-center justify-between"
+    <div class="px-4 py-1 border-b border-stone-100 dark:border-stone-700 flex items-center justify-between"
          x-data="{ editingSection: false, editSectionName: '{{.Section.Name | js}}' }">
         <div class="flex items-center gap-3 flex-1 min-w-0">
             <!-- Section name (view mode) -->
@@ -111,7 +111,7 @@
             x-show="!isSearchActive" x-cloak
             @click="toggleCompletedSection({{.Section.ID}})"
             :aria-expanded="isCompletedSectionOpen({{.Section.ID}})"
-            class="w-full px-4 py-2 flex items-center gap-2 cursor-pointer select-none hover:bg-stone-100/50 dark:hover:bg-stone-700/50 transition-colors"
+            class="w-full px-4 py-1 flex items-center gap-2 cursor-pointer select-none hover:bg-stone-100/50 dark:hover:bg-stone-700/50 transition-colors"
         >
             <svg class="w-4 h-4 text-stone-400 dark:text-stone-500 transition-transform" :class="isCompletedSectionOpen({{.Section.ID}}) && 'rotate-90'" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>

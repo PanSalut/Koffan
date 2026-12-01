@@ -177,7 +177,7 @@ test('mobile deletion closes the action sheet and the toast restores the same pr
     const toast = notifications[0];
     assert.equal(toast.message, 'items.deleted: Milk &amp; cream');
     assert.equal(toast.action.label, 'common.cancel');
-    assert.ok(toast.duration > 0 && toast.duration <= 6000);
+    assert.ok(toast.duration > 0 && toast.duration <= 3000);
 
     await toast.action.onClick();
     assert.deepEqual(app.crudFind('item', 7), item);

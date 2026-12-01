@@ -1,3 +1,5 @@
+const TOAST_DURATION_MS = 3000;
+
 // Toast Notification System
 window.Toast = {
     container: null,
@@ -6,12 +8,12 @@ window.Toast = {
         this.container = document.getElementById('toast-container');
     },
 
-    show(message, type = 'info', duration = 3000, action) {
+    show(message, type = 'info', duration = TOAST_DURATION_MS, action) {
         if (!this.container) this.init();
         if (!this.container) return;
 
         const toast = document.createElement('div');
-        const baseClasses = 'min-w-[280px] max-w-[90vw] px-5 py-3 rounded-2xl shadow-xl text-sm font-medium flex items-center gap-3 transform transition-all duration-300 ease-out';
+        const baseClasses = 'min-w-[280px] max-w-[90vw] px-5 py-3 rounded-2xl shadow-xl text-sm font-medium flex items-center gap-3 transform transition-all duration-300 ease-out pointer-events-auto touch-pan-y select-none';
         const typeClasses = {
             warning: 'bg-yuzu-100 dark:bg-yuzu-900/50 text-yuzu-700 dark:text-yuzu-300 border border-yuzu-200 dark:border-yuzu-800',
             info: 'bg-stone-100 dark:bg-stone-700 text-stone-700 dark:text-stone-200 border border-stone-200 dark:border-stone-600',
@@ -33,23 +35,63 @@ window.Toast = {
         toast.style.transform = 'translateY(1rem)';
 
         let actionButton;
-        const dismiss = () => {
+        let dismissed = false;
+        let gesture;
+        let suppressActionClick = false;
+        const dismiss = (direction = 0) => {
+            if (dismissed) return;
+            dismissed = true;
             clearTimeout(timeout);
             if (actionButton) actionButton.disabled = true;
+            toast.style.transitionDuration = '';
+            toast.style.pointerEvents = 'none';
             toast.style.opacity = '0';
-            toast.style.transform = 'translateY(1rem)';
+            toast.style.transform = direction ? `translateX(${direction * 100}vw)` : 'translateY(1rem)';
             setTimeout(() => toast.remove(), 300);
         };
+        toast.addEventListener('pointerdown', event => {
+            if (dismissed || !event.isPrimary || event.button !== 0) return;
+            gesture = { id: event.pointerId, x: event.clientX, y: event.clientY, swiping: false };
+            suppressActionClick = false;
+        });
+        toast.addEventListener('pointermove', event => {
+            if (dismissed || gesture?.id !== event.pointerId) return;
+            const dx = event.clientX - gesture.x;
+            if (!gesture.swiping) {
+                if (Math.abs(dx) < 8 || Math.abs(dx) <= Math.abs(event.clientY - gesture.y)) return;
+                gesture.swiping = true;
+                suppressActionClick = true;
+                toast.setPointerCapture(event.pointerId);
+                toast.style.transitionDuration = '0ms';
+            }
+            toast.style.transform = `translateX(${dx}px)`;
+        });
+        const endGesture = event => {
+            if (dismissed || gesture?.id !== event.pointerId) return;
+            const { x, swiping } = gesture;
+            gesture = null;
+            if (!swiping) return;
+            const dx = event.clientX - x;
+            if (event.type === 'pointerup' && Math.abs(dx) >= 56) {
+                dismiss(Math.sign(dx));
+                return;
+            }
+            toast.style.transitionDuration = '';
+            toast.style.transform = 'translateX(0)';
+        };
+        toast.addEventListener('pointerup', endGesture);
+        toast.addEventListener('pointercancel', endGesture);
         if (action) {
             toast.setAttribute('role', 'status');
             actionButton = document.createElement('button');
             actionButton.type = 'button';
             actionButton.className = 'pointer-events-auto shrink-0 rounded px-2 py-1 font-semibold underline underline-offset-2';
             actionButton.textContent = action.label;
-            actionButton.addEventListener('click', () => {
+            actionButton.addEventListener('click', event => {
+                if (dismissed || (suppressActionClick && event.detail > 0)) return;
                 dismiss();
                 action.onClick();
-            }, { once: true });
+            });
             toast.appendChild(actionButton);
         }
 
@@ -57,11 +99,12 @@ window.Toast = {
 
         // Animate in
         requestAnimationFrame(() => {
+            if (dismissed) return;
             toast.style.opacity = '1';
-            toast.style.transform = 'translateY(0)';
+            if (!gesture?.swiping) toast.style.transform = 'translateY(0)';
         });
 
-        const timeout = setTimeout(dismiss, duration);
+        const timeout = setTimeout(dismiss, Math.min(duration, TOAST_DURATION_MS));
     }
 };
 
@@ -2484,7 +2527,7 @@ function shoppingList() {
             if (!this.isOnline) {
                 this.addItemOffline(sectionId, name, description, new URLSearchParams(formData).toString());
                 this._resetDesktopAddForm(form);
-                window.Toast?.show(t('offline.queued'), 'info', 2000);
+                window.Toast?.show(t('offline.queued'), 'info');
                 return;
             }
 
@@ -2544,7 +2587,7 @@ function shoppingList() {
                 console.error('[AddItem] Failed, queuing offline:', error);
                 this.addItemOffline(sectionId, name, description, new URLSearchParams(formData).toString());
                 this._resetDesktopAddForm(form);
-                window.Toast?.show(t('offline.queued'), 'info', 2000);
+                window.Toast?.show(t('offline.queued'), 'info');
             }
         },
 
@@ -2573,7 +2616,7 @@ function shoppingList() {
             if (!this.isOnline) {
                 this.addItemOffline(sectionId, name, description, new URLSearchParams(formData).toString());
                 this._resetMobileAddForm(form);
-                window.Toast?.show(t('offline.queued'), 'info', 2000);
+                window.Toast?.show(t('offline.queued'), 'info');
                 return;
             }
 
@@ -2626,7 +2669,7 @@ function shoppingList() {
                 console.error('[AddItemMobile] Failed, queuing offline:', error);
                 this.addItemOffline(sectionId, name, description, new URLSearchParams(formData).toString());
                 this._resetMobileAddForm(form);
-                window.Toast?.show(t('offline.queued'), 'info', 2000);
+                window.Toast?.show(t('offline.queued'), 'info');
             }
         },
 
