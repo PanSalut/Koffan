@@ -162,49 +162,39 @@
         </div>
     </header>
 
-    <!-- Search Bar (Desktop / Web) -->
+    <!-- Desktop search and quick add -->
     <div class="hidden md:block container mx-auto max-w-4xl px-4 mb-4">
-        <div class="relative">
-            <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400 dark:text-stone-500 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                <circle cx="10.5" cy="10.5" r="7" stroke-width="2"></circle>
-                <path stroke-linecap="round" stroke-width="2" d="M15.5 15.5 21 21M10.5 7.5v6m-3-3h6"></path>
-            </svg>
-            <input type="text"
-                x-ref="searchInput"
-                x-model="searchQuery"
-                @input="fetchSuggestions($event.target.value, 'history'); syncSearchToWhatToBuy($event.target.value)"
-                @input.debounce.150ms="performSearch($event.target.value)"
-                @keydown="handleSuggestionKeydown($event, 'history')"
-                @keydown.escape="clearSearch()"
-                @focus="$event.target.value.length >= 2 && fetchSuggestions($event.target.value, 'history')"
-                autocomplete="off"
-                :placeholder="t('items.add_or_search_product')"
-                :aria-label="t('items.add_or_search_product')"
-                class="w-full pl-10 pr-10 py-2.5 text-sm border border-stone-200 dark:border-stone-600 rounded-xl bg-white dark:bg-stone-800 text-stone-800 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:outline-none focus:ring-2 focus:ring-pink-400 focus:border-transparent transition-colors">
-            <button
-                x-show="searchQuery"
-                x-cloak
-                data-search-clear
-                @click="clearSearch()"
-                class="absolute right-3 top-1/2 -translate-y-1/2 p-0.5 text-stone-400 hover:text-stone-600 dark:text-stone-500 dark:hover:text-stone-300 transition-colors"
-            >
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+        <div class="rounded-2xl border border-stone-200 bg-white p-2 dark:border-stone-700 dark:bg-stone-800">
+            <div class="relative">
+                <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400 dark:text-stone-500 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="10.5" cy="10.5" r="7" stroke-width="2"></circle>
+                    <path stroke-linecap="round" stroke-width="2" d="M15.5 15.5 21 21M10.5 7.5v6m-3-3h6"></path>
                 </svg>
-            </button>
-        </div>
-        <p x-show="searchQuery && searchResults.length > 0" x-cloak class="mt-2 text-xs text-stone-500 dark:text-stone-400">
-            <span x-text="t('items.search_found')"></span> <span x-text="searchResults.length"></span>
-        </p>
-        <p x-show="searchQuery && searchQuery.length >= 2 && searchResults.length === 0" x-cloak class="mt-2 text-xs text-stone-400 dark:text-stone-500">
-            <span x-text="t('items.search_no_results', {query: searchQuery})"></span>
-        </p>
-    </div>
-
-    <div class="shopping-list-content container mx-auto px-4 max-w-4xl">
-        <!-- Desktop controls -->
-        <div id="desktop-add-form" class="hidden md:block mb-6" {{if not .Sections}}style="display:none"{{end}}>
-            <div class="bg-white dark:bg-stone-800 rounded-2xl border border-stone-200 dark:border-stone-700 p-5">
+                <input type="text"
+                    x-ref="searchInput"
+                    x-model="searchQuery"
+                    @input="fetchSuggestions($event.target.value, 'history'); syncSearchToWhatToBuy($event.target.value)"
+                    @input.debounce.150ms="performSearch($event.target.value)"
+                    @keydown="handleSuggestionKeydown($event, 'history')"
+                    @keydown.escape="clearSearch()"
+                    @focus="$event.target.value.length >= 2 && fetchSuggestions($event.target.value, 'history')"
+                    autocomplete="off"
+                    :placeholder="t('items.add_or_search_product')"
+                    :aria-label="t('items.add_or_search_product')"
+                    class="w-full pl-10 pr-10 py-2.5 text-sm border border-stone-200 dark:border-stone-600 rounded-xl bg-stone-50 dark:bg-stone-700/60 text-stone-800 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:outline-none focus:ring-2 focus:ring-pink-400 focus:border-transparent transition-colors">
+                <button
+                    x-show="searchQuery"
+                    x-cloak
+                    data-search-clear
+                    @click="clearSearch()"
+                    class="absolute right-3 top-1/2 -translate-y-1/2 p-0.5 text-stone-400 hover:text-stone-600 dark:text-stone-500 dark:hover:text-stone-300 transition-colors"
+                >
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                </button>
+            </div>
+            <div id="desktop-add-form" class="mt-2" {{if not .Sections}}style="display:none"{{end}}>
                 <form
                     id="add-item-form"
                     @submit.prevent="$data.submitAddItemForm($el)"
@@ -256,7 +246,15 @@
                 </form>
             </div>
         </div>
+        <p x-show="searchQuery && searchResults.length > 0" x-cloak class="mt-2 text-xs text-stone-500 dark:text-stone-400">
+            <span x-text="t('items.search_found')"></span> <span x-text="searchResults.length"></span>
+        </p>
+        <p x-show="searchQuery && searchQuery.length >= 2 && searchResults.length === 0" x-cloak class="mt-2 text-xs text-stone-400 dark:text-stone-500">
+            <span x-text="t('items.search_no_results', {query: searchQuery})"></span>
+        </p>
+    </div>
 
+    <div class="shopping-list-content container mx-auto px-4 max-w-4xl">
         <!-- Stats container for HTMX refresh -->
         <div id="stats-container" class="hidden" hx-get="/stats" hx-trigger="refresh" hx-swap="none"></div>
 
@@ -304,12 +302,12 @@
                 x-text="t('history.section_title')"></h3>
             <ul>
                 <template x-for="(suggestion, index) in historySuggestions" :key="suggestion.id || suggestion.name">
-                    <li class="flex min-h-8 items-center border-t border-stone-100 dark:border-stone-700"
+                    <li class="flex items-center border-t border-stone-100 py-1.5 dark:border-stone-700"
                         :class="index === selectedSuggestionIndex && 'bg-pink-50 dark:bg-pink-900/30'">
                         <button type="button" @click="addHistorySuggestion(suggestion)"
                                 :disabled="addingHistorySuggestion"
                                 :aria-label="t('common.add') + ' ' + suggestion.name"
-                                class="flex h-8 w-11 shrink-0 items-center justify-center text-pink-600 hover:bg-pink-50 disabled:opacity-40 dark:text-pink-300 dark:hover:bg-pink-900/30">
+                                class="flex h-10 w-11 shrink-0 items-center justify-center text-pink-600 hover:bg-pink-50 disabled:opacity-40 dark:text-pink-300 dark:hover:bg-pink-900/30">
                             <span class="flex h-5 w-5 items-center justify-center rounded-full border border-pink-400" aria-hidden="true">
                                 <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-width="2" d="M12 5v14M5 12h14"></path>
@@ -318,7 +316,7 @@
                         </button>
                         <button type="button" @click="selectHistorySuggestion(suggestion)"
                                 :aria-label="t('common.edit') + ' ' + suggestion.name"
-                                class="flex min-h-8 min-w-0 flex-1 items-center gap-2 py-1 text-left text-sm text-stone-700 hover:bg-stone-50 dark:text-stone-200 dark:hover:bg-stone-700">
+                                class="flex min-w-0 flex-1 items-center gap-2 self-stretch text-left text-sm text-stone-700 hover:bg-stone-50 dark:text-stone-200 dark:hover:bg-stone-700">
                             <svg class="h-4 w-4 shrink-0 text-stone-500 dark:text-stone-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
                             </svg>
@@ -327,7 +325,7 @@
                         <button type="button" @click="deleteHistoryItem(suggestion, {confirmDeletion: false})"
                                 :disabled="!isOnline || !suggestion.id"
                                 :aria-label="t('common.delete') + ' ' + suggestion.name"
-                                class="flex h-8 w-11 shrink-0 items-center justify-center text-stone-500 hover:text-red-600 disabled:opacity-40 dark:text-stone-400 dark:hover:text-red-400">
+                                class="flex h-10 w-11 shrink-0 items-center justify-center text-stone-500 hover:text-red-600 disabled:opacity-40 dark:text-stone-400 dark:hover:text-red-400">
                             <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                                 <path stroke-linecap="round" stroke-width="2" d="M6 6l12 12M18 6 6 18"></path>
                             </svg>
@@ -339,23 +337,53 @@
     </div>
 
 
-    <!-- Mobile Bottom Search Bar & Quick Add Template on Empty Search -->
+    <!-- Mobile search and quick add -->
     <div class="shopping-list-controls md:hidden relative mx-5 mb-6 z-40 safe-area-pb flex min-h-0 flex-col gap-2.5">
-        <!-- Quick Add Product Template when search has no exact match (ignoring accents & case) -->
-        <div x-show="searchQuery && searchQuery.length >= 2 && !hasExactItemMatch(searchQuery, searchResults)"
-             x-cloak
-             x-transition:enter="transition ease-out duration-150"
-             x-transition:enter-start="opacity-0 translate-y-2"
-             x-transition:enter-end="opacity-100 translate-y-0"
-             class="min-h-0 overflow-y-auto bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 shadow-xl rounded-2xl p-3">
-            <div class="flex items-center justify-between mb-2">
-                <h4 class="text-sm font-semibold text-stone-800 dark:text-stone-100" x-text="t('items.new_product')"></h4>
-                <span class="text-xs text-stone-400 dark:text-stone-500 truncate max-w-[160px]" x-text="searchQuery"></span>
+        <p x-show="searchQuery && searchResults.length > 0" x-cloak style="margin-bottom: 0.2em;" class="shrink-0 px-2 text-xs text-stone-500 dark:text-stone-400">
+            <span x-text="t('items.search_found')"></span> <span x-text="searchResults.length"></span>
+        </p>
+        <p x-show="searchQuery && searchQuery.length >= 2 && searchResults.length === 0" x-cloak style="margin-bottom: 0.2em;" class="shrink-0 px-2 text-xs text-stone-400 dark:text-stone-500">
+            <span x-text="t('items.search_no_results', {query: searchQuery})"></span>
+        </p>
+        <div class="flex min-h-0 flex-col bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 shadow-xl rounded-2xl p-2">
+            <div class="relative shrink-0">
+                <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400 dark:text-stone-500 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="10.5" cy="10.5" r="7" stroke-width="2"></circle>
+                    <path stroke-linecap="round" stroke-width="2" d="M15.5 15.5 21 21M10.5 7.5v6m-3-3h6"></path>
+                </svg>
+                <input type="text"
+                    x-ref="mobileSearchInput"
+                    x-model="searchQuery"
+                    @input="fetchSuggestions($event.target.value, 'history')"
+                    @input.debounce.150ms="performSearch($event.target.value)"
+                    @keydown.escape="clearSearch()"
+                    @focus="$event.target.value.length >= 2 && fetchSuggestions($event.target.value, 'history')"
+                    autocomplete="off"
+                    :placeholder="t('items.add_or_search_product')"
+                    :aria-label="t('items.add_or_search_product')"
+                    :class="searchQuery ? 'pr-10' : 'pr-2'"
+                    class="w-full pl-9 py-2 text-sm border border-stone-200 dark:border-stone-600 rounded-xl bg-stone-50 dark:bg-stone-700/60 text-stone-800 dark:text-stone-100 placeholder:text-sm placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:outline-none focus:ring-2 focus:ring-pink-400 focus:border-transparent transition-colors">
+                <button
+                    x-show="searchQuery"
+                    x-cloak
+                    data-search-clear
+                    @click="clearSearch()"
+                    class="absolute right-3 top-1/2 -translate-y-1/2 p-0.5 text-stone-400 hover:text-stone-600 dark:text-stone-500 dark:hover:text-stone-300 transition-colors"
+                >
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                </button>
             </div>
             <form
                 id="mobile-quick-add-form"
+                x-show="searchQuery && searchQuery.length >= 2 && !hasExactItemMatch(searchQuery, searchResults)"
+                x-cloak
+                x-transition:enter="transition ease-out duration-150"
+                x-transition:enter-start="opacity-0 translate-y-2"
+                x-transition:enter-end="opacity-100 translate-y-0"
                 @submit.prevent="$data.submitAddItemFormMobile($el)"
-                class="space-y-2"
+                class="mt-2 min-h-0 space-y-2 overflow-y-auto p-0.5"
             >
                 <div class="flex gap-2">
                     <select name="section_id" x-ref="mobileQuickAddSectionSelect" required
@@ -399,45 +427,6 @@
                     </button>
                 </div>
             </form>
-        </div>
-
-        <!-- Search Bar -->
-        <p x-show="searchQuery && searchResults.length > 0" x-cloak style="margin-bottom: 0.2em;" class="shrink-0 px-2 text-xs text-stone-500 dark:text-stone-400">
-            <span x-text="t('items.search_found')"></span> <span x-text="searchResults.length"></span>
-        </p>
-        <p x-show="searchQuery && searchQuery.length >= 2 && searchResults.length === 0" x-cloak style="margin-bottom: 0.2em;" class="shrink-0 px-2 text-xs text-stone-400 dark:text-stone-500">
-            <span x-text="t('items.search_no_results', {query: searchQuery})"></span>
-        </p>
-        <div class="shrink-0 bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 shadow-xl rounded-2xl p-2">
-            <div class="relative">
-                <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400 dark:text-stone-500 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                    <circle cx="10.5" cy="10.5" r="7" stroke-width="2"></circle>
-                    <path stroke-linecap="round" stroke-width="2" d="M15.5 15.5 21 21M10.5 7.5v6m-3-3h6"></path>
-                </svg>
-                <input type="text"
-                    x-ref="mobileSearchInput"
-                    x-model="searchQuery"
-                    @input="fetchSuggestions($event.target.value, 'history')"
-                    @input.debounce.150ms="performSearch($event.target.value)"
-                    @keydown.escape="clearSearch()"
-                    @focus="$event.target.value.length >= 2 && fetchSuggestions($event.target.value, 'history')"
-                    autocomplete="off"
-                    :placeholder="t('items.add_or_search_product')"
-                    :aria-label="t('items.add_or_search_product')"
-                    :class="searchQuery ? 'pr-10' : 'pr-2'"
-                    class="w-full pl-9 py-2 text-sm border border-stone-200 dark:border-stone-600 rounded-xl bg-stone-50 dark:bg-stone-700/60 text-stone-800 dark:text-stone-100 placeholder:text-sm placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:outline-none focus:ring-2 focus:ring-pink-400 focus:border-transparent transition-colors">
-                <button
-                    x-show="searchQuery"
-                    x-cloak
-                    data-search-clear
-                    @click="clearSearch()"
-                    class="absolute right-3 top-1/2 -translate-y-1/2 p-0.5 text-stone-400 hover:text-stone-600 dark:text-stone-500 dark:hover:text-stone-300 transition-colors"
-                >
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
-                    </svg>
-                </button>
-            </div>
         </div>
     </div>
 
