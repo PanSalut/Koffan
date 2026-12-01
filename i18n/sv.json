@@ -22,7 +22,7 @@
     "back_to_lists": "Tillbaka till listor"
   },
   "list": {
-    "title": "Koffan Shopping List",
+    "title": "Yuzu Shopping List",
     "empty_list": "tom lista",
     "shopping_list": "Inköpslista",
     "completed": "klar",
@@ -110,7 +110,7 @@
     "open_last_list_desc": "Gå automatiskt till den senast öppnade inköpslistan när appen startas"
   },
   "login": {
-    "title": "Logga in - Koffan",
+    "title": "Logga in - Yuzu",
     "subtitle": "Logga in för att fortsätta",
     "password": "Lösenord",
     "password_placeholder": "Ange lösenord...",
@@ -237,7 +237,7 @@
     "no_templates_hint": "Skapa en mall för att snabbt lägga till produkter"
   },
   "onboarding": {
-    "welcome": "Välkommen till Koffan!",
+    "welcome": "Välkommen till Yuzu!",
     "description": "Din personliga shoppingassistent. Skapa din första shoppinglista för att komma igång.",
     "list_name": "Listnamn",
     "list_placeholder": "t.ex. veckovisa matvaror",

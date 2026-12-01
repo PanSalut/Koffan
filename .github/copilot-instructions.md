@@ -1,6 +1,6 @@
-# Koffan – Copilot Instructions
+# Yuzu – Copilot Instructions
 
-Koffan is a lightweight shopping-list PWA for couples and families with real-time sync.
+Yuzu is a lightweight shopping-list PWA for couples and families with real-time sync.
 
 ## Tech Stack
 
@@ -114,7 +114,7 @@ Web routes follow the same rule: register them in `handlers/routes.go` with the 
 
 - **CGO is required.** `CGO_ENABLED=1` must be set for SQLite builds. On macOS this needs Xcode CLI tools; on Alpine it needs `gcc musl-dev`.
 - **Template changes** need server restart in production (`APP_ENV=production`). In dev mode templates reload automatically. Note: the check is `APP_ENV != "production"` — reload is the default.
-- **The go module is named `shopping-list`**, not `koffan`. Import paths use `shopping-list/...`.
+- **The go module is named `shopping-list`**, not `yuzu`. Import paths use `shopping-list/...`.
 - **Export/import** has a 5 MB file size limit. Validation is case-insensitive for list name conflicts.
 - **CSRF:** with `MULTI_USER=true`, state-changing requests, WebSocket handshakes and logins from other origins are refused in `handlers/auth.go` (`Sec-Fetch-Site`, falling back to comparing `Origin` with `Host` / `X-Forwarded-Host`). In shared-password mode only SameSite=Lax cookies and the `csrf-token` of *Clear database* protect writes.
 - **Offline race conditions:** Local action tracking via timestamps suppresses WebSocket updates during pending HTMX requests to avoid double-updating the UI. Be careful when modifying the offline queue logic in `offline-storage.js`.

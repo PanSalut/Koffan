@@ -1,4 +1,4 @@
-// Koffan Offline Storage - IndexedDB wrapper
+// Yuzu Offline Storage - IndexedDB wrapper
 class OfflineStorage {
     constructor() {
         this.dbName = 'koffan-offline';

@@ -22,7 +22,7 @@
     "back_to_lists": "Back to lists"
   },
   "list": {
-    "title": "Koffan Shopping List",
+    "title": "Yuzu Shopping List",
     "empty_list": "empty list",
     "shopping_list": "Shopping list",
     "completed": "done",
@@ -110,7 +110,7 @@
     "open_last_list_desc": "Automatically redirect to the last opened shopping list when opening the app"
   },
   "login": {
-    "title": "Login - Koffan",
+    "title": "Login - Yuzu",
     "subtitle": "Log in to continue",
     "password": "Password",
     "password_placeholder": "Enter password...",
@@ -237,7 +237,7 @@
     "no_templates_hint": "Create a template to quickly add products"
   },
   "onboarding": {
-    "welcome": "Welcome to Koffan!",
+    "welcome": "Welcome to Yuzu!",
     "description": "Your personal shopping assistant. Create your first shopping list to get started.",
     "list_name": "List name",
     "list_placeholder": "e.g. Weekly groceries",

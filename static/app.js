@@ -799,7 +799,7 @@ function shoppingList() {
         connect() {
             if (!navigator.onLine || document.visibilityState === 'hidden') return;
             if (!this._realtime) {
-                this._realtime = new window.KoffanRealtime({
+                this._realtime = new window.YuzuRealtime({
                     url: () => `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}/ws`,
                     onConnected: () => {
                         this.ws = this._realtime.socket;

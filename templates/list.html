@@ -13,7 +13,7 @@
                 <!-- Logo and List Name -->
                 <div class="flex items-center gap-2 md:gap-3 overflow-hidden">
                     <a href="/" @click="sessionStorage.setItem('skipAutoOpenList', '1')" class="hover:opacity-80 transition-opacity flex-shrink-0" :title="t('nav.back_to_lists')">
-                        <img src="/static/koffan-logo.webp" alt="Koffan Logo" class="app-logo-header">
+                        <img src="/static/koffan-logo.webp" alt="Yuzu" class="app-logo-header">
                     </a>
                     <span class="text-stone-300 dark:text-stone-600 text-sm md:text-base">/</span>
                     <div class="flex items-center gap-1.5 md:gap-2 overflow-hidden">
@@ -920,14 +920,14 @@
                         <span class="text-base group-hover:animate-pulse">💖</span>
                         <span x-text="t('settings.sponsor')"></span>
                     </a>
-                    <a href="https://github.com/PanSalut/Koffan/issues" target="_blank" rel="noopener"
+                    <a href="https://github.com/SouSouleBarbu/Yuzu/issues" target="_blank" rel="noopener"
                        class="flex items-center gap-2 text-xs text-stone-400 dark:text-stone-500 hover:text-stone-600 dark:hover:text-stone-300 transition-colors group">
                         <span class="text-base">🐛</span>
                         <span x-text="t('settings.report_bug')"></span>
                     </a>
                     <!-- Version -->
                     <div class="pt-2 text-xs text-stone-300 dark:text-stone-600 text-center">
-                        Koffan <span x-text="currentVersion"></span>
+                        Yuzu <span x-text="currentVersion"></span>
                     </div>
                     <!-- Update notification -->
                     <a x-show="updateAvailable" x-cloak

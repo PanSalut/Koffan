@@ -1,6 +1,6 @@
 {
-  "name": "Koffan Shopping List",
-  "short_name": "Koffan",
+  "name": "Yuzu",
+  "short_name": "Yuzu",
   "description": "Shopping list management app",
   "start_url": "/",
   "display": "standalone",

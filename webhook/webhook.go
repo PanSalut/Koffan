@@ -370,7 +370,7 @@ func (dispatcher *Dispatcher) deliver(queued delivery) error {
 		return err
 	}
 	request.Header.Set("Content-Type", "application/json")
-	request.Header.Set("User-Agent", "Koffan-Webhook/1.0")
+	request.Header.Set("User-Agent", "Yuzu-Webhook/1.0")
 	request.Header.Set("X-Koffan-Event", queued.event)
 	if dispatcher.secret != "" {
 		mac := hmac.New(sha256.New, []byte(dispatcher.secret))

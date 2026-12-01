@@ -22,7 +22,7 @@
     "back_to_lists": "Zpět na seznamy"
   },
   "list": {
-    "title": "Nákupní seznam Koffan",
+    "title": "Nákupní seznam Yuzu",
     "empty_list": "prázdný seznam",
     "shopping_list": "Nákupní seznam",
     "completed": "hotovo",
@@ -110,7 +110,7 @@
     "open_last_list_desc": "Při otevření aplikace automaticky přesměrovat na naposledy otevřený nákupní seznam"
   },
   "login": {
-    "title": "Přihlášení - Koffan",
+    "title": "Přihlášení - Yuzu",
     "subtitle": "Přihlas se pro pokračování",
     "password": "Heslo",
     "password_placeholder": "Zadej heslo...",
@@ -237,7 +237,7 @@
     "no_templates_hint": "Vytvořte šablonu pro rychlé přidávání produktů"
   },
   "onboarding": {
-    "welcome": "Vítej v Koffan!",
+    "welcome": "Vítej v Yuzu!",
     "description": "Tvůj osobní nákupní asistent. Vytvoř si první seznam a začni.",
     "list_name": "Název seznamu",
     "list_placeholder": "např. Týdenní nákup",

@@ -22,7 +22,7 @@
     "back_to_lists": "Ritorna alle liste"
   },
   "list": {
-    "title": "Koffan Lista della Spesa",
+    "title": "Yuzu Lista della Spesa",
     "empty_list": "lista vuota",
     "shopping_list": "Lista della spesa",
     "completed": "Completato",
@@ -110,7 +110,7 @@
     "open_last_list_desc": "Reindirizza automaticamente all'ultima lista della spesa aperta all'avvio dell'app"
   },
   "login": {
-    "title": "Accedi - Koffan",
+    "title": "Accedi - Yuzu",
     "subtitle": "Accedi per continuare",
     "password": "Password",
     "password_placeholder": "Inserisci la password...",
@@ -237,7 +237,7 @@
     "no_templates_hint": "Crea un template per aggiungere rapidamente prodotti"
   },
   "onboarding": {
-    "welcome": "Benvenuto/a a Koffan!",
+    "welcome": "Benvenuto/a a Yuzu!",
     "description": "Il tuo assistente personale per gli acquisti. Crea la tua prima lista della spesa per iniziare.",
     "list_name": "Nome lista",
     "list_placeholder": "ad esempio generi alimentari settimanali",

@@ -701,7 +701,7 @@
                         }
                     }
                     await this.initCRUD();
-                    this._realtime = new window.KoffanRealtime({url:()=>`${location.protocol==='https:'?'wss:':'ws:'}//${location.host}/ws`,onConnected:()=>this.fullRefresh(),onMessage:()=>{ if (this._crudRefresh) this._crudRefreshAgain = true; this.fullRefresh(); }});
+                    this._realtime = new window.YuzuRealtime({url:()=>`${location.protocol==='https:'?'wss:':'ws:'}//${location.host}/ws`,onConnected:()=>this.fullRefresh(),onMessage:()=>{ if (this._crudRefresh) this._crudRefreshAgain = true; this.fullRefresh(); }});
                     this._realtime.start();
                     this._crudVisibility = () => { if(document.hidden) this._realtime.pause(); else { this._realtime.reconnect(); this.fullRefresh(); } };
                     document.addEventListener('visibilitychange',this._crudVisibility);

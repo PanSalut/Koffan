@@ -1,4 +1,4 @@
-// Koffan Service Worker - Offline Support
+// Yuzu Service Worker - Offline Support
 // __CACHE_VERSION__ and __ASSET_HASH__ are replaced at serve time by
 // handlers.ServeServiceWorker using the startup-computed asset hash.
 const CACHE_VERSION = 'koffan-__CACHE_VERSION__';
@@ -132,7 +132,7 @@ async function cacheFirst(request) {
         console.warn('[SW] Cache first failed:', request.url);
         // Return a simple offline page for HTML requests
         if (request.headers.get('accept')?.includes('text/html')) {
-            return new Response('<html><body style="font-family:system-ui;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;background:#fafaf9"><div style="text-align:center"><h1 style="color:#78716c">Koffan Offline</h1><p style="color:#a8a29e">Check your connection</p></div></body></html>', {
+            return new Response('<html><body style="font-family:system-ui;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;background:#fafaf9"><div style="text-align:center"><h1 style="color:#78716c">Yuzu Offline</h1><p style="color:#a8a29e">Check your connection</p></div></body></html>', {
                 headers: { 'Content-Type': 'text/html' }
             });
         }
@@ -193,7 +193,7 @@ async function networkFirst(request, waitUntil) {
             if (mainPage) return mainPage;
         }
         const message = isList ? 'This list is not saved offline.' : 'Check your connection';
-        return new Response(`<html><body style="font-family:system-ui;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;background:#fafaf9"><div style="text-align:center"><h1 style="color:#78716c">Koffan Offline</h1><p style="color:#a8a29e">${message}</p><a href="/" style="color:#f472b6;text-decoration:none">Back to home page</a></div></body></html>`, {
+        return new Response(`<html><body style="font-family:system-ui;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;background:#fafaf9"><div style="text-align:center"><h1 style="color:#78716c">Yuzu Offline</h1><p style="color:#a8a29e">${message}</p><a href="/" style="color:#f472b6;text-decoration:none">Back to home page</a></div></body></html>`, {
             status: 503,
             headers: { 'Content-Type': 'text/html' }
         });

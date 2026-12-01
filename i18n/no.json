@@ -22,7 +22,7 @@
     "back_to_lists": "Tilbake til lister"
   },
   "list": {
-    "title": "Koffan handleliste",
+    "title": "Yuzu handleliste",
     "empty_list": "tom liste",
     "shopping_list": "Handleliste",
     "completed": "ferdig",
@@ -110,7 +110,7 @@
     "open_last_list_desc": "Gå automatisk til den sist åpnede handlelisten når appen åpnes"
   },
   "login": {
-    "title": "Innlogging - Koffan",
+    "title": "Innlogging - Yuzu",
     "subtitle": "Logg inn for å fortsette",
     "password": "Passord",
     "password_placeholder": "Skriv inn passord...",
@@ -237,7 +237,7 @@
     "no_templates_hint": "Opprett en mal for å raskt legge til produkter"
   },
   "onboarding": {
-    "welcome": "Velkommen til Koffan!",
+    "welcome": "Velkommen til Yuzu!",
     "description": "Din personlige handleassistent. Opprett din første handleliste for å komme i gang.",
     "list_name": "Listenavn",
     "list_placeholder": "f.eks. Ukeshandel",

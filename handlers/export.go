@@ -11,6 +11,8 @@ import (
 	"github.com/gofiber/fiber/v2"
 )
 
+const exportAppName = "yuzu"
+
 // ExportData represents the full export structure
 type ExportData struct {
 	Version    string     `json:"version"`
@@ -119,7 +121,7 @@ func exportAllAsJSON(c *fiber.Ctx, lists []db.List, includeTemplates, includeHis
 	exportData := ExportData{
 		Version:    "1.0",
 		ExportedAt: time.Now().UTC().Format(time.RFC3339),
-		App:        "koffan",
+		App:        exportAppName,
 		Data: ExportBody{
 			Lists: make([]ExportList, 0, len(lists)),
 		},
@@ -204,7 +206,7 @@ func exportAllAsJSON(c *fiber.Ctx, lists []db.List, includeTemplates, includeHis
 		}
 	}
 
-	filename := fmt.Sprintf("koffan-export-%s.json", time.Now().Format("2006-01-02"))
+	filename := fmt.Sprintf("yuzu-export-%s.json", time.Now().Format("2006-01-02"))
 	c.Set("Content-Disposition", fmt.Sprintf("attachment; filename=\"%s\"", filename))
 	c.Set("Content-Type", "application/json")
 
@@ -215,7 +217,7 @@ func exportListAsJSON(c *fiber.Ctx, list *db.List, sections []db.Section) error 
 	exportData := ExportData{
 		Version:    "1.0",
 		ExportedAt: time.Now().UTC().Format(time.RFC3339),
-		App:        "koffan",
+		App:        exportAppName,
 		Data: ExportBody{
 			Lists: make([]ExportList, 0, 1),
 		},
@@ -250,7 +252,7 @@ func exportListAsJSON(c *fiber.Ctx, list *db.List, sections []db.Section) error 
 
 	exportData.Data.Lists = append(exportData.Data.Lists, exportList)
 
-	filename := fmt.Sprintf("koffan-%s-%s.json", sanitizeFilename(list.Name), time.Now().Format("2006-01-02"))
+	filename := fmt.Sprintf("yuzu-%s-%s.json", sanitizeFilename(list.Name), time.Now().Format("2006-01-02"))
 	c.Set("Content-Disposition", fmt.Sprintf("attachment; filename=\"%s\"", filename))
 	c.Set("Content-Type", "application/json")
 
@@ -261,7 +263,7 @@ func exportAllAsCSV(c *fiber.Ctx, lists []db.List) error {
 	includeHistory := c.Query("include_history", "true") == "true"
 	delimiter := c.Query("delimiter", ",")
 
-	filename := fmt.Sprintf("koffan-export-%s.csv", time.Now().Format("2006-01-02"))
+	filename := fmt.Sprintf("yuzu-export-%s.csv", time.Now().Format("2006-01-02"))
 	c.Set("Content-Disposition", fmt.Sprintf("attachment; filename=\"%s\"", filename))
 	c.Set("Content-Type", "text/csv; charset=utf-8")
 
@@ -345,7 +347,7 @@ func exportAllAsCSV(c *fiber.Ctx, lists []db.List) error {
 }
 
 func exportListAsCSV(c *fiber.Ctx, list *db.List, sections []db.Section) error {
-	filename := fmt.Sprintf("koffan-%s-%s.csv", sanitizeFilename(list.Name), time.Now().Format("2006-01-02"))
+	filename := fmt.Sprintf("yuzu-%s-%s.csv", sanitizeFilename(list.Name), time.Now().Format("2006-01-02"))
 	c.Set("Content-Disposition", fmt.Sprintf("attachment; filename=\"%s\"", filename))
 	c.Set("Content-Type", "text/csv; charset=utf-8")
 

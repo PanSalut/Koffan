@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="static/koffan-logo.webp" alt="Koffan Logo" width="400">
+  <img src="static/koffan-logo.webp" alt="Yuzu Logo" width="400">
 </p>
 
-<h1 align="center">Koffan</h1>
+<h1 align="center">Yuzu</h1>
 
 <p align="center">
   <strong>Free shopping assistant</strong><br>
@@ -10,13 +10,13 @@
 </p>
 
 <p align="center">
-  <a href="https://railway.app/new/template?template=https://github.com/PanSalut/Koffan"><img src="https://railway.app/button.svg" alt="Deploy on Railway" height="32"></a>
+  <a href="https://railway.app/new/template?template=https://github.com/SouSouleBarbu/Yuzu"><img src="https://railway.app/button.svg" alt="Deploy on Railway" height="32"></a>
   &nbsp;
-  <a href="https://render.com/deploy?repo=https://github.com/PanSalut/Koffan"><img src="https://render.com/images/deploy-to-render-button.svg" alt="Deploy to Render" height="32"></a>
+  <a href="https://render.com/deploy?repo=https://github.com/SouSouleBarbu/Yuzu"><img src="https://render.com/images/deploy-to-render-button.svg" alt="Deploy to Render" height="32"></a>
   &nbsp;
-  <a href="https://cloud.digitalocean.com/apps/new?repo=https://github.com/PanSalut/Koffan/tree/main"><img src="https://www.deploytodo.com/do-btn-blue.svg" alt="Deploy to DigitalOcean" height="32"></a>
+  <a href="https://cloud.digitalocean.com/apps/new?repo=https://github.com/SouSouleBarbu/Yuzu/tree/mes-modifs"><img src="https://www.deploytodo.com/do-btn-blue.svg" alt="Deploy to DigitalOcean" height="32"></a>
   &nbsp;
-  <a href="https://heroku.com/deploy?template=https://github.com/PanSalut/Koffan"><img src="https://www.herokucdn.com/deploy/button.svg" alt="Deploy to Heroku" height="32"></a>
+  <a href="https://heroku.com/deploy?template=https://github.com/SouSouleBarbu/Yuzu"><img src="https://www.herokucdn.com/deploy/button.svg" alt="Deploy to Heroku" height="32"></a>
 </p>
 
 ---
@@ -24,26 +24,16 @@
 ## Screenshots
 
 <p align="center">
-  <img src="screenshots/hero.png" alt="Koffan" width="700">
+  <img src="screenshots/hero.png" alt="Yuzu" width="700">
 </p>
 
 ---
 
-## What does "Koffan" mean?
+## What is Yuzu?
 
-Pronounced **KOF-fan** (rhymes with "coffin" but with an "a" at the end). The name comes from the Polish word *"kochanie"* (meaning "darling" or "sweetheart"), which evolved into a playful nickname. It's a long story, but let's just say the name stuck! :D
-
-## What is Koffan?
-
-Koffan is a lightweight web application for managing shopping lists, designed for couples and families. It allows real-time synchronization between multiple devices, so everyone knows what to buy and what's already in the cart.
+Yuzu is a lightweight web application for managing shopping lists, designed for couples and families. It allows real-time synchronization between multiple devices, so everyone knows what to buy and what's already in the cart.
 
 The app works in any browser on both mobile and desktop. Just one password to log in - no complicated registration required. If several households share one server, you can optionally give everyone their own login and keep separate lists for each household.
-
-## Why did I build this?
-
-I needed an app that would let me and my wife create a shopping list together and do grocery shopping quickly and efficiently. I tested various solutions, but none of them were simple and fast enough.
-
-I built the first version in **Next.js**, but it turned out to be very resource-heavy. I have a lot of other things running on my server, so I decided to optimize. I rewrote the app in **Go** and now it uses only **~2.5 MB RAM** instead of hundreds of megabytes!
 
 ## Features
 
@@ -67,7 +57,7 @@ I built the first version in **Next.js**, but it turned out to be very resource-
 
 ## Shopping Offline
 
-Open Koffan online and sign in once so the app and shopping data can be saved on your device. For offline page loads and the installed PWA, serve Koffan over HTTPS; `localhost` also works for development. A plain HTTP address on your home network does not provide the same offline support.
+Open Yuzu online and sign in once so the app and shopping data can be saved on your device. For offline page loads and the installed PWA, serve Yuzu over HTTPS; `localhost` also works for development. A plain HTTP address on your home network does not provide the same offline support.
 
 | What you can manage offline | Supported actions |
 |-----------------------------|-------------------|
@@ -76,7 +66,7 @@ Open Koffan online and sign in once so the app and shopping data can be saved on
 | Products | Add, edit names and notes, change quantities, check/uncheck, mark as uncertain, move (to another section or another list), reorder and delete |
 | Bulk actions | Check/uncheck an entire section, delete purchased products and delete selected sections |
 
-You can create a new list with new sections and products entirely offline. Changes are saved on the device before the view updates and remain available after a page reload or reopening the app. When the connection returns, Koffan automatically sends pending changes and refreshes the list. Retrying a request after a lost response does not duplicate the same operation.
+You can create a new list with new sections and products entirely offline. Changes are saved on the device before the view updates and remain available after a page reload or reopening the app. When the connection returns, Yuzu automatically sends pending changes and refreshes the list. Retrying a request after a lost response does not duplicate the same operation.
 
 Other shoppers see your offline changes after they reach the server. Changes to different products are combined. For overlapping edits, the last value accepted by the server for each updated field wins. Saving product details sends its name, note and quantity together.
 
@@ -92,11 +82,11 @@ Initial setup and login, imports, history management and switching workspaces re
 
 ## Upgrading
 
-> **Upgrading to 2.16.0? Back up your database file first.** On its first start, 2.16.0 migrates the database (item history becomes per workspace), whether or not you enable accounts. Older versions cannot save item history on a migrated database, and they ignore workspaces, so anyone with the shared password would see the lists of every workspace. There is no downgrade path: to go back, stop Koffan and restore the backup (changes made since then are lost). The database is the file set in `DB_PATH` (`/data/shopping.db` in Docker).
+> **Upgrading to 2.16.0? Back up your database file first.** On its first start, 2.16.0 migrates the database (item history becomes per workspace), whether or not you enable accounts. Older versions cannot save item history on a migrated database, and they ignore workspaces, so anyone with the shared password would see the lists of every workspace. There is no downgrade path: to go back, stop Yuzu and restore the backup (changes made since then are lost). The database is the file set in `DB_PATH` (`/data/shopping.db` in Docker).
 
 ## Local Setup (without Docker)
 
-You can run Koffan directly on your machine using Go. This works on any system (macOS, Linux, Windows).
+You can run Yuzu directly on your machine using Go. This works on any system (macOS, Linux, Windows).
 
 ### 1. Install Go
 
@@ -116,8 +106,8 @@ Download from [go.dev/dl](https://go.dev/dl/)
 ### 2. Clone and Run
 
 ```bash
-git clone https://github.com/PanSalut/Koffan.git
-cd Koffan
+git clone https://github.com/SouSouleBarbu/Yuzu.git
+cd Yuzu
 go run .
 ```
 
@@ -136,16 +126,6 @@ npm install
 npm run build:css
 ```
 
-## Arch Linux (AUR)
-
-Arch Linux users can install Koffan from the [AUR](https://aur.archlinux.org/packages/koffan) using an AUR helper:
-
-```bash
-yay -S koffan
-```
-
-> The AUR package is community-maintained by [@SergeantBiggs](https://github.com/SergeantBiggs), not by the Koffan project.
-
 ## Docker
 
 > **Upgrading from 2.9.x or earlier?** The default container port changed from `80` to `8080` in 2.10.0 so the image can run as a non-root user. If you are upgrading, update your port mappings and any reverse proxy upstreams accordingly:
@@ -156,14 +136,6 @@ yay -S koffan
 > - If you previously overrode `PORT` via env to work around the privileged port, you can drop that override
 >
 > Coolify and other auto-discovery setups that read the image's `EXPOSE` will pick up the new port on redeploy without any manual change.
-
-### Quick Start (recommended)
-
-```bash
-docker run -d -p 3000:8080 -e APP_PASSWORD=yourpassword -v koffan-data:/data ghcr.io/pansalut/koffan:latest
-```
-
-App available at http://localhost:3000
 
 ### Build from source
 
@@ -198,13 +170,13 @@ docker compose -f docker-compose.local.yaml up -d
 
 ### Accounts and Workspaces (optional)
 
-By default Koffan has one shared password and behaves exactly as before. Set `MULTI_USER=true` (exactly that value) to give every person their own login and to keep separate lists for several households on one server.
+By default Yuzu has one shared password and behaves exactly as before. Set `MULTI_USER=true` (exactly that value) to give every person their own login and to keep separate lists for several households on one server.
 
 #### Turning accounts on
 
 1. Back up your database file (see [Upgrading](#upgrading)).
 2. Set `MULTI_USER=true` and your own `APP_PASSWORD` (at least 8 characters). Optionally set `ADMIN_USER` (default `admin`). If `APP_PASSWORD` is still the built-in default `shopping123`, the administrator gets that password and the log shows a warning: change it right after signing in.
-3. Restart Koffan and look for `Created administrator "admin"` in the log. Everyone signed in with the shared password is signed out.
+3. Restart Yuzu and look for `Created administrator "admin"` in the log. Everyone signed in with the shared password is signed out.
 4. Sign in as the administrator and open *Manage workspaces* from the workspace menu in the header. Create an account for each person and keep *Add to the current workspace* ticked to put them in "Home", the default workspace that holds all your existing lists.
 
 With Docker Compose, put the settings in a `.env` file next to the compose file:
@@ -236,27 +208,27 @@ ADMIN_USER=admin
 
 #### Behind a reverse proxy
 
-- Login rate limiting counts attempts per client IP, and Koffan does not read forwarded IP headers. Behind a reverse proxy all accounts therefore share one limit, and one person's wrong passwords can lock everyone out for `LOGIN_LOCKOUT_MINUTES`. Set `LOGIN_MAX_ATTEMPTS=0` and limit login attempts at the proxy instead (see [Login Rate Limiting](#login-rate-limiting)).
-- With accounts, Koffan refuses changes and live updates requested by pages from other origins. Over HTTPS the browser reports where a request comes from. Over plain HTTP, Koffan compares the request's `Origin` with its `Host`, so a proxy serving Koffan over plain HTTP must pass the original `Host` header or set `X-Forwarded-Host`. Caddy and Traefik do this by default; with nginx add `proxy_set_header Host $host;`.
+- Login rate limiting counts attempts per client IP, and Yuzu does not read forwarded IP headers. Behind a reverse proxy all accounts therefore share one limit, and one person's wrong passwords can lock everyone out for `LOGIN_LOCKOUT_MINUTES`. Set `LOGIN_MAX_ATTEMPTS=0` and limit login attempts at the proxy instead (see [Login Rate Limiting](#login-rate-limiting)).
+- With accounts, Yuzu refuses changes and live updates requested by pages from other origins. Over HTTPS the browser reports where a request comes from. Over plain HTTP, Yuzu compares the request's `Origin` with its `Host`, so a proxy serving Yuzu over plain HTTP must pass the original `Host` header or set `X-Forwarded-Host`. Caddy and Traefik do this by default; with nginx add `proxy_set_header Host $host;`.
 
 #### Forgotten administrator password
 
 With a second administrator, they can simply set a new password. If the only administrator forgot theirs:
 
-1. Back up the database file and stop Koffan.
-2. Delete all accounts: `sqlite3 /path/to/shopping.db "PRAGMA foreign_keys=ON; DELETE FROM users;"`. For the Docker volume from the Quick Start: `docker run --rm -v koffan-data:/data alpine sh -c 'apk add --no-cache sqlite >/dev/null && sqlite3 /data/shopping.db "PRAGMA foreign_keys=ON; DELETE FROM users;"'`
-3. Start Koffan again with `MULTI_USER=true` and a new `APP_PASSWORD`. The administrator is created again and owns "Home". All other accounts are removed as well, so create them again. Their workspaces and lists are kept: add yourself to each workspace as administrator and add the people back.
+1. Back up the database file and stop Yuzu.
+2. Delete all accounts: `sqlite3 /path/to/shopping.db "PRAGMA foreign_keys=ON; DELETE FROM users;"`. For the Docker volume from the [deployment example](#deploy-to-your-server): `docker run --rm -v koffan-data:/data alpine sh -c 'apk add --no-cache sqlite >/dev/null && sqlite3 /data/shopping.db "PRAGMA foreign_keys=ON; DELETE FROM users;"'`
+3. Start Yuzu again with `MULTI_USER=true` and a new `APP_PASSWORD`. The administrator is created again and owns "Home". All other accounts are removed as well, so create them again. Their workspaces and lists are kept: add yourself to each workspace as administrator and add the people back.
 
 ### Login Rate Limiting
 
-If your reverse proxy already handles rate limiting (for example, Traefik with CrowdSec), set `LOGIN_MAX_ATTEMPTS=0` in the container environment and restart Koffan. This disables the built-in login limiter while keeping password authentication enabled. `LOGIN_WINDOW_MINUTES` and `LOGIN_LOCKOUT_MINUTES` have no effect when the limiter is disabled.
+If your reverse proxy already handles rate limiting (for example, Traefik with CrowdSec), set `LOGIN_MAX_ATTEMPTS=0` in the container environment and restart Yuzu. This disables the built-in login limiter while keeping password authentication enabled. `LOGIN_WINDOW_MINUTES` and `LOGIN_LOCKOUT_MINUTES` have no effect when the limiter is disabled.
 
 ### Outbound Webhooks
 
-Set `WEBHOOK_URL` to receive signed, asynchronous item events. Koffan supports event filtering, HMAC-SHA256 signatures, and durable SQLite-backed retries that survive restarts.
+Set `WEBHOOK_URL` to receive signed, asynchronous item events. Yuzu supports event filtering, HMAC-SHA256 signatures, and durable SQLite-backed retries that survive restarts.
 
 ```bash
-WEBHOOK_URL=https://automation.example.com/webhook/koffan \
+WEBHOOK_URL=https://automation.example.com/webhook/yuzu \
 WEBHOOK_SECRET=replace-with-a-random-secret \
 WEBHOOK_EVENTS=item.created,item.completed,item.deleted \
 go run .
@@ -269,15 +241,15 @@ See the [Webhook documentation](https://github.com/PanSalut/Koffan/wiki/Webhooks
 ### Docker
 
 ```bash
-git clone https://github.com/PanSalut/Koffan.git
-cd Koffan
-docker build -t koffan .
-docker run -d -p 80:8080 -e APP_PASSWORD=your-password -v koffan-data:/data koffan
+git clone https://github.com/SouSouleBarbu/Yuzu.git
+cd Yuzu
+docker build -t yuzu .
+docker run -d -p 80:8080 -e APP_PASSWORD=your-password -v koffan-data:/data yuzu
 ```
 
 ### Coolify
 
-1. Add new resource → **Docker Compose** → Select your Git repository or use `https://github.com/PanSalut/Koffan`
+1. Add new resource → **Docker Compose** → Select your Git repository or use `https://github.com/SouSouleBarbu/Yuzu`
 2. Set domain in **Domains** section
 3. Enable **Connect to Predefined Network** in Advanced settings
 4. Add environment variable `APP_PASSWORD` with your password
@@ -301,21 +273,15 @@ For more information, check the **[Wiki](https://github.com/PanSalut/Koffan/wiki
 
 ## Feature Requests
 
-Have an idea? Check [open feature requests](https://github.com/PanSalut/Koffan/issues?q=is%3Aissue+is%3Aopen+label%3Aenhancement) and vote with 👍 on the ones you want most.
+Have an idea? Check [open feature requests](https://github.com/SouSouleBarbu/Yuzu/issues?q=is%3Aissue+is%3Aopen+label%3Aenhancement) and vote with 👍 on the ones you want most.
 
-Want to suggest something new? [Create an issue](https://github.com/PanSalut/Koffan/issues/new).
+Want to suggest something new? [Create an issue](https://github.com/SouSouleBarbu/Yuzu/issues/new).
 
-## Sponsors
+## Credits
 
-I love and admire the open source philosophy. That's why I created Koffan - to give back to the community that has given me so much over the years.
+Yuzu is based on [Koffan by PanSalut](https://github.com/PanSalut/Koffan).
 
-If you find this project useful and want to support my work (completely optional!), you can become a sponsor:
-
-[![Sponsor](https://img.shields.io/badge/Sponsor-%E2%9D%A4-pink?style=for-the-badge)](https://github.com/sponsors/PanSalut)
-
-### Thank You
-
-I'm incredibly grateful to these amazing people for supporting Koffan:
+The original project is supported by its [sponsors](https://github.com/sponsors/PanSalut):
 
 - [@chip-well](https://github.com/chip-well)
 - [@Pffeffi](https://github.com/Pffeffi)

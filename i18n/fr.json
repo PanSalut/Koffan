@@ -22,7 +22,7 @@
     "back_to_lists": "Retour aux listes"
   },
   "list": {
-    "title": "Koffan Liste de courses",
+    "title": "Yuzu – Liste de courses",
     "empty_list": "liste vide",
     "shopping_list": "Liste de courses",
     "completed": "terminé",
@@ -110,7 +110,7 @@
     "open_last_list_desc": "Accéder directement à la dernière liste consultée à l'ouverture"
   },
   "login": {
-    "title": "Connexion - Koffan",
+    "title": "Connexion - Yuzu",
     "subtitle": "Connectez-vous pour continuer",
     "password": "Mot de passe",
     "password_placeholder": "Entrez le mot de passe...",
@@ -237,7 +237,7 @@
     "no_templates_hint": "Créez un modèle pour ajouter rapidement des produits"
   },
   "onboarding": {
-    "welcome": "Bienvenue sur Koffan !",
+    "welcome": "Bienvenue sur Yuzu !",
     "description": "Ton assistant personnel de courses. Crée ta première liste de courses pour commencer.",
     "list_name": "Nom de la liste",
     "list_placeholder": "ex. Courses hebdomadaires",

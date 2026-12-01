@@ -22,7 +22,7 @@
     "back_to_lists": "Grįžti į sąrašus"
   },
   "list": {
-    "title": "Koffan pirkinių sąrašas",
+    "title": "Yuzu pirkinių sąrašas",
     "empty_list": "tuščias sąrašas",
     "shopping_list": "Pirkinių sąrašas",
     "completed": "atlikta",
@@ -110,7 +110,7 @@
     "open_last_list_desc": "Atidarius programėlę automatiškai nukreipti į paskutinį atidarytą pirkinių sąrašą"
   },
   "login": {
-    "title": "Prisijungimas – Koffan",
+    "title": "Prisijungimas – Yuzu",
     "subtitle": "Prisijunkite, kad tęstumėte",
     "password": "Slaptažodis",
     "password_placeholder": "Įveskite slaptažodį...",
@@ -237,7 +237,7 @@
     "no_templates_hint": "Sukurkite šabloną, kad greitai pridėtumėte produktus"
   },
   "onboarding": {
-    "welcome": "Sveiki atvykę į Koffan!",
+    "welcome": "Sveiki atvykę į Yuzu!",
     "description": "Jūsų asmeninis apsipirkimo asistentas. Sukurkite pirmą pirkinių sąrašą, kad pradėtumėte.",
     "list_name": "Sąrašo pavadinimas",
     "list_placeholder": "pvz. Savaitiniai pirkiniai",

@@ -14,8 +14,8 @@ import (
 var AppVersion = "dev"
 
 const (
-	githubTagsURL   = "https://api.github.com/repos/PanSalut/Koffan/tags"
-	versionCacheTTL = 1 * time.Hour
+	githubReleaseURL = "https://api.github.com/repos/SouSouleBarbu/Yuzu/releases/latest"
+	versionCacheTTL  = 1 * time.Hour
 )
 
 var (
@@ -24,8 +24,8 @@ var (
 	versionMutex      sync.RWMutex
 )
 
-type githubTag struct {
-	Name string `json:"name"`
+type githubRelease struct {
+	TagName string `json:"tag_name"`
 }
 
 type versionResponse struct {
@@ -47,7 +47,7 @@ func GetVersion(c *fiber.Ctx) error {
 	}
 
 	if updateAvailable && latest != "unknown" {
-		response.ReleaseURL = "https://github.com/PanSalut/Koffan/releases/tag/" + latest
+		response.ReleaseURL = "https://github.com/SouSouleBarbu/Yuzu/releases/tag/" + latest
 	}
 
 	return c.JSON(response)
@@ -76,7 +76,7 @@ func getCachedVersion() string {
 func fetchLatestVersion() string {
 	client := &http.Client{Timeout: 5 * time.Second}
 
-	resp, err := client.Get(githubTagsURL)
+	resp, err := client.Get(githubReleaseURL)
 	if err != nil {
 		return "unknown"
 	}
@@ -86,16 +86,11 @@ func fetchLatestVersion() string {
 		return "unknown"
 	}
 
-	var tags []githubTag
-	if err := json.NewDecoder(resp.Body).Decode(&tags); err != nil {
+	var release githubRelease
+	if err := json.NewDecoder(resp.Body).Decode(&release); err != nil || release.TagName == "" {
 		return "unknown"
 	}
-
-	if len(tags) == 0 {
-		return "unknown"
-	}
-
-	return tags[0].Name
+	return release.TagName
 }
 
 // isNewerVersion compares semver strings, returns true if latest > current

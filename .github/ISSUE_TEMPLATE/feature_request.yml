@@ -1,7 +1,6 @@
 name: Feature request
-description: Suggest an idea for Koffan
+description: Suggest an idea for Yuzu
 labels: [enhancement]
-assignees: [PanSalut]
 body:
   - type: textarea
     attributes:
@@ -15,4 +14,4 @@ body:
     attributes:
       value: |
         ---
-        > 👍 Before creating, check if [similar request exists](https://github.com/PanSalut/Koffan/issues?q=is%3Aissue+label%3Aenhancement) and vote instead!
+        > 👍 Before creating, check if [similar request exists](https://github.com/SouSouleBarbu/Yuzu/issues?q=is%3Aissue+label%3Aenhancement) and vote instead!

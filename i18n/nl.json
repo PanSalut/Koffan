@@ -22,7 +22,7 @@
     "back_to_lists": "Terug naar lijsten"
   },
   "list": {
-    "title": "Koffan Boodschappenlijst",
+    "title": "Yuzu Boodschappenlijst",
     "empty_list": "Leeg Lijst",
     "shopping_list": "Boodschappenlijst",
     "completed": "Voltooid",
@@ -110,7 +110,7 @@
     "open_last_list_desc": "Automatisch doorverwijzen naar de laatst geopende boodschappenlijst bij het openen van de app"
   },
   "login": {
-    "title": "Aanmelden - Koffan",
+    "title": "Aanmelden - Yuzu",
     "subtitle": "Melden Sie sich an, um fortzufahren",
     "password": "Wachtwoord",
     "password_placeholder": "Wachtwoord invoeren...",
@@ -237,7 +237,7 @@
     "no_templates_hint": "Maak een sjabloon om snel producten toe te voegen"
   },
   "onboarding": {
-    "welcome": "Welkom bij Koffan!",
+    "welcome": "Welkom bij Yuzu!",
     "description": "Jouw persoonlijke aankoop assistent. Maak je eerste boodschappenlijst aan om te beginnen.",
     "list_name": "Lijst naam",
     "list_placeholder": "b.v. Wekelijkse boodschappen",

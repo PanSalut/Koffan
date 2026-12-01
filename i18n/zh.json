@@ -22,7 +22,7 @@
     "back_to_lists": "返回列表"
   },
   "list": {
-    "title": "Koffan 购物清单",
+    "title": "Yuzu 购物清单",
     "empty_list": "空列表",
     "shopping_list": "购物清单",
     "completed": "已完成",
@@ -110,7 +110,7 @@
     "open_last_list_desc": "打开应用时自动跳转到上次打开的购物清单"
   },
   "login": {
-    "title": "登录 - Koffan",
+    "title": "登录 - Yuzu",
     "subtitle": "登录以继续",
     "password": "密码",
     "password_placeholder": "输入密码...",
@@ -237,7 +237,7 @@
     "no_templates_hint": "创建模板以快速添加商品"
   },
   "onboarding": {
-    "welcome": "欢迎使用 Koffan！",
+    "welcome": "欢迎使用 Yuzu！",
     "description": "您的个人购物助手。创建您的第一个购物清单开始使用。",
     "list_name": "列表名称",
     "list_placeholder": "例如：每周采购",

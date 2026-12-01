@@ -1,12 +1,12 @@
 (function (root, factory) {
-    const KoffanRealtime = factory();
-    if (typeof module === 'object' && module.exports) module.exports = KoffanRealtime;
-    if (root) root.KoffanRealtime = KoffanRealtime;
+    const YuzuRealtime = factory();
+    if (typeof module === 'object' && module.exports) module.exports = YuzuRealtime;
+    if (root) root.YuzuRealtime = YuzuRealtime;
 })(typeof window !== 'undefined' ? window : null, function () {
     'use strict';
 
     // Owns socket lifetime and health checks. The caller owns page lifecycle and data refreshes.
-    return class KoffanRealtime {
+    return class YuzuRealtime {
         constructor(options) {
             this.options = options;
             this.WebSocket = options.WebSocket || globalThis.WebSocket;

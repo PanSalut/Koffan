@@ -22,7 +22,7 @@
     "back_to_lists": "Zurück zu Listen"
   },
   "list": {
-    "title": "Koffan Einkaufsliste",
+    "title": "Yuzu Einkaufsliste",
     "empty_list": "leere Liste",
     "shopping_list": "Einkaufsliste",
     "completed": "erledigt",
@@ -110,7 +110,7 @@
     "open_last_list_desc": "Beim Öffnen der App automatisch zur zuletzt geöffneten Einkaufsliste weiterleiten"
   },
   "login": {
-    "title": "Anmeldung - Koffan",
+    "title": "Anmeldung - Yuzu",
     "subtitle": "Melden Sie sich an, um fortzufahren",
     "password": "Passwort",
     "password_placeholder": "Passwort eingeben...",
@@ -237,7 +237,7 @@
     "no_templates_hint": "Erstelle eine Vorlage, um schnell Produkte hinzuzufügen"
   },
   "onboarding": {
-    "welcome": "Willkommen bei Koffan!",
+    "welcome": "Willkommen bei Yuzu!",
     "description": "Dein persönlicher Einkaufsassistent. Erstelle deine erste Einkaufsliste, um loszulegen.",
     "list_name": "Listenname",
     "list_placeholder": "z.B. Wocheneinkauf",
