@@ -80,7 +80,7 @@ All translations are injected into `window.translations` in `layout.html`. Use `
 - **Templates** use `{{template "partials/name" .}}` for composition. Pass data via `fiber.Map{}`. Template functions: `dict`, `add`/`sub`/`mul`/`div`, `gt`/`lt`/`eq`/`ne`, `T` (i18n), `toJSON`, `asset`, `initial`.
 - **HTMX responses:** Return rendered HTML partials (never JSON). Use `outerHTML` swap strategy. Use `HX-Trigger-After-Settle` header for client-side events (e.g., `statsRefresh`). For HTMX 401, return `HX-Redirect: /login` header.
 - **Alpine components:** Main shopping list logic in `shoppingList()` function in `static/app.js`. Do NOT call `Alpine.initTree()` manually — Alpine auto-initializes via MutationObserver.
-- **CSS:** Tailwind utility classes; the few custom components live in `tailwind/input.css`. Extended palette: primary = pink, uncertain = amber. After changing classes run `npm run build:css`; `test/tailwind-css.test.js` detects a stale `static/app.css`.
+- **CSS:** Tailwind utility classes; the few custom components live in `tailwind/input.css`. Use the `yuzu` blue palette for the app's accents. After changing classes run `npm run build:css`; `test/tailwind-css.test.js` detects a stale `static/app.css`.
 - **Validation limits:** List/Section name ≤ 100 chars, Item name ≤ 200 chars, Description ≤ 500 chars.
 - **Timestamps:** Stored as Unix seconds (integer) in SQLite. Use `strftime('%s', 'now')` in SQL.
 - **Struct tags:** All domain types use `json:"field_name"` tags for REST API serialization.

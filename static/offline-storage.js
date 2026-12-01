@@ -385,9 +385,10 @@ class OfflineStorage {
                     const scored = results
                         .map(s => ({
                             suggestion: s,
-                            score: this._scoreSuggestion(s.name, query) + Math.floor(s.usage_count / 10)
+                            score: this._scoreSuggestion(s.name, query)
                         }))
-                        .filter(item => item.score > 0);
+                        .filter(item => item.score > 0)
+                        .map(item => ({ ...item, score: item.score + Math.floor(item.suggestion.usage_count / 10) }));
 
                     // Sort by score descending, then by usage_count descending
                     scored.sort((a, b) => {
@@ -395,7 +396,7 @@ class OfflineStorage {
                         return b.suggestion.usage_count - a.suggestion.usage_count;
                     });
 
-                    results = scored.slice(0, 10).map(item => item.suggestion);
+                    results = scored.map(item => item.suggestion);
                 } else {
                     // No query - just sort by usage_count
                     results.sort((a, b) => b.usage_count - a.usage_count);

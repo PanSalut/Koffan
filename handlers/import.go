@@ -550,8 +550,7 @@ func importJSON(c *fiber.Ctx, data []byte, conflictResolution, copySuffix string
 		if usageCount < 1 {
 			usageCount = 1
 		}
-		sectionID := db.GetSectionIDByNameTx(tx, WorkspaceID(c), h.LastSection)
-		err := db.SaveItemHistoryWithCountTx(tx, WorkspaceID(c), h.Name, sectionID, usageCount)
+		err := db.SaveImportedItemHistoryTx(tx, WorkspaceID(c), h.Name, h.LastSection, usageCount)
 		if err == nil {
 			importedHistory++
 		}
@@ -687,10 +686,7 @@ func importCSV(c *fiber.Ctx, data []byte, conflictResolution, copySuffix, delimi
 					}
 				}
 
-				// Find section ID by name
-				sectionID := db.GetSectionIDByNameTx(tx, WorkspaceID(c), lastSectionName)
-
-				err := db.SaveItemHistoryWithCountTx(tx, WorkspaceID(c), itemName, sectionID, usageCount)
+				err := db.SaveImportedItemHistoryTx(tx, WorkspaceID(c), itemName, lastSectionName, usageCount)
 				if err == nil {
 					importedHistory++
 				}

@@ -60,6 +60,42 @@ function loadApp({ elements = {}, actions = [], sections = [], querySelector = (
     return { app, queued, cleared, timers, context, listeners };
 }
 
+test('startup opens the last list by default and respects a saved opt-out', async () => {
+    const { context } = loadApp();
+    const preferences = new Map([['lastOpenedListId', '7']]);
+    context.localStorage.getItem = key => preferences.get(key) ?? null;
+    const session = new Map();
+    context.sessionStorage = {
+        getItem: key => session.get(key),
+        setItem: (key, value) => session.set(key, value),
+        removeItem: key => session.delete(key)
+    };
+    const redirects = [];
+    context.location = { replace: url => redirects.push(url) };
+    context.window.shoppingList = context.shoppingList;
+    context.window.homePage = () => ({});
+    context.window.YuzuRealtime = class { start() {} };
+    vm.runInContext(fs.readFileSync(require.resolve('../static/offline-app.js'), 'utf8'), context);
+
+    async function openHome() {
+        const home = context.window.homePage();
+        home.initCRUD = async () => {};
+        await home.init();
+    }
+
+    assert.equal(context.shoppingList().openLastList, true);
+    await openHome();
+    assert.deepEqual(redirects, ['/lists/7']);
+
+    await openHome(); // The remembered list redirected back to the overview.
+    assert.deepEqual(redirects, ['/lists/7']);
+
+    preferences.set('openLastList', 'false');
+    assert.equal(context.shoppingList().openLastList, false);
+    await openHome();
+    assert.deepEqual(redirects, ['/lists/7']);
+});
+
 test('history suggestions show only current results and remove an entry without a confirmation', async () => {
     const { app, context, timers } = loadApp();
     const stale = deferred();
@@ -92,6 +128,86 @@ test('history suggestions show only current results and remove an entry without 
     assert.equal(removedName, suggestion.name);
     assert.equal(app.historySuggestions.length, 0);
     assert.equal(app.searchQuery, 'milk');
+});
+
+test('history fetches another page when products in the list exhaust the first page', async () => {
+    const { app, context, timers } = loadApp();
+    const first = Array.from({ length: 100 }, (_, id) => ({ id: id + 1, name: `milk ${id}` }));
+    const later = { id: 101, name: 'whole milk' };
+    app._currentProductNames = new Set(first.map(item => item.name));
+    const offsets = [];
+    context.fetch = async path => {
+        const offset = Number(new URL(path, 'http://localhost').searchParams.get('offset'));
+        offsets.push(offset);
+        return { ok: true, json: async () => offset === 0 ? first : [later] };
+    };
+
+    app.searchQuery = 'milk';
+    app.fetchSuggestions('milk', 'history');
+    await [...timers.values()].at(-1).callback();
+
+    assert.deepEqual(offsets, [0, 100]);
+    assert.deepEqual(Array.from(app.historySuggestions), [later]);
+});
+
+test('batch deletion removes suggestions immediately and keeps selections made during the request', async () => {
+    const { app, context } = loadApp();
+    const removed = { id: 71, name: 'Milk' };
+    const retained = { id: 72, name: 'Milk chocolate' };
+    app.historyItems = [removed, retained];
+    app.selectedHistoryIds = [71];
+    app.suggestions = [removed, retained];
+    app.showSuggestions = true;
+    app.suggestionSource = 'history';
+    app.suggestionQuery = app.searchQuery = 'milk';
+    const response = deferred();
+    context.confirm = () => true;
+    context.fetch = (_, options) => {
+        assert.equal(options.body, 'ids=71');
+        return response.promise;
+    };
+    context.window.Toast = { show() {} };
+    const removedFromCache = [];
+    context.window.offlineStorage.removeSuggestion = async name => removedFromCache.push(name);
+    app.cacheSuggestions = () => {};
+
+    const deletion = app.deleteSelectedHistory();
+    app.selectedHistoryIds.push(72);
+    response.resolve({ ok: true, json: async () => ({ deleted: 1 }) });
+    await deletion;
+
+    assert.deepEqual(Array.from(app.historySuggestions), [retained]);
+    assert.deepEqual(Array.from(app.selectedHistoryIds), [72]);
+    assert.deepEqual(removedFromCache, ['Milk']);
+});
+
+test('exact product matches use product names instead of result IDs', () => {
+    const { app } = loadApp();
+    app._currentProductNames = new Set(['12 packs', 'creme']);
+    app.searchResults = ['12'];
+    app.searchQuery = '12';
+    assert.equal(app.isSearchActive, true);
+    assert.equal(app.hasExactItemMatch(app.searchQuery), false);
+    assert.equal(app.hasExactItemMatch(' Crème '), true);
+    app.clearSearch();
+    assert.equal(app.isSearchActive, false);
+});
+
+test('section selects refresh while another field in the add form is focused', () => {
+    const note = {};
+    const { app, context } = loadApp({ elements: { 'add-item-form': { contains: el => el === note } } });
+    const select = {
+        value: '3',
+        options: [{ value: 3, textContent: 'Old name' }],
+        set innerHTML(_) { this.options = []; this.value = ''; },
+        appendChild(option) { this.options.push(option); }
+    };
+    context.document.activeElement = note;
+    context.document.createElement = () => ({});
+    context.document.querySelectorAll = () => [select];
+    app.updateSectionSelects([{ id: 2, name: 'Other' }, { id: 3, name: 'New name' }]);
+    assert.equal(select.value, '3');
+    assert.equal(select.options[1].textContent, 'New name');
 });
 
 test('the history edit action fills both add forms after the row is detached', async () => {
@@ -422,7 +538,7 @@ test('failure to update optional item cache does not roll back a durably queued 
     assert.equal(cacheWrites, 1);
     assert.equal(queued.length, 1);
     assert.equal(queued[0].body, 'completed=true');
-    assert.equal(checkbox.classList.contains('bg-pink-400'), true);
+    assert.equal(checkbox.classList.contains('bg-yuzu-400'), true);
     assert.equal(item.dataset.pendingSync, 'true');
     assert.equal(app.stats.completed, 1);
     assert.equal(app._pendingCompletions[7], true);

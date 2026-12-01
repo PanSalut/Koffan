@@ -32,7 +32,8 @@ func GetSuggestions(c *fiber.Ctx) error {
 		return c.JSON(suggestions)
 	}
 
-	suggestions, err := db.GetItemSuggestions(WorkspaceID(c), query, limit)
+	offset, _ := strconv.Atoi(c.Query("offset", "0"))
+	suggestions, err := db.GetItemSuggestionsPage(WorkspaceID(c), query, limit, max(0, offset))
 	if err != nil {
 		return c.Status(500).JSON(fiber.Map{"error": "Failed to fetch suggestions"})
 	}

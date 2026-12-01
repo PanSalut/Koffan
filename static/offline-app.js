@@ -245,6 +245,7 @@
             async init() {
                 if (this._crudStarted) return;
                 this._crudStarted = true;
+                sessionStorage.removeItem('skipAutoOpenList');
                 const res = await init.call(this);
                 this.$watch('moveSectionsBottom', (value) => {
                     localStorage.setItem('moveSectionsBottom', String(value));
@@ -349,6 +350,7 @@
                 const sectionIds = new Set(rawSections.map(section => section.id));
                 const items = state.items.filter(item => sectionIds.has(item.section_id));
                 this._currentProductNames = new Set(items.map(item => normalizeForExactMatch(item.name)));
+                this.completedSectionIds = [...new Set(items.filter(item => item.completed).map(item => item.section_id))];
 
                 const isSectionComplete = (section) => {
                     const secItems = items.filter(i => i.section_id === section.id);
@@ -373,7 +375,7 @@
                     let el = document.getElementById(`section-${section.id}`);
                     const signature = JSON.stringify([section.name,section.sort_mode,list.show_completed]);
                     if (!el || el.dataset.crudSignature !== signature) {
-                        const html = window.OfflineView.section(section, [], sections, list.show_completed);
+                        const html = window.OfflineView.section(section, [], sections);
                         if (el) { el.insertAdjacentHTML('afterend',html); Alpine.destroyTree(el); el.remove(); }
                         else container.insertAdjacentHTML('beforeend',html);
                         el = document.getElementById(`section-${section.id}`);
@@ -693,9 +695,11 @@
                     const skipAutoOpen = sessionStorage.getItem('skipAutoOpenList') === '1';
                     sessionStorage.removeItem('skipAutoOpenList');
 
-                    if (!skipAutoOpen && localStorage.getItem('openLastList') === 'true') {
+                    if (!skipAutoOpen && isOpenLastListEnabled()) {
                         const lastId = Number(localStorage.getItem('lastOpenedListId'));
                         if (lastId) {
+                            // A deleted or inaccessible list can redirect back to this page.
+                            sessionStorage.setItem('skipAutoOpenList', '1');
                             location.replace(lastId < 0 ? `/offline/list?list_id=${lastId}` : `/lists/${lastId}`);
                             return;
                         }

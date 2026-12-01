@@ -13,7 +13,7 @@ window.Toast = {
         const toast = document.createElement('div');
         const baseClasses = 'min-w-[280px] max-w-[90vw] px-5 py-3 rounded-2xl shadow-xl text-sm font-medium flex items-center gap-3 transform transition-all duration-300 ease-out';
         const typeClasses = {
-            warning: 'bg-rose-100 dark:bg-rose-900/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800',
+            warning: 'bg-yuzu-100 dark:bg-yuzu-900/50 text-yuzu-700 dark:text-yuzu-300 border border-yuzu-200 dark:border-yuzu-800',
             info: 'bg-stone-100 dark:bg-stone-700 text-stone-700 dark:text-stone-200 border border-stone-200 dark:border-stone-600',
             success: 'bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
         };
@@ -101,7 +101,7 @@ window.checkEmptyStates = function() {
                 '</svg></div>' +
                 '<p class="text-stone-600 dark:text-stone-300 font-medium" x-text="t(\'sections.no_sections\')"></p>' +
                 '<p class="text-sm text-stone-400 dark:text-stone-500 mt-1" x-text="t(\'sections.add_first_section\')"></p>' +
-                '<button @click="showManageSections = true" class="mt-4 bg-pink-400 hover:bg-pink-500 text-white px-5 py-2.5 rounded-lg text-sm font-medium transition-colors" x-text="t(\'sections.add_section_btn\')"></button>' +
+                '<button @click="showManageSections = true" class="mt-4 bg-yuzu-400 hover:bg-yuzu-500 text-yuzu-950 px-5 py-2.5 rounded-lg text-sm font-medium transition-colors" x-text="t(\'sections.add_section_btn\')"></button>' +
                 '</div>'
             );
             Alpine.initTree(document.getElementById('empty-no-sections'));
@@ -229,6 +229,18 @@ function fuzzyMatchScore(query, text) {
     return Math.max(bestWordScore, fullScore);
 }
 
+function isOpenLastListEnabled() {
+    return (localStorage.getItem('openLastList') ?? 'true') === 'true';
+}
+
+function readCompletedSections() {
+    try {
+        return JSON.parse(localStorage.getItem('completedSections')) || {};
+    } catch (_) {
+        return {};
+    }
+}
+
 // Shopping List Alpine.js Component
 function shoppingList() {
     return {
@@ -269,9 +281,9 @@ function shoppingList() {
         historyItems: [],
         historySearch: '',
         selectedHistoryIds: [],
-        historySectionMode: localStorage.getItem('history_section_mode') || 'use_first_section',
+        historySectionMode: localStorage.getItem('history_section_mode') || 'auto_create_section',
         moveSectionsBottom: localStorage.getItem('moveSectionsBottom') === 'true',
-        openLastList: localStorage.getItem('openLastList') === 'true',
+        openLastList: isOpenLastListEnabled(),
         
         // Import/Export
         showImportPreview: false,
@@ -309,6 +321,8 @@ function shoppingList() {
 
         // Show/hide completed items (shared state for both desktop + mobile toggle buttons)
         showCompleted: document.querySelector('[data-show-completed]')?.dataset?.showCompleted === 'true',
+        completedSections: readCompletedSections(),
+        completedSectionIds: [],
 
         // Search
         searchQuery: '',
@@ -331,27 +345,9 @@ function shoppingList() {
             return match ? match[1] : null;
         },
 
-        // Check if add-item form is currently active (to prevent dropdown updates during form use)
-        _isAddFormActive() {
-            // Check if mobile add-item modal is open
-            if (this.showAddItem) {
-                return true;
-            }
-            // Check if desktop form has focus (name input or section select)
-            const desktopForm = document.getElementById('add-item-form');
-            if (desktopForm) {
-                const activeEl = document.activeElement;
-                if (desktopForm.contains(activeEl)) {
-                    return true;
-                }
-            }
-            return false;
-        },
-
         async init() {
             await this.initOffline();
             this.initWebSocket();
-            this.initCompletedSectionsStore();
             this.initLocalActionTracking();
             // Preserve the touched row until iOS delivers its click after pointerup.
             this._onPointerDown = event => {
@@ -454,23 +450,33 @@ function shoppingList() {
             });
         },
 
-        initCompletedSectionsStore() {
-            // Load state from localStorage
-            try {
-                const saved = localStorage.getItem('completedSections');
-                Alpine.store('completedSections', saved ? JSON.parse(saved) : {});
-            } catch (e) {
-                Alpine.store('completedSections', {});
-            }
+        isCompletedSectionOpen(id) {
+            return !!this.completedSections[`section-${id}`];
         },
 
         saveCompletedSections() {
             try {
-                const store = Alpine.store('completedSections');
-                localStorage.setItem('completedSections', JSON.stringify(store));
+                localStorage.setItem('completedSections', JSON.stringify(this.completedSections));
             } catch (e) {
                 console.error('Failed to save completed sections:', e);
             }
+        },
+
+        toggleCompletedSection(id) {
+            this.completedSections[`section-${id}`] = !this.isCompletedSectionOpen(id);
+            this.saveCompletedSections();
+        },
+
+        get allCompletedSectionsOpen() {
+            return this.showCompleted && this.completedSectionIds.length > 0 &&
+                this.completedSectionIds.every(id => this.isCompletedSectionOpen(id));
+        },
+
+        async toggleAllCompletedSections(listId) {
+            const open = !this.allCompletedSectionsOpen;
+            if (!this.showCompleted) await this.toggleShowCompleted(listId);
+            for (const id of this.completedSectionIds) this.completedSections[`section-${id}`] = open;
+            this.saveCompletedSections();
         },
 
         initLocalActionTracking() {
@@ -1340,12 +1346,6 @@ function shoppingList() {
         },
 
         updateSectionSelects(sections) {
-            // Skip if user is actively using the add-item form (prevents race condition)
-            if (this._isAddFormActive()) {
-                console.log('[App] Skipping section select update - form is active');
-                return;
-            }
-
             // Find all section selects
             const selects = document.querySelectorAll('select[name="section_id"]');
             selects.forEach(select => {
@@ -1632,7 +1632,7 @@ function shoppingList() {
             if (this._toggleInFlight[itemId]) return;
             const item = document.getElementById(`item-${itemId}`);
             if (!item) return;
-            const previous = item.querySelector('button > span')?.classList.contains('bg-pink-400') || false;
+            const previous = item.querySelector('button > span')?.classList.contains('bg-yuzu-400') || false;
             const completed = !previous;
             this._toggleInFlight[itemId] = true;
             this._pendingCompletions[itemId] = completed;
@@ -1663,7 +1663,7 @@ function shoppingList() {
         },
 
         clearPendingStyle(item) {
-            item?.classList.remove('pending-sync', 'bg-rose-50/40', 'border-l-2', 'border-rose-400');
+            item?.classList.remove('pending-sync', 'bg-yuzu-50/40', 'border-l-2', 'border-yuzu-400');
             if (item) delete item.dataset.pendingSync;
             item?.querySelector('.offline-sync-badge')?.remove();
         },
@@ -1701,16 +1701,16 @@ function shoppingList() {
             if (!item) return;
             const section = document.getElementById(`section-${sectionId}`);
             const checkbox = item.querySelector('button > span');
-            const before = !!checkbox?.classList.contains('bg-pink-400');
+            const before = !!checkbox?.classList.contains('bg-yuzu-400');
             const completed = desired === undefined ? !before : desired;
             item.dataset.completed = String(completed);
             item.querySelector('button')?.setAttribute('aria-checked', String(completed));
             if (before !== completed) {
                 if (checkbox) {
-                    checkbox.classList.toggle('bg-pink-400', completed);
+                    checkbox.classList.toggle('bg-yuzu-400', completed);
                     for (const name of ['flex', 'items-center', 'justify-center']) checkbox.classList.toggle(name, completed);
-                    for (const name of ['border-2', 'border-stone-300', 'dark:border-stone-500', 'hover:border-pink-400', 'transition-transform', 'hover:scale-110']) checkbox.classList.toggle(name, !completed);
-                    checkbox.innerHTML = completed ? '<svg class="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path></svg>' : '';
+                    for (const name of ['border-2', 'border-stone-300', 'dark:border-stone-500', 'hover:border-yuzu-600', 'transition-transform', 'hover:scale-110']) checkbox.classList.toggle(name, !completed);
+                    checkbox.innerHTML = completed ? '<svg class="w-3 h-3 text-yuzu-950" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path></svg>' : '';
                 }
                 const name = item.querySelector('.item-name');
                 if (name && !item.classList.contains('shopping-item')) {
@@ -1727,7 +1727,7 @@ function shoppingList() {
                 item.classList.add('pending-sync');
                 item.dataset.pendingSync = 'true';
                 const offline = !this.isOnline || !navigator.onLine;
-                for (const name of ['bg-rose-50/40', 'border-l-2', 'border-rose-400']) {
+                for (const name of ['bg-yuzu-50/40', 'border-l-2', 'border-yuzu-400']) {
                     item.classList.toggle(name, offline);
                 }
             } else {
@@ -1947,13 +1947,7 @@ function shoppingList() {
             try {
                 const response = await fetch(`/api/history/${item.id}`, { method: 'DELETE' });
                 if (!response.ok && response.status !== 404) throw new Error('Failed to delete history item');
-                this._removedSuggestionIds.add(item.id);
-                this.historyItems = this.historyItems.filter(h => h.id !== item.id);
-                this.selectedHistoryIds = this.selectedHistoryIds.filter(id => id !== item.id);
-                await window.offlineStorage.removeSuggestion(item.name).catch(error => {
-                    console.warn('[App] Failed to update cached suggestions:', error);
-                });
-                this.cacheSuggestions();
+                await this.removeDeletedHistorySuggestions(new Set([item.id]), [item]);
             } catch (error) {
                 console.error('[App] Failed to delete history item:', error);
                 window.Toast.show(t('error.generic'), 'warning');
@@ -1968,30 +1962,38 @@ function shoppingList() {
 
             if (this.selectedHistoryIds.length === 0) return;
 
-            const confirmed = confirm(t('history.confirm_delete_batch', { count: this.selectedHistoryIds.length }));
+            const ids = new Set(this.selectedHistoryIds);
+            const items = this.historyItems.filter(item => ids.has(item.id));
+            const confirmed = confirm(t('history.confirm_delete_batch', { count: ids.size }));
             if (!confirmed) return;
 
             try {
                 const response = await fetch('/api/history/batch-delete', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                    body: `ids=${this.selectedHistoryIds.join(',')}`
+                    body: `ids=${[...ids].join(',')}`
                 });
 
-                if (response.ok) {
-                    const result = await response.json();
-                    this.historyItems = this.historyItems.filter(
-                        h => !this.selectedHistoryIds.includes(h.id)
-                    );
-                    this.selectedHistoryIds = [];
-                    // Refresh suggestions cache
-                    this.cacheSuggestions();
-                    window.Toast.show(t('history.deleted', { count: result.deleted }), 'success');
-                }
+                if (!response.ok) throw new Error('Failed to delete history items');
+                const result = await response.json();
+                await this.removeDeletedHistorySuggestions(ids, items);
+                window.Toast.show(t('history.deleted', { count: result.deleted }), 'success');
             } catch (error) {
                 console.error('[App] Failed to delete history items:', error);
                 window.Toast.show(t('error.generic'), 'warning');
             }
+        },
+
+        async removeDeletedHistorySuggestions(ids, items) {
+            for (const id of ids) this._removedSuggestionIds.add(id);
+            this.historyItems = this.historyItems.filter(item => !ids.has(item.id));
+            this.selectedHistoryIds = this.selectedHistoryIds.filter(id => !ids.has(id));
+            try {
+                await Promise.all(items.map(item => window.offlineStorage.removeSuggestion(item.name)));
+            } catch (error) {
+                console.warn('[App] Failed to update cached suggestions:', error);
+            }
+            this.cacheSuggestions();
         },
 
         // Auto-completion methods
@@ -2010,11 +2012,12 @@ function shoppingList() {
             }
         },
 
+        isSuggestionAvailable(suggestion) {
+            return !this.hasExactItemMatch(suggestion.name) && !this._removedSuggestionIds.has(suggestion.id);
+        },
+
         get availableSuggestions() {
-            return this.suggestions.filter(suggestion =>
-                !this._currentProductNames.has(normalizeForExactMatch(suggestion.name)) &&
-                !this._removedSuggestionIds.has(suggestion.id)
-            );
+            return this.suggestions.filter(suggestion => this.isSuggestionAvailable(suggestion)).slice(0, 8);
         },
 
         get historySuggestions() {
@@ -2040,11 +2043,17 @@ function shoppingList() {
             const request = this._suggestionRequest;
             this._suggestionTimer = setTimeout(async () => {
                 try {
-                    let suggestions;
+                    let suggestions = [];
                     if (this.isOnline) {
-                        const response = await fetch(`/api/suggestions?q=${encodeURIComponent(query)}&limit=8`);
-                        if (!response.ok) return;
-                        suggestions = await response.json();
+                        const pageSize = 100;
+                        for (let offset = 0; ; offset += pageSize) {
+                            const response = await fetch(`/api/suggestions?q=${encodeURIComponent(query)}&limit=${pageSize}&offset=${offset}`);
+                            if (!response.ok || this._suggestionRequest !== request) return;
+                            const page = await response.json();
+                            if (this._suggestionRequest !== request) return;
+                            suggestions.push(...page);
+                            if (page.length < pageSize || suggestions.filter(item => this.isSuggestionAvailable(item)).length >= 8) break;
+                        }
                     } else {
                         suggestions = await window.offlineStorage.getSuggestions(query);
                     }
@@ -2088,7 +2097,7 @@ function shoppingList() {
             }
 
             // Auto-select section with smart mapping
-            if (suggestion.last_section_id) {
+            if (suggestion.last_section_id || suggestion.last_section_name) {
                 const options = Array.from(targetSelect.options);
 
                 // 1. Try exact ID match (same section)
@@ -2116,9 +2125,7 @@ function shoppingList() {
                 }
 
                 // 3. Section not found - apply user preference
-                const mode = this.historySectionMode || 'use_first_section';
-
-                if (mode === 'auto_create_section' && suggestion.last_section_name && this.isOnline) {
+                if (this.historySectionMode === 'auto_create_section' && suggestion.last_section_name && this.isOnline) {
                     // Create new section with the same name (only when online)
                     try {
                         const createResponse = await fetch('/sections', {
@@ -2310,14 +2317,14 @@ function shoppingList() {
 
                     // Add sync indicator if not already present
                     if (!itemEl.classList.contains('pending-sync')) {
-                        itemEl.classList.add('pending-sync', 'bg-rose-50/40', 'border-l-2', 'border-rose-400');
+                        itemEl.classList.add('pending-sync', 'bg-yuzu-50/40', 'border-l-2', 'border-yuzu-400');
                         itemEl.setAttribute('data-pending-sync', 'true');
 
                         // Add sync badge
                         const existingBadge = itemEl.querySelector('.sync-badge');
                         if (!existingBadge) {
                             const badge = document.createElement('span');
-                            badge.className = 'sync-badge text-xs text-rose-500 font-medium flex items-center gap-1';
+                            badge.className = 'sync-badge text-xs text-yuzu-600 font-medium flex items-center gap-1';
                             badge.innerHTML = `
                                 <svg class="w-3 h-3 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
@@ -2499,9 +2506,9 @@ function shoppingList() {
                         if (existingId) {
                             const existingEl = document.getElementById(`item-${existingId}`);
                             if (existingEl) {
-                                existingEl.classList.add('ring-2', 'ring-pink-400', 'bg-pink-50', 'dark:bg-pink-900/20');
+                                existingEl.classList.add('ring-2', 'ring-yuzu-400', 'bg-yuzu-50', 'dark:bg-yuzu-900/20');
                                 setTimeout(() => {
-                                    existingEl.classList.remove('ring-2', 'ring-pink-400', 'bg-pink-50', 'dark:bg-pink-900/20');
+                                    existingEl.classList.remove('ring-2', 'ring-yuzu-400', 'bg-yuzu-50', 'dark:bg-yuzu-900/20');
                                 }, 1500);
                                 existingEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
                             }
@@ -2588,9 +2595,9 @@ function shoppingList() {
                         if (existingId) {
                             const existingEl = document.getElementById(`item-${existingId}`);
                             if (existingEl) {
-                                existingEl.classList.add('ring-2', 'ring-pink-400', 'bg-pink-50', 'dark:bg-pink-900/20');
+                                existingEl.classList.add('ring-2', 'ring-yuzu-400', 'bg-yuzu-50', 'dark:bg-yuzu-900/20');
                                 setTimeout(() => {
-                                    existingEl.classList.remove('ring-2', 'ring-pink-400', 'bg-pink-50', 'dark:bg-pink-900/20');
+                                    existingEl.classList.remove('ring-2', 'ring-yuzu-400', 'bg-yuzu-50', 'dark:bg-yuzu-900/20');
                                 }, 1500);
                                 existingEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
                             }
@@ -2638,6 +2645,14 @@ function shoppingList() {
         },
 
         // Search functionality
+        get isSearchActive() {
+            return this.searchQuery.length >= 2;
+        },
+
+        hasExactItemMatch(query) {
+            return this._currentProductNames.has(normalizeForExactMatch(query));
+        },
+
         performSearch(query) {
             if (!query || query.length < 2) {
                 this.searchResults = [];
@@ -3042,11 +3057,11 @@ document.addEventListener('DOMContentLoaded', function() {
                 }
 
                 // Add sync indicator
-                itemEl.classList.add('border-l-2', 'border-rose-400');
+                itemEl.classList.add('border-l-2', 'border-yuzu-400');
                 if (!itemEl.querySelector('.offline-sync-badge')) {
                     const contentDiv = itemEl.querySelector('.flex-1.min-w-0');
                     const badge = document.createElement('span');
-                    badge.className = 'offline-sync-badge inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-rose-100 text-rose-600 ml-2';
+                    badge.className = 'offline-sync-badge inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-yuzu-100 text-yuzu-600 ml-2';
                     badge.innerHTML = `<svg class="w-3 h-3 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>${t('status.syncing')}`;
                     if (contentDiv) contentDiv.after(badge);
                 }
@@ -3169,7 +3184,7 @@ function createOfflineItemHtml(id, name, description, sectionId) {
         : '';
 
     return `
-<div id="item-${id}" class="px-4 py-3 flex items-center gap-3 hover:bg-stone-50 dark:hover:bg-stone-700 transition-all group bg-rose-50/40 dark:bg-rose-900/30 border-l-2 border-rose-400 pending-sync" data-pending-sync="true">
+<div id="item-${id}" class="px-4 py-3 flex items-center gap-3 hover:bg-stone-50 dark:hover:bg-stone-700 transition-all group bg-yuzu-50/40 dark:bg-yuzu-900/30 border-l-2 border-yuzu-400 pending-sync" data-pending-sync="true">
     <!-- Checkbox (disabled offline) -->
     <div class="flex-shrink-0 w-5 h-5 rounded-full border-2 border-stone-200 dark:border-stone-600 bg-stone-50 dark:bg-stone-700"></div>
 
@@ -3180,7 +3195,7 @@ function createOfflineItemHtml(id, name, description, sectionId) {
     </div>
 
     <!-- Sync badge -->
-    <span class="sync-badge text-xs text-rose-500 dark:text-rose-400 font-medium flex items-center gap-1">
+    <span class="sync-badge text-xs text-yuzu-600 dark:text-yuzu-400 font-medium flex items-center gap-1">
         <svg class="w-3 h-3 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
         </svg>
@@ -3195,19 +3210,6 @@ function escapeHtml(text) {
     div.textContent = text;
     return div.innerHTML;
 }
-
-
-// Get completed section state from localStorage (safe for iOS Safari)
-window.getCompletedSectionState = function(sectionId) {
-    try {
-        const stored = localStorage.getItem('completedSections');
-        if (!stored) return false;
-        const data = JSON.parse(stored);
-        return data['section-' + sectionId] || false;
-    } catch(e) {
-        return false;
-    }
-};
 
 
 // Pull to refresh

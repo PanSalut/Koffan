@@ -106,7 +106,7 @@
                     type="text"
                     id="username"
                     name="username"
-                    class="w-full border border-stone-200 dark:border-stone-600 dark:bg-stone-700 rounded-lg px-4 py-3 text-sm text-stone-700 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:outline-none focus:ring-2 focus:ring-pink-400 focus:border-transparent"
+                    class="w-full border border-stone-200 dark:border-stone-600 dark:bg-stone-700 rounded-lg px-4 py-3 text-sm text-stone-700 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:outline-none focus:ring-2 focus:ring-yuzu-600 dark:focus:ring-yuzu-400 focus:border-transparent"
                     :placeholder="t('login.username_placeholder')"
                     autocomplete="username"
                     autocapitalize="none"
@@ -122,7 +122,7 @@
                     type="password"
                     id="password"
                     name="password"
-                    class="w-full border border-stone-200 dark:border-stone-600 dark:bg-stone-700 rounded-lg px-4 py-3 text-sm text-stone-700 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:outline-none focus:ring-2 focus:ring-pink-400 focus:border-transparent"
+                    class="w-full border border-stone-200 dark:border-stone-600 dark:bg-stone-700 rounded-lg px-4 py-3 text-sm text-stone-700 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:outline-none focus:ring-2 focus:ring-yuzu-600 dark:focus:ring-yuzu-400 focus:border-transparent"
                     :placeholder="t('login.password_placeholder')"
                     autocomplete="current-password"
                     {{if not .MultiUser}}autofocus{{end}}
@@ -132,7 +132,7 @@
 
             <button
                 type="submit"
-                class="w-full bg-pink-400 hover:bg-pink-500 text-white font-medium py-3 px-4 rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-400 focus:ring-offset-2 dark:focus:ring-offset-stone-800 transition-colors"
+                class="w-full bg-yuzu-400 hover:bg-yuzu-500 text-yuzu-950 font-medium py-3 px-4 rounded-lg focus:outline-none focus:ring-2 focus:ring-yuzu-600 dark:focus:ring-yuzu-400 focus:ring-offset-2 dark:focus:ring-offset-stone-800 transition-colors"
                 x-text="t('login.submit')"
             >
             </button>

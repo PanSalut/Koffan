@@ -19,9 +19,9 @@
                 <!-- Workspace switcher -->
                 <div x-data="{ open: false }" class="relative ml-auto mr-2">
                     <button @click="open = !open" :aria-expanded="open" aria-haspopup="true"
-                        class="flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-full bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-sm text-stone-700 dark:text-stone-200 hover:border-pink-300 dark:hover:border-pink-700 transition-colors">
-                        <span class="w-6 h-6 rounded-full bg-pink-100 dark:bg-pink-900/40 flex items-center justify-center text-sm leading-none">
-                            <span style="filter: grayscale(100%) sepia(50%) hue-rotate(-30deg) saturate(300%);">{{.Workspace.Icon}}</span>
+                        class="flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-full bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-sm text-stone-700 dark:text-stone-200 hover:border-yuzu-300 dark:hover:border-yuzu-700 transition-colors">
+                        <span class="w-6 h-6 rounded-full bg-yuzu-100 dark:bg-yuzu-900/40 flex items-center justify-center text-sm leading-none">
+                            <span class="app-tinted-icon">{{.Workspace.Icon}}</span>
                         </span>
                         <span class="max-w-[9rem] truncate">{{.Workspace.Name}}</span>
                         <svg class="w-4 h-4 text-stone-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
@@ -34,14 +34,14 @@
                         <form action="/workspaces/{{.ID}}/switch" method="POST">
                             <button type="submit" class="w-full flex items-center justify-between gap-2 px-4 py-2 text-sm text-left text-stone-700 dark:text-stone-200 hover:bg-stone-50 dark:hover:bg-stone-700">
                                 <span class="flex items-center gap-2.5 min-w-0">
-                                    <span class="w-5 text-center flex-shrink-0" style="filter: grayscale(100%) sepia(50%) hue-rotate(-30deg) saturate(300%);">{{.Icon}}</span>
+                                    <span class="w-5 text-center flex-shrink-0 app-tinted-icon">{{.Icon}}</span>
                                     <span class="truncate">{{.Name}}</span>
                                 </span>
-                                {{if eq .ID $currentWorkspace}}<svg class="w-4 h-4 text-pink-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>{{end}}
+                                {{if eq .ID $currentWorkspace}}<svg class="w-4 h-4 text-yuzu-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>{{end}}
                             </button>
                         </form>
                         {{end}}
-                        <a href="/workspaces" class="block px-4 py-2 mt-1 text-sm text-pink-500 hover:bg-stone-50 dark:hover:bg-stone-700 border-t border-stone-100 dark:border-stone-700" x-text="t('workspaces.manage')"></a>
+                        <a href="/workspaces" class="block px-4 py-2 mt-1 text-sm text-yuzu-600 hover:bg-stone-50 dark:hover:bg-stone-700 border-t border-stone-100 dark:border-stone-700" x-text="t('workspaces.manage')"></a>
                     </div>
                 </div>
                 {{end}}{{end}}
@@ -72,12 +72,12 @@
                 {{range $list := .Lists}}
                 <div
                     id="home-list-{{$list.ID}}"
-                    class="relative bg-white dark:bg-stone-800 rounded-xl border border-stone-200 dark:border-stone-700 p-4 flex items-center gap-4 hover:border-pink-200 dark:hover:border-pink-700 hover:shadow-md transition-all group w-full"
+                    class="relative bg-white dark:bg-stone-800 rounded-xl border border-stone-200 dark:border-stone-700 p-4 flex items-center gap-4 hover:border-yuzu-200 dark:hover:border-yuzu-700 hover:shadow-md transition-all group w-full"
                     x-data="{ showActions: false, canMoveUp: true, canMoveDown: true }"
                 >
                     <!-- Icon -->
-                    <a href="/lists/{{$list.ID}}" class="w-12 h-12 rounded-xl bg-pink-50 dark:bg-pink-900/30 flex items-center justify-center flex-shrink-0 group-hover:bg-pink-100 dark:group-hover:bg-pink-900/50 transition-colors text-2xl">
-                        <span style="filter: grayscale(100%) sepia(50%) hue-rotate(-30deg) saturate(300%);">{{$list.Icon}}</span>
+                    <a href="/lists/{{$list.ID}}" class="w-12 h-12 rounded-xl bg-yuzu-50 dark:bg-yuzu-900/30 flex items-center justify-center flex-shrink-0 group-hover:bg-yuzu-100 dark:group-hover:bg-yuzu-900/50 transition-colors text-2xl">
+                        <span class="app-tinted-icon">{{$list.Icon}}</span>
                     </a>
 
                     <!-- Info (clickable) -->
@@ -90,7 +90,7 @@
                     <div class="flex items-center gap-3">
                         {{if gt $list.Stats.TotalItems 0}}
                         <div class="w-16 h-2 bg-stone-100 dark:bg-stone-700 rounded-full overflow-hidden hidden sm:block">
-                            <div class="h-full bg-pink-400 rounded-full transition-[width]" style="width: {{$list.Stats.Percentage}}%"></div>
+                            <div class="h-full bg-yuzu-400 rounded-full transition-[width]" style="width: {{$list.Stats.Percentage}}%"></div>
                         </div>
                         <span class="text-sm text-stone-400 dark:text-stone-500 w-10 text-right hidden sm:block">{{$list.Stats.Percentage}}%</span>
                         {{end}}
@@ -157,7 +157,7 @@
 
                         <!-- Arrow -->
                         <a href="/lists/{{$list.ID}}" class="p-1">
-                            <svg class="w-5 h-5 text-stone-300 dark:text-stone-600 group-hover:text-pink-400 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <svg class="w-5 h-5 text-stone-300 dark:text-stone-600 group-hover:text-yuzu-600 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
                             </svg>
                         </a>
@@ -188,8 +188,8 @@
         <button x-show="crudHasLists" @click="showNewListModal = true" class="w-full p-4 border border-dashed border-stone-300 dark:border-stone-700 rounded-xl text-stone-500" x-text="t('lists.new_list')"></button>
         <div x-show="!crudHasLists" class="flex flex-col items-center justify-center min-h-[60vh] text-center px-4">
             <!-- Illustration -->
-            <div class="w-32 h-32 mb-8 bg-gradient-to-br from-pink-100 to-pink-50 dark:from-pink-900/50 dark:to-pink-900/30 rounded-3xl flex items-center justify-center">
-                <svg class="w-16 h-16 text-pink-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <div class="w-32 h-32 mb-8 bg-gradient-to-br from-yuzu-100 to-yuzu-50 dark:from-yuzu-900/50 dark:to-yuzu-900/30 rounded-3xl flex items-center justify-center">
+                <svg class="w-16 h-16 text-yuzu-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"></path>
                 </svg>
             </div>
@@ -201,7 +201,7 @@
             <!-- Create first list button -->
             <button
                 @click="showNewListModal = true"
-                class="bg-pink-400 hover:bg-pink-500 text-white px-6 py-3 rounded-xl text-sm font-medium transition-colors"
+                class="bg-yuzu-400 hover:bg-yuzu-500 text-yuzu-950 px-6 py-3 rounded-xl text-sm font-medium transition-colors"
                 x-text="t('onboarding.create_list')"
             >
                 Stwórz listę zakupów
@@ -285,10 +285,10 @@
                             <button
                                 type="button"
                                 @click="selectedIcon = icon"
-                                :class="selectedIcon === icon ? 'bg-pink-100 dark:bg-pink-900/50 border-pink-400' : 'bg-pink-50 dark:bg-pink-900/30 border-pink-100 dark:border-pink-900 hover:border-pink-200 dark:hover:border-pink-700'"
+                                :class="selectedIcon === icon ? 'bg-yuzu-100 dark:bg-yuzu-900/50 border-yuzu-400' : 'bg-yuzu-50 dark:bg-yuzu-900/30 border-yuzu-100 dark:border-yuzu-900 hover:border-yuzu-200 dark:hover:border-yuzu-700'"
                                 class="w-10 h-10 rounded-lg border-2 flex items-center justify-center text-xl transition-colors"
                             >
-                                <span style="filter: grayscale(100%) sepia(50%) hue-rotate(-30deg) saturate(300%);" x-text="icon"></span>
+                                <span class="app-tinted-icon" x-text="icon"></span>
                             </button>
                         </template>
                     </div>
@@ -303,10 +303,10 @@
                         @input="listNameError = ''"
                         :placeholder="t('onboarding.list_placeholder')"
                         required
-                        :class="listNameError ? 'border-rose-400 dark:border-rose-500' : 'border-stone-200 dark:border-stone-600'"
-                        class="w-full border dark:bg-stone-700 dark:text-stone-100 rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-pink-400 focus:border-transparent"
+                        :class="listNameError ? 'border-yuzu-400 dark:border-yuzu-500' : 'border-stone-200 dark:border-stone-600'"
+                        class="w-full border dark:bg-stone-700 dark:text-stone-100 rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-yuzu-600 dark:focus:ring-yuzu-400 focus:border-transparent"
                     >
-                    <p x-show="listNameError" x-cloak x-text="listNameError" class="mt-1.5 text-sm text-rose-500 dark:text-rose-400"></p>
+                    <p x-show="listNameError" x-cloak x-text="listNameError" class="mt-1.5 text-sm text-yuzu-600 dark:text-yuzu-400"></p>
                 </div>
 
                 <div class="flex gap-3 pt-2">
@@ -315,7 +315,7 @@
                         x-text="t('common.cancel')">
                     </button>
                     <button type="submit"
-                        class="flex-1 bg-pink-400 hover:bg-pink-500 text-white py-3 rounded-lg text-sm font-medium transition-colors"
+                        class="flex-1 bg-yuzu-400 hover:bg-yuzu-500 text-yuzu-950 py-3 rounded-lg text-sm font-medium transition-colors"
                         x-text="editingList ? t('common.save') : t('common.create')">
                     </button>
                 </div>
@@ -328,7 +328,7 @@
          x-data="{ settingsTab: 'account', currentTheme: localStorage.getItem('theme') || 'system', currentScale: getUIScale(), currentVersion: '', updateAvailable: false, releaseUrl: '' }"
          x-init="fetch('/api/version').then(r => r.json()).then(d => { currentVersion = d.current || 'unknown'; updateAvailable = d.update_available || false; releaseUrl = d.release_url || ''; }).catch(() => currentVersion = 'unknown')">
         <div class="absolute inset-0 bg-black/40 dark:bg-black/60 backdrop-blur-sm" @click="showSettings = false"></div>
-        <div class="mobile-sheet mobile-sheet-scroll relative bg-white dark:bg-stone-800 rounded-t-2xl md:rounded-2xl w-full md:max-w-md p-6"
+        <div class="settings-panel mobile-sheet mobile-sheet-scroll relative bg-white dark:bg-stone-800 rounded-t-2xl md:rounded-2xl w-full md:max-w-md p-6"
              x-transition:enter="transition ease-out duration-200"
              x-transition:enter-start="translate-y-full md:translate-y-0 md:scale-95 opacity-0"
              x-transition:enter-end="translate-y-0 md:scale-100 opacity-100">
@@ -348,7 +348,7 @@
                 <button
                     @click="settingsTab = 'account'"
                     :class="settingsTab === 'account'
-                        ? 'bg-pink-400 text-white'
+                        ? 'bg-yuzu-400 text-yuzu-950'
                         : 'bg-stone-100 dark:bg-stone-700 text-stone-600 dark:text-stone-300 hover:bg-stone-200 dark:hover:bg-stone-600'"
                     class="flex-1 px-4 py-2 rounded-full text-sm font-medium transition-colors">
                     <span x-text="t('settings.tab_account')"></span>
@@ -356,7 +356,7 @@
                 <button
                     @click="settingsTab = 'data'"
                     :class="settingsTab === 'data'
-                        ? 'bg-pink-400 text-white'
+                        ? 'bg-yuzu-400 text-yuzu-950'
                         : 'bg-stone-100 dark:bg-stone-700 text-stone-600 dark:text-stone-300 hover:bg-stone-200 dark:hover:bg-stone-600'"
                     class="flex-1 px-4 py-2 rounded-full text-sm font-medium transition-colors">
                     <span x-text="t('settings.tab_data')"></span>
@@ -374,7 +374,7 @@
                     <div class="grid grid-cols-3 gap-2">
                         <button
                             @click="setTheme('light'); currentTheme = 'light'"
-                            :class="currentTheme === 'light' ? 'bg-pink-100 dark:bg-pink-900/50 border-pink-400 text-pink-600 dark:text-pink-400' : 'bg-stone-50 dark:bg-stone-700 border-stone-200 dark:border-stone-600 text-stone-600 dark:text-stone-300 hover:border-pink-300'"
+                            :class="currentTheme === 'light' ? 'bg-yuzu-100 dark:bg-yuzu-900/50 border-yuzu-400 text-yuzu-600 dark:text-yuzu-400' : 'bg-stone-50 dark:bg-stone-700 border-stone-200 dark:border-stone-600 text-stone-600 dark:text-stone-300 hover:border-yuzu-300'"
                             class="px-4 py-3 rounded-lg border-2 text-sm font-medium transition-colors flex items-center justify-center gap-2"
                         >
                             <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -384,7 +384,7 @@
                         </button>
                         <button
                             @click="setTheme('dark'); currentTheme = 'dark'"
-                            :class="currentTheme === 'dark' ? 'bg-pink-100 dark:bg-pink-900/50 border-pink-400 text-pink-600 dark:text-pink-400' : 'bg-stone-50 dark:bg-stone-700 border-stone-200 dark:border-stone-600 text-stone-600 dark:text-stone-300 hover:border-pink-300'"
+                            :class="currentTheme === 'dark' ? 'bg-yuzu-100 dark:bg-yuzu-900/50 border-yuzu-400 text-yuzu-600 dark:text-yuzu-400' : 'bg-stone-50 dark:bg-stone-700 border-stone-200 dark:border-stone-600 text-stone-600 dark:text-stone-300 hover:border-yuzu-300'"
                             class="px-4 py-3 rounded-lg border-2 text-sm font-medium transition-colors flex items-center justify-center gap-2"
                         >
                             <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -394,7 +394,7 @@
                         </button>
                         <button
                             @click="setTheme('system'); currentTheme = 'system'"
-                            :class="currentTheme === 'system' ? 'bg-pink-100 dark:bg-pink-900/50 border-pink-400 text-pink-600 dark:text-pink-400' : 'bg-stone-50 dark:bg-stone-700 border-stone-200 dark:border-stone-600 text-stone-600 dark:text-stone-300 hover:border-pink-300'"
+                            :class="currentTheme === 'system' ? 'bg-yuzu-100 dark:bg-yuzu-900/50 border-yuzu-400 text-yuzu-600 dark:text-yuzu-400' : 'bg-stone-50 dark:bg-stone-700 border-stone-200 dark:border-stone-600 text-stone-600 dark:text-stone-300 hover:border-yuzu-300'"
                             class="px-4 py-3 rounded-lg border-2 text-sm font-medium transition-colors flex items-center justify-center gap-2"
                         >
                             <svg class="w-4 h-4 flex-shrink-0" fill="currentColor" viewBox="0 0 24 24">
@@ -412,7 +412,7 @@
                         <template x-for="scale in ['small', 'normal', 'large', 'huge']" :key="scale">
                             <button
                                 @click="setUIScale(scale); currentScale = scale"
-                                :class="currentScale === scale ? 'bg-pink-100 dark:bg-pink-900/50 border-pink-400 text-pink-600 dark:text-pink-400' : 'bg-stone-50 dark:bg-stone-700 border-stone-200 dark:border-stone-600 text-stone-600 dark:text-stone-300 hover:border-pink-300'"
+                                :class="currentScale === scale ? 'bg-yuzu-100 dark:bg-yuzu-900/50 border-yuzu-400 text-yuzu-600 dark:text-yuzu-400' : 'bg-stone-50 dark:bg-stone-700 border-stone-200 dark:border-stone-600 text-stone-600 dark:text-stone-300 hover:border-yuzu-300'"
                                 class="px-2 py-3 rounded-lg border-2 text-sm font-medium transition-colors flex items-center justify-center"
                                 x-text="t('settings.size_' + scale)"
                             ></button>
@@ -425,7 +425,7 @@
                     <label class="block text-sm font-medium text-stone-600 dark:text-stone-400 mb-2" x-text="t('settings.language')"></label>
                     <select
                         @change="changeLanguage($event.target.value)"
-                        class="w-full border border-stone-200 dark:border-stone-600 rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-pink-400 bg-white dark:bg-stone-700 dark:text-stone-100"
+                        class="w-full border border-stone-200 dark:border-stone-600 rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-yuzu-600 dark:focus:ring-yuzu-400 bg-white dark:bg-stone-700 dark:text-stone-100"
                     >
                         <template x-for="locale in window.locales" :key="locale.code">
                             <option :value="locale.code" :selected="window.currentLang === locale.code" x-text="locale.flag + ' ' + locale.name"></option>
@@ -444,13 +444,8 @@
                     </button>
                 </form>
 
-                <!-- Sponsor & Bug report -->
+                <!-- Bug report and version -->
                 <div class="pt-4 border-t border-stone-100 dark:border-stone-700 space-y-2">
-                    <a href="https://github.com/sponsors/PanSalut" target="_blank" rel="noopener"
-                       class="flex items-center gap-2 text-xs text-stone-400 dark:text-stone-500 hover:text-pink-500 transition-colors group">
-                        <span class="text-base group-hover:animate-pulse">💖</span>
-                        <span x-text="t('settings.sponsor')"></span>
-                    </a>
                     <a href="https://github.com/SouSouleBarbu/Yuzu/issues" target="_blank" rel="noopener"
                        class="flex items-center gap-2 text-xs text-stone-400 dark:text-stone-500 hover:text-stone-600 dark:hover:text-stone-300 transition-colors group">
                         <span class="text-base">🐛</span>
@@ -505,11 +500,11 @@
                 <div class="border-t border-stone-100 dark:border-stone-700 pt-6">
                     <h4 class="text-sm font-medium text-stone-600 dark:text-stone-400 mb-3" x-text="t('import.title')"></h4>
                     <div
-                        class="border-2 border-dashed border-stone-200 dark:border-stone-600 rounded-xl p-6 text-center hover:border-pink-400 transition-colors cursor-pointer"
+                        class="border-2 border-dashed border-stone-200 dark:border-stone-600 rounded-xl p-6 text-center hover:border-yuzu-600 transition-colors cursor-pointer"
                         @click="$refs.importFileInputHome.click()"
-                        @dragover.prevent="$el.classList.add('border-pink-400', 'bg-pink-50', 'dark:bg-pink-900/20')"
-                        @dragleave.prevent="$el.classList.remove('border-pink-400', 'bg-pink-50', 'dark:bg-pink-900/20')"
-                        @drop.prevent="$el.classList.remove('border-pink-400', 'bg-pink-50', 'dark:bg-pink-900/20'); handleImportFile($event.dataTransfer.files[0])"
+                        @dragover.prevent="$el.classList.add('border-yuzu-400', 'bg-yuzu-50', 'dark:bg-yuzu-900/20')"
+                        @dragleave.prevent="$el.classList.remove('border-yuzu-400', 'bg-yuzu-50', 'dark:bg-yuzu-900/20')"
+                        @drop.prevent="$el.classList.remove('border-yuzu-400', 'bg-yuzu-50', 'dark:bg-yuzu-900/20'); handleImportFile($event.dataTransfer.files[0])"
                     >
                         <input type="file" x-ref="importFileInputHome" accept=".json,.csv" class="hidden" @change="handleImportFile($event.target.files[0])">
                         <svg class="w-8 h-8 mx-auto mb-2 text-stone-400 dark:text-stone-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -586,9 +581,9 @@
 
                 <!-- Conflict warning -->
                 <template x-if="importPreview.conflicting_lists && importPreview.conflicting_lists.length > 0">
-                    <div class="mt-4 bg-rose-50 dark:bg-rose-900/30 border border-rose-200 dark:border-rose-800 rounded-lg p-4">
-                        <p class="text-sm font-medium text-rose-700 dark:text-rose-300 mb-2" x-text="t('import.conflict_warning')"></p>
-                        <ul class="text-sm text-rose-600 dark:text-rose-400 list-disc list-inside">
+                    <div class="mt-4 bg-yuzu-50 dark:bg-yuzu-900/30 border border-yuzu-200 dark:border-yuzu-800 rounded-lg p-4">
+                        <p class="text-sm font-medium text-yuzu-700 dark:text-yuzu-300 mb-2" x-text="t('import.conflict_warning')"></p>
+                        <ul class="text-sm text-yuzu-600 dark:text-yuzu-400 list-disc list-inside">
                             <template x-for="name in importPreview.conflicting_lists" :key="name">
                                 <li x-text="name"></li>
                             </template>
@@ -597,15 +592,15 @@
                         <!-- Conflict resolution options -->
                         <div class="mt-4 space-y-2">
                             <label class="flex items-center gap-2 cursor-pointer">
-                                <input type="radio" name="conflict_resolution_home" value="skip" x-model="importConflictResolution" class="text-pink-500 focus:ring-pink-500">
+                                <input type="radio" name="conflict_resolution_home" value="skip" x-model="importConflictResolution" class="text-yuzu-600 focus:ring-yuzu-500">
                                 <span class="text-sm text-stone-700 dark:text-stone-200" x-text="t('import.conflict_skip')"></span>
                             </label>
                             <label class="flex items-center gap-2 cursor-pointer">
-                                <input type="radio" name="conflict_resolution_home" value="replace" x-model="importConflictResolution" class="text-pink-500 focus:ring-pink-500">
+                                <input type="radio" name="conflict_resolution_home" value="replace" x-model="importConflictResolution" class="text-yuzu-600 focus:ring-yuzu-500">
                                 <span class="text-sm text-stone-700 dark:text-stone-200" x-text="t('import.conflict_replace')"></span>
                             </label>
                             <label class="flex items-center gap-2 cursor-pointer">
-                                <input type="radio" name="conflict_resolution_home" value="copy" x-model="importConflictResolution" class="text-pink-500 focus:ring-pink-500">
+                                <input type="radio" name="conflict_resolution_home" value="copy" x-model="importConflictResolution" class="text-yuzu-600 focus:ring-yuzu-500">
                                 <span class="text-sm text-stone-700 dark:text-stone-200" x-text="t('import.conflict_copy')"></span>
                             </label>
                         </div>
@@ -619,7 +614,7 @@
                     x-text="t('common.cancel')">
                 </button>
                 <button type="button" @click="confirmImport()"
-                    class="flex-1 bg-pink-400 hover:bg-pink-500 text-white py-3 rounded-lg text-sm font-medium transition-colors"
+                    class="flex-1 bg-yuzu-400 hover:bg-yuzu-500 text-yuzu-950 py-3 rounded-lg text-sm font-medium transition-colors"
                     x-text="t('import.confirm')">
                 </button>
             </div>
@@ -940,7 +935,7 @@ function homePage() {
                     }
 
                     // Update progress bar width
-                    const bar = el.querySelector('.bg-pink-400');
+                    const bar = el.querySelector('.bg-yuzu-400');
                     if (bar) bar.style.width = `${pct}%`;
 
                     // Update percentage text
@@ -1184,15 +1179,15 @@ function homePage() {
 
         createOfflineListHtml(id, name, icon) {
             return `
-            <div data-list-id="${id}" class="relative bg-white rounded-xl border border-stone-200 p-4 flex items-center gap-4 border-l-4 border-l-rose-400 bg-rose-50/30">
-                <div class="w-12 h-12 rounded-xl bg-pink-50 flex items-center justify-center flex-shrink-0 text-2xl opacity-60">
-                    <span style="filter: grayscale(100%) sepia(50%) hue-rotate(-30deg) saturate(300%);">${this.escapeHtml(icon)}</span>
+            <div data-list-id="${id}" class="relative bg-white rounded-xl border border-stone-200 p-4 flex items-center gap-4 border-l-4 border-l-yuzu-400 bg-yuzu-50/30">
+                <div class="w-12 h-12 rounded-xl bg-yuzu-50 flex items-center justify-center flex-shrink-0 text-2xl opacity-60">
+                    <span class="app-tinted-icon">${this.escapeHtml(icon)}</span>
                 </div>
                 <div class="flex-1 min-w-0">
                     <p class="font-medium text-stone-800 truncate">${this.escapeHtml(name)}</p>
                     <p class="text-sm text-stone-400">0/0 <span>${this.t('list.completed')}</span></p>
                 </div>
-                <span class="text-xs text-rose-500 font-medium flex items-center gap-1">
+                <span class="text-xs text-yuzu-600 font-medium flex items-center gap-1">
                     <svg class="w-3 h-3 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
                     </svg>
@@ -1213,10 +1208,10 @@ function homePage() {
             const completedText = this.t('list.completed');
             return `
             <div id="home-list-${id}"
-                class="relative bg-white dark:bg-stone-800 rounded-xl border border-stone-200 dark:border-stone-700 p-4 flex items-center gap-4 hover:border-pink-200 dark:hover:border-pink-700 hover:shadow-md transition-all group w-full"
+                class="relative bg-white dark:bg-stone-800 rounded-xl border border-stone-200 dark:border-stone-700 p-4 flex items-center gap-4 hover:border-yuzu-200 dark:hover:border-yuzu-700 hover:shadow-md transition-all group w-full"
                 x-data="{ showActions: false }">
-                <a href="/lists/${id}" class="w-12 h-12 rounded-xl bg-pink-50 dark:bg-pink-900/30 flex items-center justify-center flex-shrink-0 group-hover:bg-pink-100 dark:group-hover:bg-pink-900/50 transition-colors text-2xl">
-                    <span style="filter: grayscale(100%) sepia(50%) hue-rotate(-30deg) saturate(300%);">${eIcon}</span>
+                <a href="/lists/${id}" class="w-12 h-12 rounded-xl bg-yuzu-50 dark:bg-yuzu-900/30 flex items-center justify-center flex-shrink-0 group-hover:bg-yuzu-100 dark:group-hover:bg-yuzu-900/50 transition-colors text-2xl">
+                    <span class="app-tinted-icon">${eIcon}</span>
                 </a>
                 <a href="/lists/${id}" class="flex-1 min-w-0">
                     <p class="font-medium text-stone-800 dark:text-stone-100 truncate">${eName}</p>
@@ -1250,7 +1245,7 @@ function homePage() {
                         </div>
                     </div>
                     <a href="/lists/${id}" class="p-1">
-                        <svg class="w-5 h-5 text-stone-300 dark:text-stone-600 group-hover:text-pink-400 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg class="w-5 h-5 text-stone-300 dark:text-stone-600 group-hover:text-yuzu-600 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
                         </svg>
                     </a>

@@ -1,5 +1,5 @@
 {{define "list"}}
-<div x-data="shoppingList()" x-init="init()" x-show="_crudReady || _crudShown" x-cloak @refresh-list.window="refreshList()" :class="searchQuery && searchQuery.length >= 2 && 'search-active'" class="shopping-list-page md:min-h-screen md:pb-8 bg-stone-50 dark:bg-stone-900 transition-colors" data-list-id="{{.List.ID}}" data-show-completed="{{.ShowCompleted}}">
+<div x-data="shoppingList()" x-init="init()" x-show="_crudReady || _crudShown" x-cloak @refresh-list.window="refreshList()" :class="isSearchActive && 'search-active'" class="shopping-list-page md:min-h-screen md:pb-8 bg-stone-50 dark:bg-stone-900 transition-colors" data-list-id="{{.List.ID}}" data-show-completed="{{.ShowCompleted}}">
     <div x-show="crudError" x-cloak role="alert" class="mx-auto max-w-4xl p-3 text-sm bg-amber-50 dark:bg-amber-950 text-amber-900 dark:text-amber-100">
         <span x-text="crudError"></span>
         <button @click="crudRetry()" class="underline ml-2" x-text="t('offline.retry')"></button>
@@ -35,7 +35,7 @@
                     <div class="flex items-center gap-2 bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-full px-3 py-1.5 shadow-sm"
                          x-show="stats.total > 0">
                         <div class="w-2 h-2 rounded-full transition-colors"
-                             :class="stats.percentage === 100 ? 'bg-pink-500' : 'bg-pink-400'"></div>
+                             :class="stats.percentage === 100 ? 'bg-yuzu-500' : 'bg-yuzu-400'"></div>
                         <span class="text-sm font-medium text-stone-600 dark:text-stone-300" x-text="stats.completed + '/' + stats.total"></span>
                         <span class="text-xs text-stone-400 dark:text-stone-500" x-text="stats.percentage + '%'"></span>
                     </div>
@@ -46,7 +46,7 @@
                         x-show="!isOnline"
                         x-cloak
                         @click="showOfflineModal = true"
-                        class="p-1.5 text-rose-500 hover:text-rose-600 rounded-lg transition-colors animate-pulse"
+                        class="p-1.5 text-yuzu-600 hover:text-yuzu-600 rounded-lg transition-colors animate-pulse"
                         :title="t('offline.title')"
                     >
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -56,16 +56,17 @@
 
                     <!-- Toggle bought items visibility -->
                     <button
-                        @click="toggleShowCompleted({{.List.ID}})"
+                        x-show="!isSearchActive" x-cloak
+                        @click="toggleAllCompletedSections({{.List.ID}})"
                         class="p-1.5 rounded-lg transition-colors"
-                        :class="showCompleted ? 'text-stone-400 hover:text-stone-600 dark:text-stone-500 dark:hover:text-stone-300' : 'text-pink-400 hover:text-pink-500'"
-                        :title="showCompleted ? t('list.hide_completed') : t('list.show_completed')"
+                        :class="allCompletedSectionsOpen ? 'text-stone-400 hover:text-stone-600 dark:text-stone-500 dark:hover:text-stone-300' : 'text-yuzu-600 hover:text-yuzu-600'"
+                        :title="allCompletedSectionsOpen ? t('list.hide_completed') : t('list.show_completed')"
                     >
-                        <svg x-show="showCompleted" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg x-show="allCompletedSectionsOpen" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path>
                         </svg>
-                        <svg x-show="!showCompleted" x-cloak class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg x-show="!allCompletedSectionsOpen" x-cloak class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"></path>
                         </svg>
                     </button>
@@ -102,7 +103,7 @@
                         x-show="!isOnline"
                         x-cloak
                         @click="showOfflineModal = true"
-                        class="p-1.5 text-rose-500 hover:text-rose-600 rounded-lg transition-colors animate-pulse"
+                        class="p-1.5 text-yuzu-600 hover:text-yuzu-600 rounded-lg transition-colors animate-pulse"
                         :title="t('offline.title')"
                     >
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -112,16 +113,17 @@
 
                     <!-- Toggle bought items visibility -->
                     <button
-                        @click="toggleShowCompleted({{.List.ID}})"
+                        x-show="!isSearchActive" x-cloak
+                        @click="toggleAllCompletedSections({{.List.ID}})"
                         class="p-1.5 rounded-lg transition-colors"
-                        :class="showCompleted ? 'text-stone-400 hover:text-stone-600 dark:text-stone-500 dark:hover:text-stone-300' : 'text-pink-400 hover:text-pink-500'"
-                        :title="showCompleted ? t('list.hide_completed') : t('list.show_completed')"
+                        :class="allCompletedSectionsOpen ? 'text-stone-400 hover:text-stone-600 dark:text-stone-500 dark:hover:text-stone-300' : 'text-yuzu-600 hover:text-yuzu-600'"
+                        :title="allCompletedSectionsOpen ? t('list.hide_completed') : t('list.show_completed')"
                     >
-                        <svg x-show="showCompleted" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg x-show="allCompletedSectionsOpen" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path>
                         </svg>
-                        <svg x-show="!showCompleted" x-cloak class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg x-show="!allCompletedSectionsOpen" x-cloak class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"></path>
                         </svg>
                     </button>
@@ -155,7 +157,7 @@
             <!-- Progress bar (desktop only) -->
             <div class="hidden md:block h-1 bg-stone-200 dark:bg-stone-700 rounded-full mb-4 overflow-hidden" x-show="stats.total > 0">
                 <div class="h-full rounded-full transition-[width] duration-500"
-                     :class="stats.percentage === 100 ? 'bg-pink-500' : 'bg-pink-400'"
+                     :class="stats.percentage === 100 ? 'bg-yuzu-500' : 'bg-yuzu-400'"
                      :style="'width: ' + stats.percentage + '%'"
                      style="width: {{.Stats.Percentage}}%"></div>
             </div>
@@ -164,7 +166,7 @@
 
     <!-- Desktop search and quick add -->
     <div class="hidden md:block container mx-auto max-w-4xl px-4 mb-4">
-        <div class="rounded-2xl border border-stone-200 bg-white p-2 dark:border-stone-700 dark:bg-stone-800">
+        <div class="rounded-2xl border border-yuzu-300 bg-white p-2 dark:border-yuzu-700 dark:bg-stone-800">
             <div class="relative">
                 <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400 dark:text-stone-500 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                     <circle cx="10.5" cy="10.5" r="7" stroke-width="2"></circle>
@@ -181,7 +183,7 @@
                     autocomplete="off"
                     :placeholder="t('items.add_or_search_product')"
                     :aria-label="t('items.add_or_search_product')"
-                    class="w-full pl-10 pr-10 py-2.5 text-sm border border-stone-200 dark:border-stone-600 rounded-xl bg-stone-50 dark:bg-stone-700/60 text-stone-800 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:outline-none focus:ring-2 focus:ring-pink-400 focus:border-transparent transition-colors">
+                    class="w-full pl-10 pr-10 py-2.5 text-sm border border-yuzu-400 dark:border-yuzu-700 rounded-xl bg-stone-50 dark:bg-stone-700/60 text-stone-800 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:outline-none focus:ring-2 focus:ring-yuzu-600 dark:focus:ring-yuzu-400 focus:border-transparent transition-colors">
                 <button
                     x-show="searchQuery"
                     x-cloak
@@ -201,14 +203,14 @@
                     class="flex items-center gap-3"
                 >
                     <select name="section_id" x-ref="desktopSectionSelect" required
-                        class="w-40 border border-stone-200 dark:border-stone-600 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-pink-400 focus:border-transparent bg-stone-50 dark:bg-stone-700 text-stone-700 dark:text-stone-200">
+                        class="w-40 border border-stone-200 dark:border-stone-600 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-yuzu-600 dark:focus:ring-yuzu-400 focus:border-transparent bg-stone-50 dark:bg-stone-700 text-stone-700 dark:text-stone-200">
                         {{range $index, $section := .Sections}}
                         <option value="{{$section.ID}}" {{if eq $index 0}}selected{{end}}>{{$section.Name}}</option>
                         {{end}}
                     </select>
                     <input type="hidden" name="name" id="item-name-input" x-ref="desktopNameInput" :value="searchQuery">
                     <input type="text" name="description" :placeholder="t('items.note')" maxlength="500"
-                        class="flex-1 min-w-0 border border-stone-200 dark:border-stone-600 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-pink-400 focus:border-transparent placeholder:text-stone-400 dark:placeholder:text-stone-500 bg-white dark:bg-stone-700 text-stone-800 dark:text-stone-100">
+                        class="flex-1 min-w-0 border border-stone-200 dark:border-stone-600 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-yuzu-600 dark:focus:ring-yuzu-400 focus:border-transparent placeholder:text-stone-400 dark:placeholder:text-stone-500 bg-white dark:bg-stone-700 text-stone-800 dark:text-stone-100">
                     <div class="flex items-center gap-1.5">
                         <button type="button"
                             @click="addItemQuantity = Math.max(0, addItemQuantity - 1)"
@@ -228,7 +230,7 @@
                                 @blur="addItemQuantity = Math.max(0, Math.min(999, parseInt($event.target.value) || 0)); addItemQuantityEditing = false"
                                 @keydown.enter="$event.target.blur()"
                                 @keydown.escape="addItemQuantityEditing = false"
-                                class="w-10 text-sm font-semibold text-center tabular-nums bg-white dark:bg-stone-700 border border-stone-300 dark:border-stone-500 rounded text-stone-800 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-pink-400 py-1 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none">
+                                class="w-10 text-sm font-semibold text-center tabular-nums bg-white dark:bg-stone-700 border border-stone-300 dark:border-stone-500 rounded text-stone-800 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-yuzu-600 dark:focus:ring-yuzu-400 py-1 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none">
                         </template>
                         <button type="button"
                             @click="addItemQuantity = Math.min(999, addItemQuantity + 1)"
@@ -240,7 +242,7 @@
                         <input type="hidden" name="quantity" :value="addItemQuantity">
                     </div>
                     <button type="submit"
-                        class="bg-pink-400 hover:bg-pink-500 text-white px-5 py-2.5 rounded-lg text-sm font-medium transition-colors"
+                        class="bg-yuzu-400 hover:bg-yuzu-500 text-yuzu-950 px-5 py-2.5 rounded-lg text-sm font-medium transition-colors"
                         x-text="t('common.add')">
                     </button>
                 </form>
@@ -289,7 +291,7 @@
                 <p class="text-sm text-stone-400 dark:text-stone-500 mt-1" x-text="t('sections.add_first_section')"></p>
                 <button
                     @click="showManageSections = true"
-                    class="mt-4 bg-pink-400 hover:bg-pink-500 text-white px-5 py-2.5 rounded-lg text-sm font-medium transition-colors"
+                    class="mt-4 bg-yuzu-400 hover:bg-yuzu-500 text-yuzu-950 px-5 py-2.5 rounded-lg text-sm font-medium transition-colors"
                     x-text="t('sections.add_section_btn')">
                 </button>
             </div>
@@ -303,12 +305,12 @@
             <ul>
                 <template x-for="(suggestion, index) in historySuggestions" :key="suggestion.id || suggestion.name">
                     <li class="flex items-center border-t border-stone-100 py-1.5 dark:border-stone-700"
-                        :class="index === selectedSuggestionIndex && 'bg-pink-50 dark:bg-pink-900/30'">
+                        :class="index === selectedSuggestionIndex && 'bg-yuzu-50 dark:bg-yuzu-900/30'">
                         <button type="button" @click="addHistorySuggestion(suggestion)"
                                 :disabled="addingHistorySuggestion"
                                 :aria-label="t('common.add') + ' ' + suggestion.name"
-                                class="flex h-10 w-11 shrink-0 items-center justify-center text-pink-600 hover:bg-pink-50 disabled:opacity-40 dark:text-pink-300 dark:hover:bg-pink-900/30">
-                            <span class="flex h-5 w-5 items-center justify-center rounded-full border border-pink-400" aria-hidden="true">
+                                class="flex h-10 w-11 shrink-0 items-center justify-center text-yuzu-600 hover:bg-yuzu-50 disabled:opacity-40 dark:text-yuzu-300 dark:hover:bg-yuzu-900/30">
+                            <span class="flex h-5 w-5 items-center justify-center rounded-full border border-yuzu-400" aria-hidden="true">
                                 <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-width="2" d="M12 5v14M5 12h14"></path>
                                 </svg>
@@ -345,7 +347,7 @@
         <p x-show="searchQuery && searchQuery.length >= 2 && searchResults.length === 0" x-cloak style="margin-bottom: 0.2em;" class="shrink-0 px-2 text-xs text-stone-400 dark:text-stone-500">
             <span x-text="t('items.search_no_results', {query: searchQuery})"></span>
         </p>
-        <div class="flex min-h-0 flex-col bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 shadow-xl rounded-2xl p-2">
+        <div class="flex min-h-0 flex-col bg-white dark:bg-stone-800 border border-yuzu-300 dark:border-yuzu-700 shadow-xl rounded-2xl p-2">
             <div class="relative shrink-0">
                 <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400 dark:text-stone-500 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                     <circle cx="10.5" cy="10.5" r="7" stroke-width="2"></circle>
@@ -362,7 +364,7 @@
                     :placeholder="t('items.add_or_search_product')"
                     :aria-label="t('items.add_or_search_product')"
                     :class="searchQuery ? 'pr-10' : 'pr-2'"
-                    class="w-full pl-9 py-2 text-sm border border-stone-200 dark:border-stone-600 rounded-xl bg-stone-50 dark:bg-stone-700/60 text-stone-800 dark:text-stone-100 placeholder:text-sm placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:outline-none focus:ring-2 focus:ring-pink-400 focus:border-transparent transition-colors">
+                    class="w-full pl-9 py-2 text-sm border border-yuzu-400 dark:border-yuzu-700 rounded-xl bg-stone-50 dark:bg-stone-700/60 text-stone-800 dark:text-stone-100 placeholder:text-sm placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:outline-none focus:ring-2 focus:ring-yuzu-600 dark:focus:ring-yuzu-400 focus:border-transparent transition-colors">
                 <button
                     x-show="searchQuery"
                     x-cloak
@@ -377,7 +379,7 @@
             </div>
             <form
                 id="mobile-quick-add-form"
-                x-show="searchQuery && searchQuery.length >= 2 && !hasExactItemMatch(searchQuery, searchResults)"
+                x-show="isSearchActive && !hasExactItemMatch(searchQuery)"
                 x-cloak
                 x-transition:enter="transition ease-out duration-150"
                 x-transition:enter-start="opacity-0 translate-y-2"
@@ -387,7 +389,7 @@
             >
                 <div class="flex gap-2">
                     <select name="section_id" x-ref="mobileQuickAddSectionSelect" required
-                        class="min-w-0 flex-1 border border-stone-200 dark:border-stone-600 rounded-lg px-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-pink-400 bg-stone-50 dark:bg-stone-700 text-stone-800 dark:text-stone-100">
+                        class="min-w-0 flex-1 border border-stone-200 dark:border-stone-600 rounded-lg px-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-yuzu-600 dark:focus:ring-yuzu-400 bg-stone-50 dark:bg-stone-700 text-stone-800 dark:text-stone-100">
                         {{range $index, $section := .Sections}}
                         <option value="{{$section.ID}}" {{if eq $index 0}}selected{{end}}>{{$section.Name}}</option>
                         {{end}}
@@ -418,9 +420,9 @@
                 </div>
                 <div class="flex gap-2">
                     <input type="text" name="description" :placeholder="t('items.note_optional')" maxlength="500"
-                        class="min-w-0 flex-1 border border-stone-200 dark:border-stone-600 rounded-lg px-3 text-sm focus:outline-none focus:ring-2 focus:ring-pink-400 bg-white dark:bg-stone-700 text-stone-800 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500">
+                        class="min-w-0 flex-1 border border-stone-200 dark:border-stone-600 rounded-lg px-3 text-sm focus:outline-none focus:ring-2 focus:ring-yuzu-600 dark:focus:ring-yuzu-400 bg-white dark:bg-stone-700 text-stone-800 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500">
                     <button type="submit" :aria-label="t('common.add')"
-                        class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-pink-400 text-white transition-colors hover:bg-pink-500">
+                        class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-yuzu-400 text-yuzu-950 transition-colors hover:bg-yuzu-500">
                         <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                             <path stroke-linecap="round" stroke-width="2" d="M12 5v14M5 12h14"></path>
                         </svg>
@@ -443,7 +445,7 @@
                 class="space-y-4"
             >
                 <select name="section_id" x-ref="mobileSectionSelect" required
-                    class="w-full border border-stone-200 dark:border-stone-600 rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-pink-400 bg-stone-50 dark:bg-stone-700 text-stone-800 dark:text-stone-100">
+                    class="w-full border border-stone-200 dark:border-stone-600 rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-yuzu-600 dark:focus:ring-yuzu-400 bg-stone-50 dark:bg-stone-700 text-stone-800 dark:text-stone-100">
                     {{range $index, $section := .Sections}}
                     <option value="{{$section.ID}}" {{if eq $index 0}}selected{{end}}>{{$section.Name}}</option>
                     {{end}}
@@ -455,7 +457,7 @@
                         @blur="hideSuggestionsDelayed()"
                         @focus="$event.target.value.length >= 2 && fetchSuggestions($event.target.value)"
                         autocomplete="off"
-                        class="w-full border border-stone-200 dark:border-stone-600 rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-pink-400 bg-white dark:bg-stone-700 text-stone-800 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500">
+                        class="w-full border border-stone-200 dark:border-stone-600 rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-yuzu-600 dark:focus:ring-yuzu-400 bg-white dark:bg-stone-700 text-stone-800 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500">
                     <!-- Suggestions dropdown -->
                     <div x-show="suggestionSource === 'modal' && showSuggestions && availableSuggestions.length > 0" x-cloak
                          x-transition:enter="transition ease-out duration-100"
@@ -465,7 +467,7 @@
                         <template x-for="(suggestion, index) in availableSuggestions" :key="suggestion.name">
                             <button type="button"
                                 @mousedown.prevent="selectSuggestion(suggestion, $refs.itemNameInput, $refs.mobileSectionSelect)"
-                                :class="index === selectedSuggestionIndex ? 'bg-pink-50 dark:bg-pink-900/30' : 'hover:bg-stone-50 dark:hover:bg-stone-700'"
+                                :class="index === selectedSuggestionIndex ? 'bg-yuzu-50 dark:bg-yuzu-900/30' : 'hover:bg-stone-50 dark:hover:bg-stone-700'"
                                 class="w-full text-left px-4 py-2.5 flex items-center justify-between border-b border-stone-100 dark:border-stone-700 last:border-0">
                                 <span class="text-sm text-stone-700 dark:text-stone-200" x-text="suggestion.name"></span>
                                 <span class="text-xs text-stone-400 dark:text-stone-500" x-text="suggestion.usage_count + 'x'"></span>
@@ -474,7 +476,7 @@
                     </div>
                 </div>
                 <textarea name="description" :placeholder="t('items.note_optional')" rows="2" maxlength="500"
-                    class="w-full border border-stone-200 dark:border-stone-600 rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-pink-400 resize-none bg-white dark:bg-stone-700 text-stone-800 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500"></textarea>
+                    class="w-full border border-stone-200 dark:border-stone-600 rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-yuzu-600 dark:focus:ring-yuzu-400 resize-none bg-white dark:bg-stone-700 text-stone-800 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500"></textarea>
                 <div class="flex items-center justify-center gap-4 py-2 bg-stone-50 dark:bg-stone-700/50 rounded-xl">
                     <button type="button"
                         @click="addItemQuantity = Math.max(0, addItemQuantity - 1)"
@@ -494,7 +496,7 @@
                             @blur="addItemQuantity = Math.max(0, Math.min(999, parseInt($event.target.value) || 0)); addItemQuantityEditing = false"
                             @keydown.enter="$event.target.blur()"
                             @keydown.escape="addItemQuantityEditing = false"
-                            class="w-14 text-xl font-semibold text-center tabular-nums bg-white dark:bg-stone-700 border border-stone-300 dark:border-stone-500 rounded-lg text-stone-800 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-pink-400 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none">
+                            class="w-14 text-xl font-semibold text-center tabular-nums bg-white dark:bg-stone-700 border border-stone-300 dark:border-stone-500 rounded-lg text-stone-800 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-yuzu-600 dark:focus:ring-yuzu-400 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none">
                     </template>
                     <button type="button"
                         @click="addItemQuantity = Math.min(999, addItemQuantity + 1)"
@@ -509,7 +511,7 @@
                     <span class="text-sm text-stone-600 dark:text-stone-300" x-text="t('items.add_more')"></span>
                     <div class="relative">
                         <input type="checkbox" x-model="addMore" class="sr-only peer">
-                        <div class="w-10 h-6 bg-stone-200 dark:bg-stone-600 rounded-full peer peer-checked:bg-pink-400 transition-colors"></div>
+                        <div class="w-10 h-6 bg-stone-200 dark:bg-stone-600 rounded-full peer peer-checked:bg-yuzu-400 transition-colors"></div>
                         <div class="absolute left-0.5 top-0.5 w-5 h-5 bg-white rounded-full shadow-sm transition-transform peer-checked:translate-x-4"></div>
                     </div>
                 </label>
@@ -519,7 +521,7 @@
                         x-text="t('common.cancel')">
                     </button>
                     <button type="submit"
-                        class="flex-1 bg-pink-400 hover:bg-pink-500 text-white py-3 rounded-lg text-sm font-medium transition-colors"
+                        class="flex-1 bg-yuzu-400 hover:bg-yuzu-500 text-yuzu-950 py-3 rounded-lg text-sm font-medium transition-colors"
                         x-text="t('common.add')">
                     </button>
                 </div>
@@ -547,8 +549,8 @@
             >
                 <div class="flex gap-2">
                     <input type="text" name="name" :placeholder="t('sections.new_section')" required
-                        class="flex-1 border border-stone-200 dark:border-stone-600 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-pink-400 bg-white dark:bg-stone-700 text-stone-800 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500">
-                    <button type="submit" class="bg-pink-400 hover:bg-pink-500 text-white px-4 py-2.5 rounded-lg text-sm font-medium transition-colors"
+                        class="flex-1 border border-stone-200 dark:border-stone-600 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-yuzu-600 dark:focus:ring-yuzu-400 bg-white dark:bg-stone-700 text-stone-800 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500">
+                    <button type="submit" class="bg-yuzu-400 hover:bg-yuzu-500 text-yuzu-950 px-4 py-2.5 rounded-lg text-sm font-medium transition-colors"
                         x-text="t('common.add')">
                     </button>
                 </div>
@@ -689,9 +691,9 @@
             <h3 class="text-lg font-semibold text-stone-800 dark:text-stone-100 mb-4" x-text="t('common.edit')"></h3>
             <form @submit.prevent="submitEditItem()" class="space-y-4">
                 <input type="text" x-model="editItemName" :placeholder="t('items.name')" maxlength="200" required
-                    class="w-full border border-stone-200 dark:border-stone-600 rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-pink-400 bg-white dark:bg-stone-700 text-stone-800 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500">
+                    class="w-full border border-stone-200 dark:border-stone-600 rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-yuzu-600 dark:focus:ring-yuzu-400 bg-white dark:bg-stone-700 text-stone-800 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500">
                 <textarea x-model="editItemDescription" :placeholder="t('items.note')" rows="2" maxlength="500"
-                    class="w-full border border-stone-200 dark:border-stone-600 rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-pink-400 resize-none bg-white dark:bg-stone-700 text-stone-800 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500"></textarea>
+                    class="w-full border border-stone-200 dark:border-stone-600 rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-yuzu-600 dark:focus:ring-yuzu-400 resize-none bg-white dark:bg-stone-700 text-stone-800 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500"></textarea>
                 <div class="flex items-center gap-2">
                     <button type="button"
                         @click="editItemQuantity = Math.max(0, (parseInt(editItemQuantity) || 0) - 1)"
@@ -703,7 +705,7 @@
                     </button>
                     <div class="relative flex-1">
                         <input type="number" x-model="editItemQuantity" :placeholder="t('items.quantity')" min="0" max="999"
-                            class="w-full border border-stone-200 dark:border-stone-600 rounded-lg px-4 py-3 text-sm text-center focus:outline-none focus:ring-2 focus:ring-pink-400 bg-white dark:bg-stone-700 text-stone-800 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500">
+                            class="w-full border border-stone-200 dark:border-stone-600 rounded-lg px-4 py-3 text-sm text-center focus:outline-none focus:ring-2 focus:ring-yuzu-600 dark:focus:ring-yuzu-400 bg-white dark:bg-stone-700 text-stone-800 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500">
                         <span class="absolute right-4 top-1/2 -translate-y-1/2 text-xs text-stone-400 dark:text-stone-500 pointer-events-none" x-show="editItemQuantity > 0" x-cloak x-text="'×'"></span>
                     </div>
                     <button type="button"
@@ -720,7 +722,7 @@
                         class="flex-1 border border-stone-200 dark:border-stone-600 text-stone-600 dark:text-stone-300 py-3 rounded-lg text-sm font-medium hover:bg-stone-50 dark:hover:bg-stone-700 transition-colors"
                         x-text="t('common.cancel')">
                     </button>
-                    <button type="submit" class="flex-1 bg-pink-400 hover:bg-pink-500 text-white py-3 rounded-lg text-sm font-medium transition-colors"
+                    <button type="submit" class="flex-1 bg-yuzu-400 hover:bg-yuzu-500 text-yuzu-950 py-3 rounded-lg text-sm font-medium transition-colors"
                         x-text="t('common.save')">
                     </button>
                 </div>
@@ -737,8 +739,8 @@
              x-transition:enter-end="translate-y-0 md:scale-100 opacity-100">
             <div class="flex items-center justify-between mb-4">
                 <div class="flex items-center gap-2">
-                    <div class="p-2 bg-rose-100 dark:bg-rose-900/50 rounded-full">
-                        <svg class="w-5 h-5 text-rose-500 dark:text-rose-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <div class="p-2 bg-yuzu-100 dark:bg-yuzu-900/50 rounded-full">
+                        <svg class="w-5 h-5 text-yuzu-600 dark:text-yuzu-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 5.636a9 9 0 010 12.728m0 0l-2.829-2.829m2.829 2.829L21 21M15.536 8.464a5 5 0 010 7.072m0 0l-2.829-2.829m-4.243 2.829a4.978 4.978 0 01-1.414-2.83m-1.414 5.658a9 9 0 01-2.167-9.238m7.824 2.167a1 1 0 111.414 1.414m-1.414-1.414L3 3m8.293 8.293l1.414 1.414"></path>
                         </svg>
                     </div>
@@ -797,7 +799,7 @@
          x-data="{ settingsTab: 'account', currentTheme: localStorage.getItem('theme') || 'system', currentScale: getUIScale(), currentVersion: '', updateAvailable: false, releaseUrl: '' }"
          x-init="fetch('/api/version').then(r => r.json()).then(d => { currentVersion = d.current || 'unknown'; updateAvailable = d.update_available || false; releaseUrl = d.release_url || ''; }).catch(() => currentVersion = 'unknown')">
         <div class="absolute inset-0 bg-black/40 dark:bg-black/60 backdrop-blur-sm" @click="showSettings = false"></div>
-        <div class="mobile-sheet mobile-sheet-scroll relative bg-white dark:bg-stone-800 rounded-t-2xl md:rounded-2xl w-full md:max-w-md p-6"
+        <div class="settings-panel mobile-sheet mobile-sheet-scroll relative bg-white dark:bg-stone-800 rounded-t-2xl md:rounded-2xl w-full md:max-w-md p-6"
              x-transition:enter="transition ease-out duration-200"
              x-transition:enter-start="translate-y-full md:translate-y-0 md:scale-95 opacity-0"
              x-transition:enter-end="translate-y-0 md:scale-100 opacity-100">
@@ -817,7 +819,7 @@
                 <button
                     @click="settingsTab = 'account'"
                     :class="settingsTab === 'account'
-                        ? 'bg-pink-400 text-white'
+                        ? 'bg-yuzu-400 text-yuzu-950'
                         : 'bg-stone-100 dark:bg-stone-700 text-stone-600 dark:text-stone-300 hover:bg-stone-200 dark:hover:bg-stone-600'"
                     class="flex-1 px-4 py-2 rounded-full text-sm font-medium transition-colors">
                     <span x-text="t('settings.tab_account')"></span>
@@ -825,7 +827,7 @@
                 <button
                     @click="settingsTab = 'shopping_list'"
                     :class="settingsTab === 'shopping_list'
-                        ? 'bg-pink-400 text-white'
+                        ? 'bg-yuzu-400 text-yuzu-950'
                         : 'bg-stone-100 dark:bg-stone-700 text-stone-600 dark:text-stone-300 hover:bg-stone-200 dark:hover:bg-stone-600'"
                     class="flex-1 px-4 py-2 rounded-full text-sm font-medium transition-colors">
                     <span x-text="t('settings.tab_shopping_list')"></span>
@@ -843,7 +845,7 @@
                     <div class="grid grid-cols-3 gap-2">
                         <button
                             @click="setTheme('light'); currentTheme = 'light'"
-                            :class="currentTheme === 'light' ? 'bg-pink-100 dark:bg-pink-900/50 border-pink-400 text-pink-700 dark:text-pink-300' : 'bg-stone-100 dark:bg-stone-700 border-stone-200 dark:border-stone-600 text-stone-600 dark:text-stone-300'"
+                            :class="currentTheme === 'light' ? 'bg-yuzu-100 dark:bg-yuzu-900/50 border-yuzu-400 text-yuzu-700 dark:text-yuzu-300' : 'bg-stone-100 dark:bg-stone-700 border-stone-200 dark:border-stone-600 text-stone-600 dark:text-stone-300'"
                             class="px-4 py-3 rounded-lg border-2 text-sm font-medium transition-colors flex items-center justify-center gap-2"
                         >
                             <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -853,7 +855,7 @@
                         </button>
                         <button
                             @click="setTheme('dark'); currentTheme = 'dark'"
-                            :class="currentTheme === 'dark' ? 'bg-pink-100 dark:bg-pink-900/50 border-pink-400 text-pink-700 dark:text-pink-300' : 'bg-stone-100 dark:bg-stone-700 border-stone-200 dark:border-stone-600 text-stone-600 dark:text-stone-300'"
+                            :class="currentTheme === 'dark' ? 'bg-yuzu-100 dark:bg-yuzu-900/50 border-yuzu-400 text-yuzu-700 dark:text-yuzu-300' : 'bg-stone-100 dark:bg-stone-700 border-stone-200 dark:border-stone-600 text-stone-600 dark:text-stone-300'"
                             class="px-4 py-3 rounded-lg border-2 text-sm font-medium transition-colors flex items-center justify-center gap-2"
                         >
                             <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -863,7 +865,7 @@
                         </button>
                         <button
                             @click="setTheme('system'); currentTheme = 'system'"
-                            :class="currentTheme === 'system' ? 'bg-pink-100 dark:bg-pink-900/50 border-pink-400 text-pink-700 dark:text-pink-300' : 'bg-stone-100 dark:bg-stone-700 border-stone-200 dark:border-stone-600 text-stone-600 dark:text-stone-300'"
+                            :class="currentTheme === 'system' ? 'bg-yuzu-100 dark:bg-yuzu-900/50 border-yuzu-400 text-yuzu-700 dark:text-yuzu-300' : 'bg-stone-100 dark:bg-stone-700 border-stone-200 dark:border-stone-600 text-stone-600 dark:text-stone-300'"
                             class="px-4 py-3 rounded-lg border-2 text-sm font-medium transition-colors flex items-center justify-center gap-2"
                         >
                             <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -881,7 +883,7 @@
                         <template x-for="scale in ['small', 'normal', 'large', 'huge']" :key="scale">
                             <button
                                 @click="setUIScale(scale); currentScale = scale"
-                                :class="currentScale === scale ? 'bg-pink-100 dark:bg-pink-900/50 border-pink-400 text-pink-600 dark:text-pink-400' : 'bg-stone-50 dark:bg-stone-700 border-stone-200 dark:border-stone-600 text-stone-600 dark:text-stone-300 hover:border-pink-300'"
+                                :class="currentScale === scale ? 'bg-yuzu-100 dark:bg-yuzu-900/50 border-yuzu-400 text-yuzu-600 dark:text-yuzu-400' : 'bg-stone-50 dark:bg-stone-700 border-stone-200 dark:border-stone-600 text-stone-600 dark:text-stone-300 hover:border-yuzu-300'"
                                 class="px-2 py-3 rounded-lg border-2 text-sm font-medium transition-colors flex items-center justify-center"
                                 x-text="t('settings.size_' + scale)"
                             ></button>
@@ -894,7 +896,7 @@
                     <label class="block text-sm font-medium text-stone-600 dark:text-stone-400 mb-2" x-text="t('settings.language')"></label>
                     <select
                         @change="changeLanguage($event.target.value)"
-                        class="w-full border border-stone-200 dark:border-stone-600 rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-pink-400 bg-white dark:bg-stone-700 text-stone-800 dark:text-stone-100"
+                        class="w-full border border-stone-200 dark:border-stone-600 rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-yuzu-600 dark:focus:ring-yuzu-400 bg-white dark:bg-stone-700 text-stone-800 dark:text-stone-100"
                     >
                         <template x-for="locale in window.locales" :key="locale.code">
                             <option :value="locale.code" :selected="window.currentLang === locale.code" x-text="locale.flag + ' ' + locale.name"></option>
@@ -913,13 +915,8 @@
                     </button>
                 </form>
 
-                <!-- Sponsor & Bug report -->
+                <!-- Bug report and version -->
                 <div class="pt-4 border-t border-stone-100 dark:border-stone-700 space-y-2">
-                    <a href="https://github.com/sponsors/PanSalut" target="_blank" rel="noopener"
-                       class="flex items-center gap-2 text-xs text-stone-400 dark:text-stone-500 hover:text-pink-500 transition-colors group">
-                        <span class="text-base group-hover:animate-pulse">💖</span>
-                        <span x-text="t('settings.sponsor')"></span>
-                    </a>
                     <a href="https://github.com/SouSouleBarbu/Yuzu/issues" target="_blank" rel="noopener"
                        class="flex items-center gap-2 text-xs text-stone-400 dark:text-stone-500 hover:text-stone-600 dark:hover:text-stone-300 transition-colors group">
                         <span class="text-base">🐛</span>
@@ -959,7 +956,7 @@
                                    x-model="moveSectionsBottom"
                                    @change="localStorage.setItem('moveSectionsBottom', moveSectionsBottom)"
                                    class="sr-only peer">
-                            <div class="w-10 h-6 bg-stone-200 dark:bg-stone-600 rounded-full peer peer-checked:bg-pink-400 transition-colors"></div>
+                            <div class="w-10 h-6 bg-stone-200 dark:bg-stone-600 rounded-full peer peer-checked:bg-yuzu-400 transition-colors"></div>
                             <div class="absolute left-0.5 top-0.5 w-5 h-5 bg-white rounded-full shadow-sm transition-transform peer-checked:translate-x-4"></div>
                         </div>
                     </label>
@@ -978,7 +975,7 @@
                                 x-model="openLastList"
                                 @change="localStorage.setItem('openLastList', openLastList)"
                                 class="sr-only peer">
-                            <div class="w-10 h-6 bg-stone-200 dark:bg-stone-600 rounded-full peer peer-checked:bg-pink-400 transition-colors"></div>
+                            <div class="w-10 h-6 bg-stone-200 dark:bg-stone-600 rounded-full peer peer-checked:bg-yuzu-400 transition-colors"></div>
                             <div class="absolute left-0.5 top-0.5 w-5 h-5 bg-white rounded-full shadow-sm transition-transform peer-checked:translate-x-4"></div>
                         </div>
                     </label>
@@ -988,13 +985,13 @@
                     <label class="block text-sm font-medium text-stone-600 dark:text-stone-400 mb-3" x-text="t('settings.history_section_mode')"></label>
                     <div class="space-y-2">
                         <label class="flex items-center gap-3 p-3 bg-stone-50 dark:bg-stone-700 rounded-xl cursor-pointer hover:bg-stone-100 dark:hover:bg-stone-600 transition-colors"
-                               :class="historySectionMode === 'use_first_section' && 'ring-2 ring-pink-400 bg-pink-50 dark:bg-pink-900/30'">
+                               :class="historySectionMode === 'use_first_section' && 'ring-2 ring-yuzu-400 bg-yuzu-50 dark:bg-yuzu-900/30'">
                             <input type="radio"
                                    name="history_section_mode"
                                    value="use_first_section"
                                    x-model="historySectionMode"
                                    @change="setHistorySectionMode('use_first_section')"
-                                   class="w-4 h-4 text-pink-500 focus:ring-pink-500 border-stone-300 dark:border-stone-500 accent-pink-500">
+                                   class="w-4 h-4 text-yuzu-600 focus:ring-yuzu-500 border-stone-300 dark:border-stone-500 accent-yuzu-500">
                             <div class="flex-1 min-w-0">
                                 <p class="text-sm font-medium text-stone-700 dark:text-stone-200" x-text="t('settings.use_first_section')"></p>
                                 <p class="text-xs text-stone-400 dark:text-stone-500" x-text="t('settings.use_first_section_desc')"></p>
@@ -1002,13 +999,13 @@
                         </label>
 
                         <label class="flex items-center gap-3 p-3 bg-stone-50 dark:bg-stone-700 rounded-xl cursor-pointer hover:bg-stone-100 dark:hover:bg-stone-600 transition-colors"
-                               :class="historySectionMode === 'auto_create_section' && 'ring-2 ring-pink-400 bg-pink-50 dark:bg-pink-900/30'">
+                               :class="historySectionMode === 'auto_create_section' && 'ring-2 ring-yuzu-400 bg-yuzu-50 dark:bg-yuzu-900/30'">
                             <input type="radio"
                                    name="history_section_mode"
                                    value="auto_create_section"
                                    x-model="historySectionMode"
                                    @change="setHistorySectionMode('auto_create_section')"
-                                   class="w-4 h-4 text-pink-500 focus:ring-pink-500 border-stone-300 dark:border-stone-500 accent-pink-500">
+                                   class="w-4 h-4 text-yuzu-600 focus:ring-yuzu-500 border-stone-300 dark:border-stone-500 accent-yuzu-500">
                             <div class="flex-1 min-w-0">
                                 <p class="text-sm font-medium text-stone-700 dark:text-stone-200" x-text="t('settings.auto_create_section')"></p>
                                 <p class="text-xs text-stone-400 dark:text-stone-500" x-text="t('settings.auto_create_section_desc')"></p>
@@ -1081,9 +1078,9 @@
 
                 <!-- Conflict warning -->
                 <template x-if="importPreview.conflicting_lists && importPreview.conflicting_lists.length > 0">
-                    <div class="mt-4 bg-rose-50 dark:bg-rose-900/30 border border-rose-200 dark:border-rose-800 rounded-lg p-4">
-                        <p class="text-sm font-medium text-rose-700 dark:text-rose-300 mb-2" x-text="t('import.conflict_warning')"></p>
-                        <ul class="text-sm text-rose-600 dark:text-rose-400 list-disc list-inside">
+                    <div class="mt-4 bg-yuzu-50 dark:bg-yuzu-900/30 border border-yuzu-200 dark:border-yuzu-800 rounded-lg p-4">
+                        <p class="text-sm font-medium text-yuzu-700 dark:text-yuzu-300 mb-2" x-text="t('import.conflict_warning')"></p>
+                        <ul class="text-sm text-yuzu-600 dark:text-yuzu-400 list-disc list-inside">
                             <template x-for="name in importPreview.conflicting_lists" :key="name">
                                 <li x-text="name"></li>
                             </template>
@@ -1092,15 +1089,15 @@
                         <!-- Conflict resolution options -->
                         <div class="mt-4 space-y-2">
                             <label class="flex items-center gap-2 cursor-pointer">
-                                <input type="radio" name="conflict_resolution" value="skip" x-model="importConflictResolution" class="text-pink-500 focus:ring-pink-500">
+                                <input type="radio" name="conflict_resolution" value="skip" x-model="importConflictResolution" class="text-yuzu-600 focus:ring-yuzu-500">
                                 <span class="text-sm text-stone-700 dark:text-stone-200" x-text="t('import.conflict_skip')"></span>
                             </label>
                             <label class="flex items-center gap-2 cursor-pointer">
-                                <input type="radio" name="conflict_resolution" value="replace" x-model="importConflictResolution" class="text-pink-500 focus:ring-pink-500">
+                                <input type="radio" name="conflict_resolution" value="replace" x-model="importConflictResolution" class="text-yuzu-600 focus:ring-yuzu-500">
                                 <span class="text-sm text-stone-700 dark:text-stone-200" x-text="t('import.conflict_replace')"></span>
                             </label>
                             <label class="flex items-center gap-2 cursor-pointer">
-                                <input type="radio" name="conflict_resolution" value="copy" x-model="importConflictResolution" class="text-pink-500 focus:ring-pink-500">
+                                <input type="radio" name="conflict_resolution" value="copy" x-model="importConflictResolution" class="text-yuzu-600 focus:ring-yuzu-500">
                                 <span class="text-sm text-stone-700 dark:text-stone-200" x-text="t('import.conflict_copy')"></span>
                             </label>
                         </div>
@@ -1114,7 +1111,7 @@
                     x-text="t('common.cancel')">
                 </button>
                 <button type="button" @click="confirmImport()"
-                    class="flex-1 bg-pink-400 hover:bg-pink-500 text-white py-3 rounded-lg text-sm font-medium transition-colors"
+                    class="flex-1 bg-yuzu-400 hover:bg-yuzu-500 text-yuzu-950 py-3 rounded-lg text-sm font-medium transition-colors"
                     x-text="t('import.confirm')">
                 </button>
             </div>
@@ -1149,7 +1146,7 @@
                     </svg>
                     <input type="text" x-model="historySearch"
                         :placeholder="t('history.search_placeholder')"
-                        class="w-full pl-10 pr-4 py-2.5 text-sm border border-stone-200 dark:border-stone-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-400 bg-white dark:bg-stone-700 text-stone-800 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500">
+                        class="w-full pl-10 pr-4 py-2.5 text-sm border border-stone-200 dark:border-stone-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-yuzu-600 dark:focus:ring-yuzu-400 bg-white dark:bg-stone-700 text-stone-800 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500">
                 </div>
             </div>
 
@@ -1168,10 +1165,10 @@
                         <div class="flex items-center gap-3 py-3">
                             <button @click="toggleHistoryItem(item.id)" class="flex-shrink-0">
                                 <span x-show="!selectedHistoryIds.includes(item.id)"
-                                    class="w-5 h-5 rounded-full border-2 border-stone-300 dark:border-stone-500 hover:border-pink-400 transition-all block"></span>
+                                    class="w-5 h-5 rounded-full border-2 border-stone-300 dark:border-stone-500 hover:border-yuzu-600 transition-all block"></span>
                                 <span x-show="selectedHistoryIds.includes(item.id)" x-cloak
-                                    class="w-5 h-5 rounded-full bg-pink-400 flex items-center justify-center">
-                                    <svg class="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    class="w-5 h-5 rounded-full bg-yuzu-400 flex items-center justify-center">
+                                    <svg class="w-3 h-3 text-yuzu-950" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path>
                                     </svg>
                                 </span>
@@ -1229,12 +1226,12 @@
             {{range .Lists}}
             <a
                 href="/lists/{{.ID}}/activate"
-                class="w-full flex items-center gap-3 px-4 py-2.5 text-left hover:bg-stone-50 dark:hover:bg-stone-700 transition-colors {{if eq .ID $.List.ID}}bg-pink-50 dark:bg-pink-900/30{{end}}"
+                class="w-full flex items-center gap-3 px-4 py-2.5 text-left hover:bg-stone-50 dark:hover:bg-stone-700 transition-colors {{if eq .ID $.List.ID}}bg-yuzu-50 dark:bg-yuzu-900/30{{end}}"
             >
                 <span class="text-lg">{{.Icon}}</span>
-                <span class="flex-1 truncate text-sm font-medium {{if eq .ID $.List.ID}}text-pink-600 dark:text-pink-400{{else}}text-stone-700 dark:text-stone-200{{end}}">{{.Name}}</span>
+                <span class="flex-1 truncate text-sm font-medium {{if eq .ID $.List.ID}}text-yuzu-600 dark:text-yuzu-400{{else}}text-stone-700 dark:text-stone-200{{end}}">{{.Name}}</span>
                 {{if eq .ID $.List.ID}}
-                <svg class="w-4 h-4 text-pink-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg class="w-4 h-4 text-yuzu-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
                 </svg>
                 {{end}}
@@ -1270,34 +1267,6 @@ function clearFormKeepSection(form) {
     requestAnimationFrame(() => nameInput.focus());
 }
 
-// Check if the search query matches at least one item in searchResults or DOM
-// ignoring accents, case, and extra whitespace.
-function hasExactItemMatch(query, searchResults) {
-    const normQuery = normalizeForExactMatch(query);
-    if (!normQuery) return false;
-
-    if (Array.isArray(searchResults)) {
-        const foundInResults = searchResults.some((item) => {
-            const name = typeof item === 'string' ? item : (item && (item.name || item.title || item.label));
-            return name && normalizeForExactMatch(name) === normQuery;
-        });
-        if (foundInResults) return true;
-    }
-
-    const container = document.getElementById('sections-list');
-    if (container) {
-        const candidates = container.querySelectorAll('[data-item-name], .item-name, li, .flex.items-center');
-        for (const el of candidates) {
-            const attrName = el.getAttribute('data-item-name');
-            if (attrName && normalizeForExactMatch(attrName) === normQuery) {
-                return true;
-            }
-        }
-    }
-
-    return false;
-}
-
 // Synchronize desktop search bar input in real time with the hidden item name field for form submission
 function syncSearchToWhatToBuy(query) {
     const nextValue = query ?? '';
@@ -1321,444 +1290,6 @@ document.addEventListener('submit', function (event) {
         syncSearchToWhatToBuy(val);
     }
 }, true);
-
-// Definitive controller for "Acheté" zones (built on v29):
-// - "Acheté" zone headers (e.g. "> Acheté (2)") stay visible at all times.
-// - At page load (with empty search), all bought zones start collapsed by default.
-// - Clicking the "show/hide completed" button never hides the "Acheté" zones globally;
-//   instead, if all zones are expanded it collapses all of them, and if at least one
-//   zone is collapsed it expands all of them.
-// - Search expands the bought zones at two characters and collapses them below that threshold.
-// - Clicking an individual zone header (">") toggles that single zone via Alpine's native handler
-//   without colliding with programmatic state.
-(function () {
-    const BOUGHT_RE = /\b(achete|achetes|bought|completed|termine|termines)\b/i;
-
-    function normalizeText(str) {
-        return (str || '')
-            .toString()
-            .normalize('NFD')
-            .replace(/[\u0300-\u036f]/g, '')
-            .replace(/\s+/g, ' ')
-            .trim();
-    }
-
-    function isBoughtLabel(el) {
-        if (!el || el.children.length > 6) return false;
-        const txt = normalizeText(el.textContent);
-        if (!txt || txt.length > 60) return false;
-        return BOUGHT_RE.test(txt);
-    }
-
-    function getAlpineScope(el) {
-        if (!el || !window.Alpine || typeof window.Alpine.$data !== 'function') return null;
-        let curr = el;
-        while (curr && curr !== document.body) {
-            if (curr._x_dataStack && curr._x_dataStack.length) {
-                try {
-                    return window.Alpine.$data(curr);
-                } catch (_) {}
-            }
-            curr = curr.parentElement;
-        }
-        return null;
-    }
-
-    function getRootScope() {
-        const rootListEl = document.querySelector('[x-data*="shoppingList"]');
-        return rootListEl ? getAlpineScope(rootListEl) : null;
-    }
-
-    function findToggleEl(labelEl) {
-        if (!labelEl) return null;
-        return (
-            labelEl.closest('button, [role="button"], summary, [aria-expanded]') ||
-            labelEl.querySelector('button, [role="button"], [aria-expanded]') ||
-            labelEl
-        );
-    }
-
-    function findBodyEl(labelEl, toggleEl) {
-        const details = (toggleEl && toggleEl.closest('details')) || (labelEl && labelEl.closest('details'));
-        if (details) {
-            return { type: 'details', el: details };
-        }
-
-        const controlsId = toggleEl && toggleEl.getAttribute && toggleEl.getAttribute('aria-controls');
-        if (controlsId) {
-            const target = document.getElementById(controlsId);
-            if (target) return { type: 'panel', el: target };
-        }
-
-        const anchor = toggleEl || labelEl;
-        const row = (anchor && anchor.closest('button, [role="button"], .flex.items-center, header')) || anchor;
-        if (row && row.nextElementSibling) {
-            return { type: 'panel', el: row.nextElementSibling };
-        }
-
-        const parent = anchor && anchor.parentElement;
-        if (parent) {
-            for (const child of Array.from(parent.children)) {
-                if (child !== anchor && child !== labelEl && !child.contains(anchor) && !isBoughtLabel(child)) {
-                    return { type: 'panel', el: child };
-                }
-            }
-        }
-
-        return { type: 'panel', el: null };
-    }
-
-    function ensureHeaderVisible(zone) {
-        for (const node of [zone.labelEl, zone.toggleEl]) {
-            if (!node) continue;
-            node.removeAttribute('hidden');
-            node.classList.remove('hidden', 'invisible', 'opacity-0');
-            if (node.style && node.style.display === 'none') {
-                node.style.display = '';
-            }
-        }
-    }
-
-    // Resolve the local Alpine boolean controlling this zone by reading its x-show / @click expressions
-    function resolveLocalAlpineState(zone) {
-        const rootScope = getRootScope();
-        const scope = getAlpineScope(zone.body.el) || getAlpineScope(zone.toggleEl);
-        if (!scope || scope === rootScope) return null;
-
-        const xShow = zone.body.el && zone.body.el.getAttribute ? (zone.body.el.getAttribute('x-show') || '').trim() : '';
-        if (xShow) {
-            const directMatch = xShow.match(/^(!)?\s*([a-zA-Z_$][\w$]*)$/);
-            if (directMatch && typeof scope[directMatch[2]] === 'boolean') {
-                return { scope, key: directMatch[2], inverted: Boolean(directMatch[1]) };
-            }
-        }
-
-        const clickExpr =
-            zone.toggleEl && zone.toggleEl.getAttribute
-                ? (zone.toggleEl.getAttribute('@click') || zone.toggleEl.getAttribute('x-on:click') || '').trim()
-                : '';
-        if (clickExpr) {
-            const toggleMatch = clickExpr.match(/([a-zA-Z_$][\w$]*)\s*=\s*!\s*\1\b/);
-            if (toggleMatch && typeof scope[toggleMatch[1]] === 'boolean') {
-                const inverted = new RegExp('!\\s*' + toggleMatch[1] + '\\b').test(xShow);
-                return { scope, key: toggleMatch[1], inverted };
-            }
-        }
-
-        for (const key of ['completedOpen', 'isCompletedOpen', 'openCompleted', 'showBought', 'boughtOpen', 'open', 'expanded', 'isOpen']) {
-            if (typeof scope[key] === 'boolean') return { scope, key, inverted: false };
-        }
-        for (const key of ['collapsed', 'isCollapsed']) {
-            if (typeof scope[key] === 'boolean') return { scope, key, inverted: true };
-        }
-
-        return null;
-    }
-
-    function isZoneExpanded(zone) {
-        const { toggleEl, body } = zone;
-
-        if (body.type === 'details' && body.el) {
-            return Boolean(body.el.open);
-        }
-
-        const localState = resolveLocalAlpineState(zone);
-        if (localState) {
-            const val = localState.scope[localState.key];
-            return localState.inverted ? !val : val;
-        }
-
-        if (toggleEl && toggleEl.hasAttribute('aria-expanded')) {
-            const attr = toggleEl.getAttribute('aria-expanded');
-            if (attr === 'true') return true;
-            if (attr === 'false') return false;
-        }
-
-        if (body.el) {
-            if (body.el.hasAttribute('hidden') || body.el.classList.contains('hidden')) {
-                return false;
-            }
-            const style = window.getComputedStyle(body.el);
-            if (style.display === 'none' || style.visibility === 'hidden') {
-                return false;
-            }
-            return true;
-        }
-
-        return true;
-    }
-
-    function setZoneExpanded(zone, expand) {
-        const desired = Boolean(expand);
-        ensureHeaderVisible(zone);
-        const { toggleEl, body } = zone;
-
-        if (body.type === 'details' && body.el) {
-            body.el.open = desired;
-            ensureHeaderVisible(zone);
-            return;
-        }
-
-        const localState = resolveLocalAlpineState(zone);
-        if (localState) {
-            // Clean any stale inline/class overrides so Alpine x-show controls visibility cleanly
-            if (body.el) {
-                body.el.removeAttribute('hidden');
-                body.el.classList.remove('hidden');
-            }
-            localState.scope[localState.key] = localState.inverted ? !desired : desired;
-            if (toggleEl && toggleEl.hasAttribute('aria-expanded')) {
-                toggleEl.setAttribute('aria-expanded', desired ? 'true' : 'false');
-            }
-            ensureHeaderVisible(zone);
-            return;
-        }
-
-        // Non-Alpine zone: only click native toggle once if state differs, otherwise manage DOM directly
-        if (isZoneExpanded(zone) !== desired && toggleEl && typeof toggleEl.click === 'function') {
-            const hasNativeHandler =
-                toggleEl.hasAttribute('@click') ||
-                toggleEl.hasAttribute('x-on:click') ||
-                toggleEl.hasAttribute('onclick');
-            if (hasNativeHandler) {
-                toggleEl.click();
-                ensureHeaderVisible(zone);
-                return;
-            }
-        }
-
-        if (toggleEl && toggleEl.hasAttribute('aria-expanded')) {
-            toggleEl.setAttribute('aria-expanded', desired ? 'true' : 'false');
-        }
-
-        if (body.el) {
-            if (desired) {
-                body.el.removeAttribute('hidden');
-                body.el.classList.remove('hidden');
-                if (body.el.style) {
-                    body.el.style.removeProperty('display');
-                    body.el.style.removeProperty('visibility');
-                }
-            } else {
-                body.el.classList.add('hidden');
-                if (body.el.style) {
-                    body.el.style.display = 'none';
-                }
-            }
-        }
-
-        ensureHeaderVisible(zone);
-    }
-
-    function collectBoughtZones() {
-        const root = document.getElementById('sections-list') || document;
-        const nodes = Array.from(root.querySelectorAll('button, [role="button"], summary, div, span, p, h2, h3, h4'));
-        const seen = new Set();
-        const zones = [];
-
-        for (const el of nodes) {
-            if (!isBoughtLabel(el)) continue;
-
-            const hasChildBought = Array.from(el.querySelectorAll('*')).some((child) => isBoughtLabel(child));
-            if (hasChildBought) continue;
-
-            const toggleEl = findToggleEl(el);
-            const key = toggleEl || el;
-            if (seen.has(key)) continue;
-            seen.add(key);
-
-            const body = findBodyEl(el, toggleEl);
-            zones.push({ labelEl: el, toggleEl, body });
-        }
-
-        return zones;
-    }
-
-    function getToggleButtons() {
-        return Array.from(document.querySelectorAll('button')).filter((btn) => {
-            const clickAttr = btn.getAttribute('@click') || btn.getAttribute('x-on:click') || '';
-            return clickAttr.includes('toggleShowCompleted');
-        });
-    }
-
-    function syncButtonsState() {
-        const zones = collectBoughtZones();
-        const allExpanded = zones.length > 0 && zones.every((z) => isZoneExpanded(z));
-        const title = allExpanded
-            ? 'Réduire toutes les zones achetées'
-            : 'Développer toutes les zones achetées';
-
-        getToggleButtons().forEach((btn) => {
-            btn.setAttribute('aria-pressed', allExpanded ? 'true' : 'false');
-            btn.setAttribute('title', title);
-            btn.setAttribute('aria-label', title);
-        });
-    }
-
-    function setAllBoughtZones(expand) {
-        const zones = collectBoughtZones();
-        zones.forEach(ensureHeaderVisible);
-        if (!zones.length) return;
-
-        zones.forEach((z) => setZoneExpanded(z, Boolean(expand)));
-
-        requestAnimationFrame(() => {
-            collectBoughtZones().forEach(ensureHeaderVisible);
-            syncButtonsState();
-        });
-    }
-
-    let lastSearchActive = null;
-    function applyBoughtStateFromSearchQuery(rawQuery, force) {
-        const searchActive = String(rawQuery || '').length >= 2;
-        if (!force && lastSearchActive === searchActive) return;
-        lastSearchActive = searchActive;
-        setAllBoughtZones(searchActive);
-    }
-
-    function scheduleSearchBoughtSync() {
-        const getVal = () => {
-            const inputs = Array.from(document.querySelectorAll('input[x-model="searchQuery"]'));
-            const active = inputs.find((el) => el.offsetParent !== null) || inputs[0];
-            return active ? active.value : '';
-        };
-        const run = () => applyBoughtStateFromSearchQuery(getVal(), true);
-        run();
-        requestAnimationFrame(run);
-        setTimeout(run, 100);
-    }
-
-    function toggleAllBoughtZones() {
-        const zones = collectBoughtZones();
-        zones.forEach(ensureHeaderVisible);
-        if (!zones.length) return;
-
-        // If ALL bought zones are expanded -> collapse ALL.
-        // If AT LEAST ONE is collapsed -> expand ALL.
-        const allExpanded = zones.every((z) => isZoneExpanded(z));
-        const nextExpand = !allExpanded;
-
-        zones.forEach((z) => setZoneExpanded(z, nextExpand));
-
-        requestAnimationFrame(() => {
-            collectBoughtZones().forEach(ensureHeaderVisible);
-            syncButtonsState();
-        });
-    }
-
-    // Override shoppingList.prototype.toggleShowCompleted if exposed globally so Alpine calls it safely
-    function patchShoppingListMethod() {
-        if (typeof window.shoppingList === 'function' && window.shoppingList.prototype) {
-            window.shoppingList.prototype.toggleShowCompleted = function () {
-                this.showCompleted = true;
-                toggleAllBoughtZones();
-            };
-        }
-        const rootScope = getRootScope();
-        if (rootScope && typeof rootScope.toggleShowCompleted === 'function') {
-            rootScope.showCompleted = true;
-            rootScope.toggleShowCompleted = function () {
-                this.showCompleted = true;
-                toggleAllBoughtZones();
-            };
-        }
-    }
-
-    function bindCaptureListeners() {
-        getToggleButtons().forEach((btn) => {
-            if (btn.dataset.definitiveBoughtBound === '1') return;
-            btn.dataset.definitiveBoughtBound = '1';
-
-            btn.addEventListener(
-                'click',
-                function (event) {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    if (typeof event.stopImmediatePropagation === 'function') {
-                        event.stopImmediatePropagation();
-                    }
-                    patchShoppingListMethod();
-                    toggleAllBoughtZones();
-                },
-                true
-            );
-        });
-
-        // When user clicks an individual bought-zone header (">"), let Alpine handle the toggle
-        // natively and simply resync the global eye button state on the next frame.
-        if (document.body && document.body.dataset.boughtZoneResyncBound !== '1') {
-            document.body.dataset.boughtZoneResyncBound = '1';
-            document.addEventListener(
-                'click',
-                function (event) {
-                    const sectionsRoot = document.getElementById('sections-list');
-                    if (!sectionsRoot || !sectionsRoot.contains(event.target)) return;
-                    requestAnimationFrame(() => {
-                        collectBoughtZones().forEach(ensureHeaderVisible);
-                        syncButtonsState();
-                    });
-                },
-                false
-            );
-        }
-    }
-
-    function bindSearchBoughtListeners() {
-        if (document.body && document.body.dataset.searchBoughtBound === '1') return;
-        if (document.body) document.body.dataset.searchBoughtBound = '1';
-
-        document.addEventListener('input', (event) => {
-            const target = event.target;
-            if (target && target.matches('input[x-model="searchQuery"]')) {
-                applyBoughtStateFromSearchQuery(target.value, false);
-            }
-        });
-
-        document.addEventListener(
-            'click',
-            (event) => {
-                if (event.target?.closest?.('[data-search-clear]')) {
-                    applyBoughtStateFromSearchQuery('', false);
-                }
-            },
-            true
-        );
-
-        const rootScope = getRootScope();
-        if (rootScope && typeof rootScope.$watch === 'function' && !rootScope._boughtSearchWatched) {
-            rootScope._boughtSearchWatched = true;
-            try {
-                rootScope.$watch('searchQuery', (val) => {
-                    applyBoughtStateFromSearchQuery(val, false);
-                });
-            } catch (_) {}
-        }
-    }
-
-    function boot() {
-        patchShoppingListMethod();
-        bindCaptureListeners();
-        bindSearchBoughtListeners();
-        collectBoughtZones().forEach(ensureHeaderVisible);
-        syncButtonsState();
-        scheduleSearchBoughtSync();
-    }
-
-    document.addEventListener('alpine:init', patchShoppingListMethod);
-    document.addEventListener('alpine:initialized', boot);
-
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', () => {
-            boot();
-            setTimeout(boot, 100);
-            setTimeout(boot, 350);
-        });
-    } else {
-        boot();
-        setTimeout(boot, 100);
-        setTimeout(boot, 350);
-    }
-})();
 
 // Clear product name input in the add bar whenever the search clear ("X") button is clicked
 (function () {
