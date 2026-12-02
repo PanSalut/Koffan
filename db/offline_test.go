@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -596,5 +597,285 @@ func TestOfflinePrependRetry(t *testing.T) {
 				t.Fatalf("item = %+v, error = %v, want order %d", item, err, order)
 			}
 		}
+	}
+}
+
+func TestOfflineAppendIgnoresStalePositionAfterAnotherDevicePrepends(t *testing.T) {
+	initOfflineDatabase(t)
+	setup, err := ApplyOfflineSync(DefaultWorkspaceID, OfflineSyncRequest{ClientID: uuid.NewString(), Operations: append(offlineCreateTree(),
+		offlineOperation("item", "create", -2, map[string]interface{}{"name": "Eggs", "section_id": -1}))}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sectionID := setup.Results[1].ServerID
+
+	// Device B puts two items at the top: Milk and Eggs move from 0,1 to 2,3.
+	for i, name := range []string{"Tea", "Jam"} {
+		op := offlineOperation("item", "create", int64(-1-i), map[string]interface{}{"name": name, "section_id": sectionID})
+		op.Prepend = true
+		if _, err := ApplyOfflineSync(DefaultWorkspaceID, OfflineSyncRequest{ClientID: uuid.NewString(), Operations: []OfflineOperation{op}}, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// Device A was offline and computed position 2 for Bread (after Milk 0, Eggs 1).
+	response, err := ApplyOfflineSync(DefaultWorkspaceID, OfflineSyncRequest{ClientID: uuid.NewString(), Operations: []OfflineOperation{
+		offlineOperation("item", "create", -1, map[string]interface{}{"name": "Bread", "section_id": sectionID, "sort_order": 2}),
+	}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	items, err := GetItemsBySection(sectionID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, item := range items {
+		names = append(names, item.Name)
+	}
+	if got := strings.Join(names, ","); got != "Jam,Tea,Milk,Eggs,Bread" {
+		t.Fatalf("order = %s, want Bread last", got)
+	}
+	bread, err := GetItemByID(response.Results[0].ServerID)
+	if err != nil || bread.SortOrder != 4 {
+		t.Fatalf("bread = %+v, err %v; want sort_order 4", bread, err)
+	}
+}
+
+func offlinePlaceItem(id int64, place string, fields map[string]interface{}) OfflineOperation {
+	op := offlineOperation("item", "update", id, fields)
+	op.Place = json.RawMessage(place)
+	return op
+}
+
+func syncPlacement(t *testing.T, clientID string, ops ...OfflineOperation) *OfflineSyncResponse {
+	t.Helper()
+	response, err := ApplyOfflineSync(DefaultWorkspaceID, OfflineSyncRequest{ClientID: clientID, Operations: ops}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return response
+}
+
+func requirePlacementOrder(t *testing.T, response *OfflineSyncResponse, sectionID int64, want string) {
+	t.Helper()
+	var rows []string
+	for _, item := range response.Snapshot.Items {
+		if item.SectionID == sectionID {
+			rows = append(rows, fmt.Sprintf("%s=%d", item.Name, item.SortOrder))
+		}
+	}
+	if got := strings.Join(rows, ", "); got != want {
+		t.Fatalf("section %d: got %q, want %q", sectionID, got, want)
+	}
+}
+
+func TestOfflinePlaceBeforePreservesConcurrentPrependAndRetry(t *testing.T) {
+	initOfflineDatabase(t)
+	client := uuid.NewString()
+	setup := syncPlacement(t, client, append(offlineCreateTree(),
+		offlineOperation("item", "create", -2, map[string]interface{}{"name": "Eggs", "section_id": -1}))...)
+	sectionID := setup.Results[1].ServerID
+	move := offlinePlaceItem(-2, `{"before":-1}`, nil)
+
+	tea := offlineOperation("item", "create", -1, map[string]interface{}{"name": "Tea", "section_id": sectionID})
+	tea.Prepend = true
+	syncPlacement(t, uuid.NewString(), tea)
+	first := syncPlacement(t, client, move)
+	requirePlacementOrder(t, first, sectionID, "Tea=0, Eggs=1, Milk=2")
+	retry := syncPlacement(t, client, move)
+	if retry.Changed || !reflect.DeepEqual(retry.Results, first.Results) || !reflect.DeepEqual(retry.Snapshot, first.Snapshot) {
+		t.Fatalf("retry changed placement: %#v", retry)
+	}
+	move.Place = json.RawMessage(`{"after":-1}`)
+	_, err := ApplyOfflineSync(DefaultWorkspaceID, OfflineSyncRequest{ClientID: client, Operations: []OfflineOperation{move}}, nil)
+	requireOfflineError(t, err, true, move.ID)
+}
+
+func TestOfflinePlaceInDestinationSection(t *testing.T) {
+	initOfflineDatabase(t)
+	client := uuid.NewString()
+	setup := syncPlacement(t, client, append(offlineCreateTree(),
+		offlineOperation("section", "create", -2, map[string]interface{}{"name": "Pantry", "list_id": -1}),
+		offlineOperation("item", "create", -2, map[string]interface{}{"name": "Tea", "section_id": -2}),
+		offlineOperation("item", "create", -3, map[string]interface{}{"name": "Rice", "section_id": -2}))...)
+	dairy, pantry := setup.Results[1].ServerID, setup.Results[3].ServerID
+	move := offlinePlaceItem(-1, `{"after":-2}`, map[string]interface{}{"section_id": -2})
+	moved := syncPlacement(t, client, move)
+	requirePlacementOrder(t, moved, dairy, "")
+	requirePlacementOrder(t, moved, pantry, "Tea=0, Milk=1, Rice=2")
+
+	last := syncPlacement(t, client, offlinePlaceItem(-2, `{"last":true}`, nil))
+	requirePlacementOrder(t, last, pantry, "Milk=1, Rice=2, Tea=3")
+	deleted := syncPlacement(t, client, offlineOperation("item", "delete", -2, nil), offlinePlaceItem(-1, `{"before":-2}`, nil))
+	requirePlacementOrder(t, deleted, pantry, "Rice=2, Milk=3")
+
+	// Rice remains in the pantry, so it cannot anchor a move back to empty Dairy.
+	moved = syncPlacement(t, client, offlinePlaceItem(-1, `{"before":-3}`, map[string]interface{}{"section_id": -1}))
+	requirePlacementOrder(t, moved, dairy, "Milk=0")
+	requirePlacementOrder(t, moved, pantry, "Rice=2")
+}
+
+func TestOfflineForeignPlacementAnchorFallsBackToLast(t *testing.T) {
+	initOfflineDatabase(t)
+	other := newHousehold(t, "other")
+	before, err := GetOfflineSnapshot(other.workspace.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	client := uuid.NewString()
+	setup := syncPlacement(t, client, append(offlineCreateTree(),
+		offlineOperation("item", "create", -2, map[string]interface{}{"name": "Eggs", "section_id": -1}))...)
+	moved := syncPlacement(t, client, offlinePlaceItem(-1, fmt.Sprintf(`{"before":%d}`, other.item.ID), nil))
+	requirePlacementOrder(t, moved, setup.Results[1].ServerID, "Eggs=1, Milk=2")
+	after, err := GetOfflineSnapshot(other.workspace.ID)
+	if err != nil || !reflect.DeepEqual(before, after) {
+		t.Fatalf("foreign snapshot changed: %#v, error %v", after, err)
+	}
+}
+
+func TestOfflinePlacementValidation(t *testing.T) {
+	initOfflineDatabase(t)
+	client := uuid.NewString()
+	setup := syncPlacement(t, client, offlineCreateTree()...)
+	for _, place := range []string{`null`, `[]`, `{}`, `true`, `{"last":false}`, `{"last":1}`, `{"before":null}`, `{"before":0}`,
+		`{"after":"1"}`, `{"after":1.5}`, `{"before":9007199254740992}`, `{"first":true}`, `{"last":true,"before":2}`,
+		`{"after":2,"after":3}`, `{"before":-1}`, fmt.Sprintf(`{"after":%d}`, setup.Results[2].ServerID)} {
+		t.Run(place, func(t *testing.T) {
+			op := offlinePlaceItem(-1, place, nil)
+			_, err := ApplyOfflineSync(DefaultWorkspaceID, OfflineSyncRequest{ClientID: client, Operations: []OfflineOperation{op}}, nil)
+			requireOfflineError(t, err, false, op.ID)
+		})
+	}
+	for _, op := range []OfflineOperation{
+		offlineOperation("list", "update", -1, nil),
+		offlineOperation("section", "update", -1, nil),
+		offlineOperation("item", "create", -2, map[string]interface{}{"name": "Eggs", "section_id": -1}),
+		offlineOperation("item", "delete", -1, nil),
+		offlineOperation("item", "update", -1, map[string]interface{}{"sort_order": 0}),
+	} {
+		op.Place = json.RawMessage(`{"last":true}`)
+		_, err := ApplyOfflineSync(DefaultWorkspaceID, OfflineSyncRequest{ClientID: client, Operations: []OfflineOperation{op}}, nil)
+		requireOfflineError(t, err, false, op.ID)
+	}
+}
+
+func TestOfflinePlacementMaximumSortOrder(t *testing.T) {
+	initOfflineDatabase(t)
+	client := uuid.NewString()
+	setup := syncPlacement(t, client, append(offlineCreateTree(),
+		offlineOperation("item", "create", -2, map[string]interface{}{"name": "Eggs", "section_id": -1}),
+		offlineOperation("item", "update", -2, map[string]interface{}{"sort_order": maxOfflineInteger}))...)
+	for _, place := range []string{`{"last":true}`, `{"before":-2}`, `{"after":-2}`} {
+		op := offlinePlaceItem(-1, place, nil)
+		_, err := ApplyOfflineSync(DefaultWorkspaceID, OfflineSyncRequest{ClientID: client, Operations: []OfflineOperation{op}}, nil)
+		requireOfflineError(t, err, true, op.ID)
+	}
+	moved := syncPlacement(t, client, offlinePlaceItem(-2, `{"before":-1}`, nil))
+	requirePlacementOrder(t, moved, setup.Results[1].ServerID, "Eggs=0, Milk=1")
+}
+
+func TestOfflinePlacementReportsSiblingShiftWithUnchangedItemOrder(t *testing.T) {
+	initOfflineDatabase(t)
+	client := uuid.NewString()
+	setup := syncPlacement(t, client, append(offlineCreateTree(),
+		offlineOperation("item", "create", -2, map[string]interface{}{"name": "Eggs", "section_id": -1}),
+		offlineOperation("item", "create", -3, map[string]interface{}{"name": "Tea", "section_id": -1}))...)
+	move := OfflineSyncRequest{ClientID: client, Operations: []OfflineOperation{offlinePlaceItem(-2, `{"after":-1}`, nil)}}
+	var events []OfflineItemEvent
+	hook := func(_ *sql.Tx, event OfflineItemEvent) error {
+		events = append(events, event)
+		return nil
+	}
+	for _, wantChanged := range []bool{true, false} {
+		response, err := ApplyOfflineSync(DefaultWorkspaceID, move, hook)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if response.Changed != wantChanged || len(events) != 1 || events[0].Event != "item.updated" || events[0].Item.ID != setup.Results[3].ServerID {
+			t.Fatalf("changed = %v, events = %+v", response.Changed, events)
+		}
+		requirePlacementOrder(t, response, setup.Results[1].ServerID, "Milk=0, Eggs=1, Tea=3")
+	}
+}
+
+func TestOfflineUnknownTemporaryAnchorFallsBackToLast(t *testing.T) {
+	initOfflineDatabase(t)
+	client := uuid.NewString()
+	setup := syncPlacement(t, client, append(offlineCreateTree(),
+		offlineOperation("item", "create", -2, map[string]interface{}{"name": "Eggs", "section_id": -1}))...)
+	sectionID := setup.Results[1].ServerID
+	// The anchor's create was discarded on the device, so the server never saw -999.
+	response := syncPlacement(t, client, offlinePlaceItem(-1, `{"after":-999}`, nil))
+	requirePlacementOrder(t, response, sectionID, "Eggs=1, Milk=2")
+}
+
+func TestOfflinePlacementRepairsOnlyTiedSiblingsWithAnAnchor(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		a, b      int64
+		placement string
+		want      string
+	}{
+		{"after first tied item", 0, 0, `{"after":-1}`, "A=0, C=1, B=2"},
+		{"before second tied item", 0, 0, `{"before":-2}`, "A=0, C=1, B=2"},
+		{"ties at maximum", maxOfflineInteger, maxOfflineInteger, `{"after":-1}`, "A=0, C=1, B=2"},
+		{"distinct orders preserve gaps", 5, 9, `{"after":-1}`, "A=5, C=6, B=10"},
+		{"missing anchor preserves ties", 4, 4, `{"before":99999}`, "A=4, B=4, C=5"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			initOfflineDatabase(t)
+			client := uuid.NewString()
+			ops := offlineCreateTree()[:2]
+			for i, name := range []string{"A", "B", "C"} {
+				ops = append(ops, offlineOperation("item", "create", -int64(i+1), map[string]interface{}{"name": name, "section_id": -1}))
+			}
+			setup := syncPlacement(t, client, ops...)
+			sectionID := setup.Results[1].ServerID
+			if _, err := DB.Exec(`UPDATE items SET updated_at = 42,
+				sort_order = CASE name WHEN 'A' THEN ? WHEN 'B' THEN ? ELSE 1 END WHERE section_id = ?`, tc.a, tc.b, sectionID); err != nil {
+				t.Fatal(err)
+			}
+			if tc.a != tc.b {
+				// Even a write restoring the same value would touch this unaffected sibling.
+				if _, err := DB.Exec(`CREATE TRIGGER protect_anchor BEFORE UPDATE ON items WHEN OLD.name = 'A'
+					BEGIN SELECT RAISE(ABORT, 'unexpected anchor update'); END`); err != nil {
+					t.Fatal(err)
+				}
+			}
+			result := syncPlacement(t, client, offlinePlaceItem(-3, tc.placement, nil))
+			requirePlacementOrder(t, result, sectionID, tc.want)
+			for _, item := range result.Snapshot.Items {
+				if item.Name != "C" && item.UpdatedAt != 42 {
+					t.Fatalf("sibling %s updated_at = %d, want 42", item.Name, item.UpdatedAt)
+				}
+			}
+		})
+	}
+}
+
+func TestOfflineRetryPrependAndPlacementAfterTemporaryAnchor(t *testing.T) {
+	initOfflineDatabase(t)
+	setup := syncPlacement(t, uuid.NewString(), append(offlineCreateTree(),
+		offlineOperation("item", "create", -2, map[string]interface{}{"section_id": -1, "name": "Eggs"}))...)
+	sectionID, eggsID := setup.Results[1].ServerID, setup.Results[3].ServerID
+	client := uuid.NewString()
+	tea := offlineOperation("item", "create", -1, map[string]interface{}{"section_id": sectionID, "name": "Tea"})
+	tea.Prepend = true
+	batch := []OfflineOperation{tea, offlinePlaceItem(eggsID, `{"after":-1}`, nil)}
+	first := syncPlacement(t, client, batch...)
+	requirePlacementOrder(t, first, sectionID, "Tea=0, Eggs=1, Milk=2")
+
+	retry := syncPlacement(t, client, batch...)
+	if retry.Changed || !reflect.DeepEqual(retry.Results, first.Results) || !reflect.DeepEqual(retry.Snapshot, first.Snapshot) {
+		t.Fatalf("retry changed receipts or rows: %+v", retry)
+	}
+	var mapped int64
+	if err := DB.QueryRow(`SELECT server_id FROM offline_entity_ids WHERE client_id = ? AND entity = 'item' AND temporary_id = ?`,
+		client, tea.EntityID).Scan(&mapped); err != nil {
+		t.Fatal(err)
+	}
+	if mapped <= 0 || mapped != retry.Results[0].ServerID || mapped != retry.Snapshot.Items[0].ID {
+		t.Fatalf("temporary Tea ID maps to %d, receipt %d, item %d", mapped, retry.Results[0].ServerID, retry.Snapshot.Items[0].ID)
 	}
 }

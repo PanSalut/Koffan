@@ -405,7 +405,7 @@
                     </div>
                 </div>
 
-                <fieldset class="mb-6" x-data="{ placement: getNewItemPlacement() }">
+                <fieldset class="mb-6" x-data="{ placement: getNewItemPlacement() }" @storage.window="placement = getNewItemPlacement()">
                     <legend class="block text-sm font-medium text-stone-600 dark:text-stone-400 mb-2" x-text="t('settings.new_item_position')"></legend>
                     <div class="grid grid-cols-2 gap-2">
                         <template x-for="position in ['top', 'bottom']" :key="position">

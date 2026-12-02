@@ -761,12 +761,21 @@ function shoppingList() {
                     this._realtime?.pause();
                     return;
                 }
+                // Visible again means the page is alive, even if no pageshow followed pagehide.
+                this._pageHidden = false;
                 this._syncNeedsLogin = false;
                 this.connect();
                 this.fullRefresh();
             };
-            this._onPageShow = () => { this.connect(); this.fullRefresh(); };
-            this._onPageHide = () => this._realtime?.pause();
+            // Firefox fires pagehide while the page still counts as visible. A sync
+            // started there holds the offline store's Web Lock when the page is
+            // frozen in the back/forward cache, and the next page waits for it.
+            // A page restored in a background tab waits for visibilitychange to resume.
+            this._onPageShow = () => {
+                if (document.visibilityState === 'hidden') return;
+                this._pageHidden = false; this.connect(); this.fullRefresh();
+            };
+            this._onPageHide = () => { this._pageHidden = true; this._realtime?.pause(); };
             document.addEventListener('visibilitychange', this._onVisibility);
             window.addEventListener('pageshow', this._onPageShow);
             window.addEventListener('pagehide', this._onPageHide);
@@ -774,7 +783,7 @@ function shoppingList() {
         },
 
         connect() {
-            if (!navigator.onLine || document.visibilityState === 'hidden') return;
+            if (!navigator.onLine || document.visibilityState === 'hidden' || this._pageHidden) return;
             if (!this._realtime) {
                 this._realtime = new window.KoffanRealtime({
                     url: () => `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}/ws`,
@@ -787,7 +796,8 @@ function shoppingList() {
                     },
                     onDisconnected: () => {
                         this.connected = false;
-                        if (!this._destroyed && navigator.onLine && document.visibilityState !== 'hidden') this.fullRefresh();
+                        // A pause is deliberate (page hidden or left): nothing to catch up on.
+                        if (!this._destroyed && this._realtime?.enabled && !this._pageHidden && navigator.onLine && document.visibilityState !== 'hidden') this.fullRefresh();
                     },
                     onMessage: data => this.handleMessage(data)
                 });

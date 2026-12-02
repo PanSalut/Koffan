@@ -21,6 +21,7 @@ const maxOfflineInteger = int64(9007199254740991)
 // Its ID and payload must stay unchanged until the server acknowledges it.
 type OfflineOperation struct {
 	Prepend  bool                       `json:"prepend,omitempty"`
+	Place    json.RawMessage            `json:"place,omitempty"`
 	ID       string                     `json:"id"`
 	Entity   string                     `json:"entity"`
 	Action   string                     `json:"action"`
@@ -167,6 +168,10 @@ func applyOfflineOperation(tx *sql.Tx, workspaceID int64, clientID string, opera
 	if err != nil {
 		return result, false, err
 	}
+	place, err := operation.itemPlacement()
+	if err != nil {
+		return result, false, err
+	}
 
 	if operation.Action != "create" {
 		result.ServerID, err = resolveOfflineID(tx, clientID, operation.Entity, operation.EntityID)
@@ -252,7 +257,10 @@ func applyOfflineOperation(tx *sql.Tx, workspaceID int64, clientID string, opera
 				return result, false, err
 			}
 			values["sort_order"] = first
-		} else if _, supplied := values["sort_order"]; !supplied {
+		} else if _, supplied := values["sort_order"]; !supplied || operation.Entity == "item" {
+			// New items always go after the section's current last item. A position
+			// computed on a device that was offline can be stale: another device may
+			// have put items at the top since, shifting everything below it.
 			query := "SELECT COALESCE(MAX(sort_order), -1) + 1 FROM " + table
 			var args []interface{}
 			if operation.Entity == "list" {
@@ -310,6 +318,12 @@ func applyOfflineOperation(tx *sql.Tx, workspaceID int64, clientID string, opera
 		if !exists {
 			return result, false, offlineConflict("The " + operation.Entity + " was deleted by another shopper")
 		}
+		if place != nil {
+			changed, err = place.apply(tx, clientID, result.ServerID, values)
+			if err != nil {
+				return result, false, err
+			}
+		}
 		if operation.Entity == "item" && values["completed"] == true {
 			var wasCompleted bool
 			if err := tx.QueryRow("SELECT completed FROM items WHERE id = ?", result.ServerID).Scan(&wasCompleted); err != nil {
@@ -333,7 +347,7 @@ func applyOfflineOperation(tx *sql.Tx, workspaceID int64, clientID string, opera
 			if err != nil {
 				return result, false, err
 			}
-			changed = count > 0
+			changed = changed || count > 0
 		}
 	}
 	if operation.Entity == "list" && operation.Action != "delete" && values["is_active"] == true {
@@ -372,6 +386,120 @@ func applyOfflineOperation(tx *sql.Tx, workspaceID int64, clientID string, opera
 		return result, false, err
 	}
 	return result, changed, nil
+}
+
+type offlineItemPlacement struct {
+	after    bool
+	anchorID int64
+}
+
+func (op OfflineOperation) itemPlacement() (*offlineItemPlacement, error) {
+	if op.Place == nil {
+		return nil, nil
+	}
+	if op.Entity != "item" || op.Action != "update" {
+		return nil, offlineInvalid("Only item updates can specify place")
+	}
+	if _, exists := op.Values["sort_order"]; exists {
+		return nil, offlineInvalid("Cannot specify both place and sort_order")
+	}
+	// Read one member explicitly so duplicate keys are rejected too.
+	decoder := json.NewDecoder(bytes.NewReader(op.Place))
+	start, err := decoder.Token()
+	if err != nil || start != json.Delim('{') || !decoder.More() {
+		return nil, offlineInvalid("place must contain one placement")
+	}
+	key, err := decoder.Token()
+	if err != nil {
+		return nil, offlineInvalid("Invalid placement key")
+	}
+	place := &offlineItemPlacement{after: key == "after"}
+	switch key {
+	case "last":
+		var last bool
+		if err := decoder.Decode(&last); err != nil || !last {
+			return nil, offlineInvalid("place.last must be true")
+		}
+	case "before", "after":
+		if err := decoder.Decode(&place.anchorID); err != nil || place.anchorID == 0 || place.anchorID < -maxOfflineInteger || place.anchorID > maxOfflineInteger {
+			return nil, offlineInvalid("Placement anchor must be a nonzero safe integer")
+		}
+		if place.anchorID == op.EntityID {
+			return nil, offlineInvalid("An item cannot anchor itself")
+		}
+	default:
+		return nil, offlineInvalid("Unknown placement key")
+	}
+	if decoder.More() {
+		return nil, offlineInvalid("place must contain one placement")
+	}
+	return place, nil
+}
+
+func (place offlineItemPlacement) apply(tx *sql.Tx, clientID string, itemID int64, values map[string]interface{}) (bool, error) {
+	// Both the item and any supplied destination have passed ownership checks.
+	sectionID, supplied := values["section_id"].(int64)
+	if !supplied {
+		if err := tx.QueryRow("SELECT section_id FROM items WHERE id = ?", itemID).Scan(&sectionID); err != nil {
+			return false, err
+		}
+	}
+	anchorID := place.anchorID
+	if anchorID != 0 {
+		var err error
+		anchorID, err = resolveOfflineID(tx, clientID, "item", anchorID)
+		var unknown *OfflineError
+		if errors.As(err, &unknown) && unknown.Conflict {
+			// The anchor is only a hint. Its create may have been discarded on the
+			// device; blocking the queue on it would strand every later change.
+			anchorID, err = 0, nil
+		}
+		if err != nil {
+			return false, err
+		}
+		if anchorID == itemID {
+			return false, offlineInvalid("An item cannot anchor itself")
+		}
+	}
+	var last, siblings, distinctOrders int64
+	var anchor sql.NullInt64
+	if err := tx.QueryRow(`SELECT COALESCE(MAX(sort_order), -1), MAX(CASE WHEN id = ? THEN sort_order END),
+		COUNT(*), COUNT(DISTINCT sort_order) FROM items WHERE section_id = ? AND id != ?`,
+		anchorID, sectionID, itemID).Scan(&last, &anchor, &siblings, &distinctOrders); err != nil {
+		return false, err
+	}
+	renumber := anchor.Valid && siblings != distinctOrders
+	if renumber {
+		// Split legacy ties in display order so the anchor has a unique position.
+		if _, err := tx.Exec(`UPDATE items SET sort_order = ranked.position FROM (
+			SELECT id, ROW_NUMBER() OVER (ORDER BY sort_order, id) - 1 AS position
+			FROM items WHERE section_id = ? AND id != ?
+		) AS ranked WHERE items.id = ranked.id AND items.sort_order != ranked.position`, sectionID, itemID); err != nil {
+			return false, err
+		}
+		last = siblings - 1
+		if err := tx.QueryRow("SELECT sort_order FROM items WHERE id = ?", anchorID).Scan(&anchor); err != nil {
+			return false, err
+		}
+	}
+	if last >= maxOfflineInteger {
+		return false, offlineConflict("Cannot place an item beyond the maximum sort_order")
+	}
+	if !anchor.Valid {
+		values["sort_order"] = last + 1
+		return false, nil
+	}
+	order := anchor.Int64
+	if place.after {
+		order++
+	}
+	values["sort_order"] = order
+	shifted, err := tx.Exec("UPDATE items SET sort_order = sort_order + 1 WHERE section_id = ? AND id != ? AND sort_order >= ?", sectionID, itemID, order)
+	if err != nil {
+		return false, err
+	}
+	count, err := shifted.RowsAffected()
+	return renumber || count > 0, err
 }
 
 // offlineOwnedSQL selects the IDs of a table's rows that belong to a workspace

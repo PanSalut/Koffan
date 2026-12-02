@@ -30,7 +30,7 @@ func TestParseSessionDuration(t *testing.T) {
 }
 
 func TestParseSessionDurationRejectsInvalidDays(t *testing.T) {
-	for _, value := range []string{"1.5d", "999999999999999999999999d", "1dd", "1d12h"} {
+	for _, value := range []string{"1.5d", "999999999999999999999999d", "200000d", "1dd", "1d12h", "0", "0d", "-1d", "-5m", "-106752d", "-9223372036854775807d"} {
 		t.Run(value, func(t *testing.T) {
 			if _, err := parseSessionDuration(value); err == nil {
 				t.Errorf("parseSessionDuration(%q) succeeded; want error", value)

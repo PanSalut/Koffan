@@ -129,6 +129,71 @@ test('a realtime event during a snapshot refresh triggers another refresh instea
     assert.ok(refreshes >= 2, 'a snapshot requested before the event cannot satisfy the event');
 });
 
+test('a page being left starts no sync until it is shown again', async () => {
+    const { app, context } = harness();
+    context.navigator.onLine = true;
+    app._crudReady = true;
+    let syncs = 0;
+    app._crud = { pendingCount: 0, async sync() { syncs++; } };
+    app._pageHidden = true;
+    await app.fullRefresh();
+    assert.equal(syncs, 0, 'a frozen page could keep holding the offline store lock');
+    app._pageHidden = false;
+    await app.fullRefresh();
+    assert.equal(syncs, 1);
+});
+
+function homeLifecycle({ online = true } = {}) {
+    const { context } = harness();
+    context.navigator.onLine = online;
+    const handlers = { window: {}, document: {} };
+    context.window.addEventListener = (type, handler) => { handlers.window[type] = handler; };
+    context.document.addEventListener = (type, handler) => { handlers.document[type] = handler; };
+    const calls = [];
+    context.window.KoffanRealtime = class {
+        start() { calls.push('start'); }
+        pause() { calls.push('pause'); }
+        reconnect() { calls.push('reconnect'); }
+    };
+    context.KoffanRealtime = context.window.KoffanRealtime;
+    const home = context.window.homePage();
+    home.initCRUD = async () => {};
+    home.fullRefresh = () => calls.push('refresh');
+    return { home, handlers, calls, context };
+}
+
+test('the home page pauses its socket on pagehide and catches up only when restored', async () => {
+    const { home, handlers, calls } = homeLifecycle();
+    await home.init();
+    handlers.window.pageshow();
+    assert.deepEqual(calls, ['start'], 'the first pageshow after load changes nothing');
+    handlers.window.pagehide();
+    assert.equal(home._pageHidden, true);
+    handlers.window.pageshow();
+    assert.deepEqual(calls, ['start', 'pause', 'reconnect', 'refresh']);
+    assert.equal(home._pageHidden, false);
+});
+
+test('the home page resumes when it becomes visible again without a pageshow', async () => {
+    const { home, handlers, calls, context } = homeLifecycle();
+    await home.init();
+    handlers.window.pagehide();
+    context.document.hidden = true;
+    handlers.document.visibilitychange();
+    context.document.hidden = false;
+    handlers.document.visibilitychange();
+    assert.equal(home._pageHidden, false, 'sync must not stay disabled on a live page');
+    assert.deepEqual(calls, ['start', 'pause', 'pause', 'reconnect', 'refresh']);
+});
+
+test('restoring the home page while offline does not restart the paused socket', async () => {
+    const { home, handlers, calls } = homeLifecycle({ online: false });
+    await home.init();
+    handlers.window.pagehide();
+    handlers.window.pageshow();
+    assert.deepEqual(calls, ['start', 'pause', 'refresh'], 'fullRefresh itself returns while offline');
+});
+
 test('returning online resumes the socket paused by offline mode', async () => {
     const { app, context } = harness();
     context.window.offlineStorage = { async init() {}, async getQueuedActions() { return []; } };
@@ -365,4 +430,70 @@ test('new items follow the current placement, including consecutive offline adds
     await app.crudAddItem(2, 'Coffee');
     const names = app.crudState().items.sort((a, b) => a.sort_order - b.sort_order).map(item => item.name);
     assert.deepEqual(names, ['Coffee', 'Tea', 'Milk', 'Bread']);
+});
+
+test('a drop within a section queues one update anchored to the post-drop DOM neighbour', async () => {
+    const { app, context } = await modelHarness();
+    const bread = await app.crudMutate('item', 'create', undefined, { name: 'Bread', section_id: 2 });
+    for (const [ids, place] of [
+        [[7, bread.entity_id], { before: bread.entity_id }],
+        [[bread.entity_id, 7], { after: bread.entity_id }],
+        [[7], { last: true }]
+    ]) {
+        const children = [{ dataset: {} }, ...ids.map(id => ({ dataset: { itemId: String(id) } }))];
+        context.document.getElementById = () => ({ querySelector: () => ({ children }) });
+        const count = app._crud.pendingCount;
+        await app.syncItemPosition('7', '2', ids.indexOf(7) + 1);
+        const queued = app._crud.getPendingOperations().slice(count);
+        assert.equal(queued.length, 1);
+        assert.deepEqual(queued[0], { id: queued[0].id, entity: 'item', action: 'update', entity_id: 7, values: { section_id: 2 }, place });
+    }
+});
+
+test('moving an item queues one placement using the sorted destination rows excluding itself', async () => {
+    const { app } = await modelHarness();
+    const tea = await app.crudMutate('item', 'create', undefined, { name: 'Tea', section_id: 3 });
+    const rice = await app.crudMutate('item', 'create', undefined, { name: 'Rice', section_id: 3 });
+    await app.crudMutate('item', 'update', tea.entity_id, { sort_order: 9 });
+    for (const [position, place] of [
+        [1, { after: rice.entity_id }],
+        [0, { before: rice.entity_id }],
+        [1, { after: rice.entity_id }],
+        [undefined, { last: true }]
+    ]) {
+        const count = app._crud.pendingCount;
+        await app.crudMoveItem('7', '3', position);
+        const queued = app._crud.getPendingOperations().slice(count);
+        assert.equal(queued.length, 1);
+        assert.deepEqual(queued[0], { id: queued[0].id, entity: 'item', action: 'update', entity_id: 7, values: { section_id: 3 }, place });
+    }
+});
+
+test('cross-section drops use active DOM neighbours or fall back to active destination items', async () => {
+    for (const [domIDs, expectedAnchor] of [
+        [[8, 10, 9], 8], // Bread, Eggs, Tea after the drop.
+        [[8, 9], 8],     // Destination exists but the dragged row is absent.
+        [null, 8],       // No destination container.
+        [[9, 10, 8], 9]  // The rendered order differs from manual order.
+    ]) {
+        const { app, context } = await modelHarness();
+        await app._crud.seed({ ...app.crudState(), generated_at: 1, items: [
+            { id: 7, section_id: 3, name: 'Milk', sort_order: 0, completed: true },
+            { id: 8, section_id: 3, name: 'Bread', sort_order: 1, completed: false },
+            { id: 9, section_id: 3, name: 'Tea', sort_order: 2, completed: false },
+            { id: 10, section_id: 2, name: 'Eggs', sort_order: 0, completed: false }
+        ] });
+        context.document.getElementById = id => {
+            assert.equal(id, 'section-3');
+            return { querySelector(selector) {
+                assert.equal(selector, '.active-items');
+                return domIDs && { children: domIDs.map(id => ({ dataset: { itemId: String(id) } })) };
+            } };
+        };
+        await app.moveItemToSection('10', '2', '3', 1);
+        const queued = app._crud.getPendingOperations();
+        assert.equal(queued.length, 1);
+        assert.deepEqual(queued[0], { id: queued[0].id, entity: 'item', action: 'update',
+            entity_id: 10, values: { section_id: 3 }, place: { after: expectedAnchor } });
+    }
 });

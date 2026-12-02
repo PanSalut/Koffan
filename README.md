@@ -54,6 +54,7 @@ I built the first version in **Next.js**, but it turned out to be very resource-
 - **Offline mode** - Create, edit and delete lists, sections and products without internet, with automatic synchronization when the connection returns
 - **Auto-completion** - Fuzzy search suggestions from your history, remembers sections
 - Organize products into sections (e.g., Dairy, Vegetables, Cleaning)
+- **New item position** - Choose in settings whether new products appear at the top or the bottom of a section
 - Mark products as purchased
 - Mark products as "uncertain" (can't find it in the store)
 - Real-time synchronization (WebSocket)
@@ -78,7 +79,7 @@ Open Koffan online and sign in once so the app and shopping data can be saved on
 
 You can create a new list with new sections and products entirely offline. Changes are saved on the device before the view updates and remain available after a page reload or reopening the app. When the connection returns, Koffan automatically sends pending changes and refreshes the list. Retrying a request after a lost response does not duplicate the same operation.
 
-Other shoppers see your offline changes after they reach the server. Changes to different products are combined. For overlapping edits, the last value accepted by the server for each updated field wins. Saving product details sends its name, note and quantity together.
+Other shoppers see your offline changes after they reach the server. Changes to different products are combined. Reordering or moving a product is saved relative to its neighbours, so products another shopper added in the meantime keep their place. For overlapping edits, the last value accepted by the server for each updated field wins. Saving product details sends its name, note and quantity together.
 
 If a change cannot be applied, for example because another shopper deleted the edited product, it stays pending and the app offers retry and discard controls. Discarding a failed change can also remove local changes that depend on it.
 
@@ -197,7 +198,7 @@ docker compose -f docker-compose.local.yaml up -d
 | `WEBHOOK_SECRET` | *(none)* | Secret used to sign webhook payloads with HMAC-SHA256 |
 | `WEBHOOK_EVENTS` | *(all item events)* | Comma-separated filter: `item.created`, `item.updated`, `item.completed`, `item.deleted` |
 
-`SESSION_DURATION` accepts Go duration units such as `m` (minutes) and `h` (hours), plus a whole-number `d` suffix for full 24-hour days (for example, `1d` or `7d`). Day values are specified on their own; the other units can be combined (for example, `1h30m`).
+`SESSION_DURATION` accepts Go duration units such as `m` (minutes) and `h` (hours), plus a whole-number `d` suffix for full 24-hour days (for example, `1d` or `7d`). Day values are specified on their own; the other units can be combined (for example, `1h30m`). Zero, negative or too large values are ignored with a warning in the log, and the default of 7 days is used.
 
 ### Accounts and Workspaces (optional)
 
@@ -301,6 +302,10 @@ For more information, check the **[Wiki](https://github.com/PanSalut/Koffan/wiki
 - [REST API](https://github.com/PanSalut/Koffan/wiki/REST-API) - Programmatic access, migrations, integrations
 - [Webhooks](https://github.com/PanSalut/Koffan/wiki/Webhooks) - Outbound item events for automation and notifications
 - [Multiple Instances](https://github.com/PanSalut/Koffan/wiki/Multiple-Instances) - Running separate instances for different households (or use [accounts and workspaces](#accounts-and-workspaces-optional) on one instance)
+
+## Contributors
+
+Thank you to everyone who has improved Koffan with code, translations and bug reports. See the full list of [contributors](https://github.com/PanSalut/Koffan/graphs/contributors).
 
 ## Feature Requests
 

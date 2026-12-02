@@ -62,6 +62,9 @@
         result.entity_id = resolveID(aliases, result.entity, result.entity_id);
         if (result.values.list_id !== undefined) result.values.list_id = resolveID(aliases, 'list', result.values.list_id);
         if (result.values.section_id !== undefined) result.values.section_id = resolveID(aliases, 'section', result.values.section_id);
+        for (const key of ['before', 'after']) {
+            if (result.place?.[key] !== undefined) result.place[key] = resolveID(aliases, 'item', result.place[key]);
+        }
         return result;
     }
 
@@ -99,6 +102,22 @@
         return { ...common, description: '', quantity: 0, completed: false, uncertain: false, ...values };
     }
 
+    function validatePlace(operation, place) {
+        if (operation.entity !== 'item' || operation.action !== 'update' || operation.values.sort_order !== undefined) {
+            throw error('Only item updates without sort_order can specify place');
+        }
+        const keys = place && typeof place === 'object' && !Array.isArray(place) ? Object.keys(place) : [];
+        if (keys.length !== 1) throw error('place must contain one placement');
+        const key = keys[0];
+        if (key === 'last' && place.last === true) return { last: true };
+        if (['before', 'after'].includes(key) && validID(place[key])) return { [key]: place[key] };
+        throw error('Invalid item placement');
+    }
+
+    function lastItemOrder(items) {
+        return items.reduce((last, item) => Math.max(last, item.sort_order ?? 0), items[0]?.sort_order ?? -1);
+    }
+
     function apply(state, operation, strict = true) {
         const { entity, action, entity_id: id, values } = operation;
         const collection = COLLECTION[entity];
@@ -127,10 +146,39 @@
             if (strict) throw error('The destination section no longer exists', 'conflict', 409);
             return;
         }
-        if (operation.prepend && !existing) {
+        if (operation.place) {
+            const { before, after } = operation.place;
+            const anchorID = before ?? after;
+            if (anchorID === id) throw error('An item cannot anchor itself');
+            const siblings = state.items.filter(item => item.section_id === next.section_id && item.id !== id);
+            const anchor = siblings.find(item => item.id === anchorID);
+            if (anchor && new Set(siblings.map(item => item.sort_order)).size !== siblings.length) {
+                // Temporary IDs count down in creation order, after the existing server IDs.
+                siblings.sort((a, b) => a.sort_order - b.sort_order ||
+                    Number(a.id < 0) - Number(b.id < 0) || Math.abs(a.id) - Math.abs(b.id));
+                siblings.forEach((item, index) => { item.sort_order = index; });
+            }
+            const last = lastItemOrder(siblings);
+            if (last >= Number.MAX_SAFE_INTEGER) {
+                if (strict) throw error('Cannot place an item beyond the maximum sort_order', 'conflict', 409);
+                return;
+            }
+            next.sort_order = anchor ? anchor.sort_order + (after !== undefined ? 1 : 0) : last + 1;
+            if (anchor) siblings.forEach(item => { if (item.sort_order >= next.sort_order) item.sort_order++; });
+        }
+        if (entity === 'item' && action === 'create' && !existing) {
             const siblings = state.items.filter(item => item.section_id === next.section_id);
-            next.sort_order = Math.min(0, ...siblings.map(item => item.sort_order));
-            siblings.forEach(item => { item.sort_order++; });
+            if (operation.prepend) {
+                next.sort_order = Math.min(0, ...siblings.map(item => item.sort_order));
+                siblings.forEach(item => { item.sort_order++; });
+            } else {
+                const last = lastItemOrder(siblings);
+                if (last >= Number.MAX_SAFE_INTEGER) {
+                    if (strict) throw error('Cannot append after the maximum sort_order', 'conflict', 409);
+                    return;
+                }
+                next.sort_order = last + 1;
+            }
         }
         if (entity === 'list' && next.is_active) state.lists.forEach(list => { list.is_active = false; });
         if (existing) Object.assign(existing, next);
@@ -305,7 +353,8 @@
                     // copy; pending operations are replayed on top, as after a refresh.
                     const empty = !record.initialized && !record.operations.length;
                     const newer = normalized.generated_at > (record.snapshot.generated_at || 0);
-                    if (!empty && !newer) return { save: false, value: false };
+                    // A fresh snapshot may already include a batch whose response was lost.
+                    if (record.sent_ids?.length || (!empty && !newer)) return { save: false, value: false };
                     rebase(record, normalized);
                     record.initialized = true;
                     return { value: true };
@@ -335,7 +384,9 @@
                         const values = validateValues(entity, action, input.values || {});
                         const id = action === 'create' ? record.next_temp_id-- : input.entity_id;
                         if (!validID(id)) throw error('Entity ID must be a nonzero integer');
-                        const operation = remapOperation({ id: uuid(), entity, action, entity_id: id, values }, record.aliases);
+                        const pending = { id: uuid(), entity, action, entity_id: id, values };
+                        if (input.place !== undefined) pending.place = validatePlace(pending, input.place);
+                        const operation = remapOperation(pending, record.aliases);
                         if (action === 'create') operation.values = defaults(record.state, entity, operation.values);
                         if (entity === 'item' && action === 'create' && input.prepend) operation.prepend = true;
                         apply(record.state, operation);
@@ -412,6 +463,7 @@
         async _refresh(epoch) {
             const snapshot = normalizeSnapshot(await this._json('/api/offline/snapshot', { method: 'GET', cache: 'no-store' }));
             await this._fenced(epoch, record => {
+                if (record.sent_ids?.length) return { save: false };
                 rebase(record, snapshot);
                 record.initialized = true;
             });
@@ -439,20 +491,32 @@
                             const operations = record.operations.slice(0, 100);
                             if (!operations.length) return { save: false, value: null };
                             const sent = new Set(record.sent_ids);
-                            operations.forEach(operation => sent.add(operation.id));
-                            record.sent_ids = [...sent];
-                            return { value: { client_id: record.client_id, operations: clone(operations) } };
+                            const newlySent = new Set(operations.map(operation => operation.id).filter(id => !sent.has(id)));
+                            record.sent_ids = [...sent, ...newlySent];
+                            return { value: { payload: { client_id: record.client_id, operations: clone(operations) }, newlySent } };
                         });
                         if (!batch) {
                             if (!synced) await this._refresh(epoch);
                             break;
                         }
-                        const reply = await this._json('/api/offline/sync', {
-                            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(batch)
-                        });
+                        const { payload, newlySent } = batch;
+                        let reply;
+                        try {
+                            reply = await this._json('/api/offline/sync', {
+                                method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+                            });
+                        } catch (cause) {
+                            // A rejection settles this attempt only. Earlier sends may have committed.
+                            if (cause?.status >= 400 && cause.status < 500 && newlySent.size) {
+                                await this._fenced(epoch, record => {
+                                    record.sent_ids = record.sent_ids.filter(id => !newlySent.has(id));
+                                });
+                            }
+                            throw cause;
+                        }
                         const snapshot = normalizeSnapshot(reply.snapshot);
                         if (!Array.isArray(reply.results) || !reply.results.length) throw error('Synchronization did not acknowledge any operations', 'protocol');
-                        const sent = new Map(batch.operations.map(operation => [operation.id, operation]));
+                        const sent = new Map(payload.operations.map(operation => [operation.id, operation]));
                         const acknowledgements = new Set();
                         for (const result of reply.results) {
                             const operation = sent.get(result.id);

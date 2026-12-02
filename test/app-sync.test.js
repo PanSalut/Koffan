@@ -484,3 +484,96 @@ for (const [mode, expected] of Object.entries(itemOrderCases.orders)) {
         }
     });
 }
+
+test('leaving the page does not start a sync, while a dropped connection still does', () => {
+    const { app, context } = loadApp();
+    const sockets = [];
+    context.WebSocket = class {
+        constructor(url) { this.url = url; sockets.push(this); }
+        close() { this.closed = true; }
+        send() {}
+    };
+    vm.runInContext(fs.readFileSync(require.resolve('../static/realtime.js'), 'utf8'), context);
+    const handlers = {};
+    context.window.addEventListener = (type, handler) => { handlers[type] = handler; };
+    let refreshes = 0;
+    app.fullRefresh = () => { refreshes++; };
+    app.initWebSocket();
+    sockets[0].onopen();
+    assert.equal(refreshes, 1, 'connecting catches up once');
+
+    // Firefox fires pagehide while visibilityState is still "visible". A sync
+    // started here would hold the offline store's lock in the frozen page.
+    handlers.pagehide();
+    assert.equal(app.connected, false);
+    assert.equal(refreshes, 1, 'a deliberate pause must not start a sync');
+    app.connect();
+    assert.equal(sockets.length, 1, 'a page being left does not reconnect');
+
+    handlers.pageshow();
+    assert.equal(refreshes, 2, 'a page restored from the back/forward cache catches up');
+    assert.equal(sockets.length, 2);
+    sockets[1].onopen();
+    refreshes = 0;
+    sockets[1].onerror();
+    assert.equal(refreshes, 1, 'an unexpected disconnect still refreshes');
+});
+
+test('a page that becomes visible again after pagehide without pageshow resumes syncing', () => {
+    const { app, context } = loadApp();
+    const sockets = [];
+    context.WebSocket = class {
+        constructor(url) { this.url = url; sockets.push(this); }
+        close() { this.closed = true; }
+        send() {}
+    };
+    vm.runInContext(fs.readFileSync(require.resolve('../static/realtime.js'), 'utf8'), context);
+    const handlers = {};
+    context.window.addEventListener = (type, handler) => { handlers[type] = handler; };
+    let visibility;
+    context.document.addEventListener = (type, handler) => { if (type === 'visibilitychange') visibility = handler; };
+    let refreshes = 0;
+    app.fullRefresh = () => { refreshes++; };
+    app.initWebSocket();
+    sockets[0].onopen();
+    handlers.pagehide();
+    context.document.visibilityState = 'hidden';
+    visibility();
+    context.document.visibilityState = 'visible';
+    refreshes = 0;
+    visibility();
+    assert.equal(app._pageHidden, false);
+    assert.equal(refreshes, 1);
+    assert.equal(sockets.length, 2, 'the socket reconnects');
+});
+
+test('a page restored in a background tab waits until it becomes visible before syncing', () => {
+    const { app, context } = loadApp();
+    const sockets = [];
+    context.WebSocket = class {
+        constructor(url) { this.url = url; sockets.push(this); }
+        close() { this.closed = true; }
+        send() {}
+    };
+    vm.runInContext(fs.readFileSync(require.resolve('../static/realtime.js'), 'utf8'), context);
+    const handlers = {};
+    context.window.addEventListener = (type, handler) => { handlers[type] = handler; };
+    let visibility;
+    context.document.addEventListener = (type, handler) => { if (type === 'visibilitychange') visibility = handler; };
+    let refreshes = 0;
+    app.fullRefresh = () => { refreshes++; };
+    app.initWebSocket();
+    sockets[0].onopen();
+    handlers.pagehide();
+    context.document.visibilityState = 'hidden';
+    refreshes = 0;
+    handlers.pageshow();
+    assert.equal(app._pageHidden, true);
+    assert.equal(refreshes, 0, 'a hidden restore does not take the sync lock');
+    assert.equal(sockets.length, 1);
+    context.document.visibilityState = 'visible';
+    visibility();
+    assert.equal(app._pageHidden, false);
+    assert.equal(refreshes, 1, 'the first sync starts once the page is visible');
+    assert.equal(sockets.length, 2);
+});

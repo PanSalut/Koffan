@@ -2,6 +2,17 @@
 (function () {
     const clone = value => JSON.parse(JSON.stringify(value));
     const byOrder = (a, b) => a.sort_order - b.sort_order || a.id - b.id;
+    function itemPlacement(previousID, nextID) {
+        if (previousID) return { after: previousID };
+        if (nextID) return { before: nextID };
+        return { last: true };
+    }
+    function droppedItemPlacement(id, sectionId) {
+        const container = document.getElementById?.(`section-${sectionId}`)?.querySelector('.active-items');
+        const ids = Array.from(container?.children || []).filter(row => row.dataset.itemId).map(row => Number(row.dataset.itemId));
+        const index = ids.indexOf(Number(id));
+        return index < 0 ? null : itemPlacement(ids[index - 1], ids[index + 1]);
+    }
     const entityItems = (state, entity) => state[entity === 'list' ? 'lists' : entity === 'section' ? 'sections' : 'items'];
     // Pages embed the snapshot current when they were rendered. It is drawn
     // before IndexedDB opens only when it is at least as new as the stored model
@@ -87,7 +98,8 @@
             return this.fullRefresh();
         },
         async fullRefresh() {
-            if (!this._crudReady || !navigator.onLine || this._syncNeedsLogin || this._legacyMigrationBlocked) return;
+            // A page being left must not start a sync: it could be frozen holding the store's lock.
+            if (!this._crudReady || !navigator.onLine || this._syncNeedsLogin || this._legacyMigrationBlocked || this._pageHidden) return;
             if (this._crudRefresh) return this._crudRefresh;
             this._crudRefresh = (async () => {
                 try {
@@ -486,17 +498,20 @@
                 this.mobileActionItem = null;
             },
             async crudMoveItem(id,sectionId,position) {
+                let place = position == null ? { last: true } : droppedItemPlacement(id, sectionId);
                 await this.initCRUD();
-                const rows = this.crudState().items.filter(item => item.section_id === Number(sectionId) && item.id !== Number(id)).sort(byOrder);
-                const sort_order = position ?? Math.max(-1,...rows.map(item => item.sort_order))+1;
-                const operations = position === undefined ? [] : rows.filter(item => item.sort_order >= sort_order).map(row => ({entity:'item',action:'update',entity_id:row.id,values:{sort_order:row.sort_order+1}}));
-                operations.push({entity:'item',action:'update',entity_id:Number(id),values:{section_id:Number(sectionId),sort_order}});
-                await this.crudBatch(operations);
+                id = this._crud.resolveID('item', Number(id));
+                sectionId = this._crud.resolveID('section', Number(sectionId));
+                if (!place) {
+                    const rows = this.crudState().items.filter(item => item.section_id === sectionId && item.id !== id && !item.completed).sort(byOrder);
+                    place = itemPlacement(rows[position - 1]?.id, rows[position]?.id);
+                }
+                await this.crudMutate('item','update',id,{section_id:sectionId},{place});
             },
-            async syncItemPosition(id,sectionId,index) {
-                const container = document.getElementById(`section-${sectionId}`)?.querySelector('.active-items');
-                const rows = Array.from(container?.children || []).filter(row => row.dataset.itemId);
-                await this.crudBatch(rows.map((row,index) => ({entity:'item',action:'update',entity_id:Number(row.dataset.itemId),values:{sort_order:index}})));
+            async syncItemPosition(id,sectionId) {
+                const place = droppedItemPlacement(id, sectionId);
+                if (!place) return;
+                await this.crudMutate('item','update',Number(id),{section_id:Number(sectionId)},{place});
             },
             async moveItemToSection(id,fromId,toId,index) { await this.crudMoveItem(id,toId,index); },
             async cycleSortMode(id,mode) {
@@ -533,14 +548,22 @@
                     await this.initCRUD();
                     this._realtime = new window.KoffanRealtime({url:()=>`${location.protocol==='https:'?'wss:':'ws:'}//${location.host}/ws`,onConnected:()=>this.fullRefresh(),onMessage:()=>{ if (this._crudRefresh) this._crudRefreshAgain = true; this.fullRefresh(); }});
                     this._realtime.start();
-                    this._crudVisibility = () => { if(document.hidden) this._realtime.pause(); else { this._realtime.reconnect(); this.fullRefresh(); } };
+                    // Same as the list page: Firefox fires pagehide before the page counts as hidden,
+                    // and becoming visible again resumes even when no pageshow follows.
+                    const resume = () => { this._pageHidden = false; if (navigator.onLine) this._realtime.reconnect(); this.fullRefresh(); };
+                    this._crudVisibility = () => { if (document.hidden) this._realtime.pause(); else resume(); };
+                    this._crudPageHide = () => { this._pageHidden = true; this._realtime.pause(); };
+                    this._crudPageShow = () => { if (this._pageHidden && !document.hidden) resume(); };
                     document.addEventListener('visibilitychange',this._crudVisibility);
+                    window.addEventListener('pagehide',this._crudPageHide);
+                    window.addEventListener('pageshow',this._crudPageShow);
                 },
                 destroy() {
                     this._destroyed=true;
                     this._realtime?.stop(); this._crud?.close?.(); clearTimeout(this._queueRetryTimer);
                     window.removeEventListener('online',this._crudOnline); window.removeEventListener('offline',this._crudOffline);
                     document.removeEventListener('visibilitychange',this._crudVisibility);
+                    window.removeEventListener('pagehide',this._crudPageHide); window.removeEventListener('pageshow',this._crudPageShow);
                 },
                 renderCRUD(state) {
                     if (!state && !this._crudReady) return;

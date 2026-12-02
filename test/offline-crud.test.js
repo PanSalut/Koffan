@@ -608,3 +608,249 @@ test('a newer page snapshot replaces an older stored copy and keeps pending chan
     assert.equal(await client.seed(blank()), false, 'a snapshot without a generation time never replaces stored data');
     assert.equal(client.getState().items.length, 2);
 });
+
+test('pending placement rebases before its neighbour after a concurrent prepend', async () => {
+    const snapshot = base();
+    snapshot.items.push({ id: 4, name: 'Eggs', section_id: 2, sort_order: 1 });
+    const remote = copy(snapshot);
+    remote.items.forEach(item => item.sort_order++);
+    remote.items.push({ id: 5, name: 'Tea', section_id: 2, sort_order: 0 });
+    const { client } = await model({ snapshot, request: async () => ok(remote) });
+    const orders = () => client.getState().items.sort((a, b) => a.sort_order - b.sort_order).map(item => [item.name, item.sort_order]);
+    const [move] = await client.mutateMany([{ entity: 'item', action: 'update', entity_id: 4, values: { section_id: 2 }, place: { before: 3 } }]);
+    assert.deepEqual(orders(), [['Eggs', 0], ['Milk', 1]]);
+    await client.refresh();
+    assert.deepEqual(orders(), [['Tea', 0], ['Eggs', 1], ['Milk', 2]]);
+
+    remote.items = remote.items.filter(item => item.id !== 3);
+    await client.refresh();
+    assert.deepEqual(orders(), [['Tea', 0], ['Eggs', 1]]);
+    assert.deepEqual(client.getPendingOperations(), [move]);
+});
+
+test('placement shifts only destination siblings and falls back to last for a missing neighbour', async () => {
+    const snapshot = base();
+    snapshot.sections.push({ id: 6, list_id: 1, name: 'Pantry' });
+    snapshot.items.push({ id: 4, section_id: 6, sort_order: 5 }, { id: 5, section_id: 6, sort_order: 9 });
+    const { client } = await model({ snapshot });
+    const move = (entity_id, place, values = {}) => client.mutate({ entity: 'item', action: 'update', entity_id, values, place });
+    const orders = section => client.getState().items.filter(item => item.section_id === section)
+        .sort((a, b) => a.sort_order - b.sort_order).map(item => [item.id, item.sort_order]);
+    await move(3, { after: 4 }, { section_id: 6 });
+    assert.deepEqual(orders(6), [[4, 5], [3, 6], [5, 10]]);
+    await move(4, { last: true });
+    assert.deepEqual(orders(6), [[3, 6], [5, 10], [4, 11]]);
+    await move(3, { before: 5 }, { section_id: 2 });
+    assert.deepEqual(orders(2), [[3, 0]]);
+    await move(5, { after: 3 });
+    assert.deepEqual(orders(6), [[4, 11], [5, 12]]);
+});
+
+test('anchor aliases remap unsent placement and preserve a previously sent placement on retry', async () => {
+    const started = deferred(), release = deferred(), bodies = [];
+    const { client } = await model({ request: async (_url, options) => {
+        const body = JSON.parse(options.body);
+        bodies.push(body);
+        const snapshot = base();
+        snapshot.items.push({ id: 10, section_id: 2, name: 'Tea', sort_order: 1 });
+        if (bodies.length === 1) {
+            started.resolve();
+            await release.promise;
+            return ack({ operations: [body.operations[0]] }, snapshot, { '-1': 10 });
+        }
+        snapshot.items[0].sort_order = 1;
+        snapshot.items[1].sort_order = 2;
+        return ack(body, snapshot);
+    } });
+    const anchor = await client.mutate({ entity: 'item', action: 'create', values: { name: 'Tea', section_id: 2 } });
+    const move = { entity: 'item', action: 'update', entity_id: 3 };
+    await client.mutate({ ...move, place: { after: anchor.entity_id } });
+    const sync = client.sync();
+    await started.promise;
+    await client.mutate({ ...move, place: { before: anchor.entity_id } });
+    release.resolve();
+    await sync;
+    assert.deepEqual(bodies[1].operations[0], bodies[0].operations[1]);
+    assert.deepEqual(bodies[1].operations[0].place, { after: anchor.entity_id });
+    assert.deepEqual(bodies[1].operations[1].place, { before: 10 });
+    const after = await client.mutate({ ...move, place: { after: anchor.entity_id } });
+    assert.deepEqual(after.place, { after: 10 });
+    await assert.rejects(client.mutate({ ...move, entity_id: 10, place: { before: anchor.entity_id } }), { code: 'validation' });
+});
+
+test('invalid placement shapes, targets and unsafe shifts do not change durable state', async () => {
+    const snapshot = base();
+    snapshot.items.push({ id: 4, section_id: 2, sort_order: Number.MAX_SAFE_INTEGER });
+    const { client, storage } = await model({ snapshot });
+    const before = storage.read();
+    const update = { entity: 'item', action: 'update', entity_id: 3 };
+    for (const place of [null, [], {}, true, { last: false }, { last: 1 }, { before: '4' }, { after: 0 },
+        { before: 1.5 }, { after: 2 ** 53 }, { first: true }, { last: true, before: 4 }, { after: 3 }]) {
+        await assert.rejects(client.mutate({ ...update, place }), { code: 'validation' });
+    }
+    for (const change of [{ entity: 'list' }, { entity: 'section' }, { action: 'create', values: { name: 'Tea', section_id: 2 } },
+        { action: 'delete' }, { values: { sort_order: 0 } }]) {
+        await assert.rejects(client.mutate({ ...update, ...change, place: { last: true } }), { code: 'validation' });
+    }
+    for (const place of [{ last: true }, { before: 4 }, { after: 4 }]) {
+        await assert.rejects(client.mutate({ ...update, place }), { code: 'conflict' });
+    }
+    assert.deepEqual(storage.read(), before);
+});
+
+for (const prepend of [false, true]) {
+    test(`a lost ${prepend ? 'prepend' : 'append'} acknowledgement keeps one local copy through reload and refresh`, async () => {
+        const server = base();
+        server.generated_at = 1000;
+        const bodies = [];
+        const request = async (_url, options) => {
+            if (options.method === 'GET') return ok(server);
+            const body = JSON.parse(options.body);
+            bodies.push(body);
+            if (bodies.length === 1) {
+                const [create] = body.operations;
+                if (create.prepend) server.items.forEach(item => item.sort_order++);
+                server.items.push({ ...create.values, id: 8, sort_order: create.prepend ? 0 : 1 });
+                server.generated_at = 2000;
+                throw new TypeError('Response lost after server commit');
+            }
+            return ack(body, server, { '-1': 8 });
+        };
+        const { client, storage } = await model({ snapshot: server, request });
+        const create = await client.mutate({ entity: 'item', action: 'create', values: { name: 'Tea', section_id: 2 }, prepend });
+        await assert.rejects(client.sync(), /Response lost/);
+        client.close();
+
+        const reloaded = new OfflineCRUD({ storage, request });
+        await reloaded.init();
+        const pending = storage.read();
+        assert.deepEqual(pending.sent_ids, [create.id]);
+        assert.equal(await reloaded.seed(server), false);
+        const orders = state => state.items.map(item => [item.id, item.name, item.sort_order]);
+        const expected = [[3, 'Milk', prepend ? 1 : 0], [create.entity_id, 'Tea', prepend ? 0 : 1]];
+        assert.deepEqual(orders(reloaded.getState()), expected);
+        assert.deepEqual(orders(await reloaded.refresh()), expected);
+        assert.deepEqual(storage.read(), pending);
+
+        await reloaded.sync();
+        assert.equal(bodies.length, 2);
+        assert.deepEqual(bodies[1], bodies[0]);
+        assert.deepEqual(reloaded.getState().items, server.items);
+        assert.equal(reloaded.resolveID('item', create.entity_id), 8);
+        assert.equal(reloaded.pendingCount, 0);
+        assert.deepEqual(storage.read().sent_ids, []);
+    });
+}
+
+test('seed adopts a newer page snapshot once the sent IDs have cleared', async () => {
+    const server = base();
+    const { client, storage } = await model({ request: async (_url, options) => {
+        server.items[0].completed = true;
+        server.generated_at = 1000;
+        return ack(JSON.parse(options.body), server);
+    } });
+    await client.mutate({ entity: 'item', action: 'update', entity_id: 3, values: { completed: true } });
+    await client.sync();
+    assert.deepEqual(storage.read().sent_ids, []);
+
+    const newer = copy(server);
+    newer.generated_at = 2000;
+    newer.items[0].name = 'Oat milk';
+    assert.equal(await client.seed(newer), true);
+    assert.deepEqual(client.getState().items, newer.items);
+    assert.equal(client.snapshotTime, newer.generated_at);
+});
+
+for (const status of [400, 408, 409, 413, 429, 'redirect']) {
+    test(`first-attempt rejection ${status} releases the snapshot gate and preserves pending edits`, async () => {
+        const { client, storage } = await model({ request: async () => ({
+            ok: status === 'redirect', redirected: status === 'redirect', status: status === 'redirect' ? 200 : status,
+            json: async () => ({ error: 'Batch rejected' })
+        }) });
+        const op = await client.mutate({ entity: 'item', action: 'update', entity_id: 3, values: { completed: true } });
+        await assert.rejects(client.sync(), { status: status === 'redirect' ? 401 : status, message: 'Batch rejected' });
+        assert.deepEqual(storage.read().sent_ids, []);
+        const newer = base();
+        newer.generated_at = 1000;
+        newer.items[0].name = 'Oat milk';
+        assert.equal(await client.seed(newer), true);
+        assert.deepEqual(client.getState().items, [{ ...newer.items[0], completed: true }]);
+        assert.deepEqual(client.getPendingOperations(), [op]);
+    });
+}
+
+test('a rejected retry releases only the operations first sent in that attempt', async () => {
+    let calls = 0;
+    const { client, storage } = await model({ request: async () => {
+        if (++calls === 1) throw new TypeError('Response lost');
+        return { ok: false, status: 413, json: async () => ({ error: 'Too large' }) };
+    } });
+    const first = await client.mutate({ entity: 'item', action: 'create', values: { name: 'Tea', section_id: 2 } });
+    await assert.rejects(client.sync(), /Response lost/);
+    const second = await client.mutate({ entity: 'item', action: 'update', entity_id: 3, values: { completed: true } });
+    await assert.rejects(client.sync(), { status: 413 });
+    assert.deepEqual(storage.read().sent_ids, [first.id]);
+    assert.deepEqual(client.getPendingOperations(), [first, second]);
+    assert.equal(await client.seed({ ...base(), generated_at: 1000 }), false);
+});
+
+test('server and protocol failures retain the sent IDs', async () => {
+    for (const [response, expectedError] of [
+        [{ ok: false, status: 500, json: async () => ({}) }, { status: 500 }],
+        [ok({ results: [], snapshot: base() }), { code: 'protocol' }]
+    ]) {
+        const { client, storage } = await model({ request: async () => response });
+        const op = await client.mutate({ entity: 'item', action: 'create', values: { name: 'Tea', section_id: 2 } });
+        await assert.rejects(client.sync(), expectedError);
+        assert.deepEqual(storage.read().sent_ids, [op.id]);
+        assert.equal(await client.seed({ ...base(), generated_at: 1000 }), false);
+    }
+});
+
+test('anchored placement splits ties in ID order and preserves gaps when orders are distinct', async () => {
+    for (const [a, b, place, expected] of [
+        [0, 0, { after: 1 }, [['A', 0], ['C', 1], ['B', 2]]],
+        [0, 0, { before: 2 }, [['A', 0], ['C', 1], ['B', 2]]],
+        [Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER, { after: 1 }, [['A', 0], ['C', 1], ['B', 2]]],
+        [5, 9, { after: 1 }, [['A', 5], ['C', 6], ['B', 10]]],
+        [4, 4, { before: 99999 }, [['A', 4], ['B', 4], ['C', 5]]]
+    ]) {
+        const snapshot = base();
+        snapshot.items = [
+            { id: 2, section_id: 2, name: 'B', sort_order: b },
+            { id: 1, section_id: 2, name: 'A', sort_order: a },
+            { id: 3, section_id: 2, name: 'C', sort_order: 1 }
+        ];
+        const { client } = await model({ snapshot });
+        await client.mutate({ entity: 'item', action: 'update', entity_id: 3, place });
+        const rows = client.getState().items.sort((a, b) => a.sort_order - b.sort_order || a.id - b.id);
+        assert.deepEqual(rows.map(item => [item.name, item.sort_order]), expected);
+    }
+});
+
+test('an unsent append follows newer prepends locally and keeps its original payload', async () => {
+    const { client } = await model();
+    const bread = await client.mutate({ entity: 'item', action: 'create', values: { name: 'Bread', section_id: 2 } });
+    assert.equal(bread.values.sort_order, 1);
+    const newer = base();
+    newer.generated_at = 1000;
+    newer.items[0].sort_order = 2;
+    newer.items.push({ id: 4, section_id: 2, name: 'Tea', sort_order: 1 }, { id: 5, section_id: 2, name: 'Jam', sort_order: 0 });
+    assert.equal(await client.seed(newer), true);
+    const rows = client.getState().items.sort((a, b) => a.sort_order - b.sort_order);
+    assert.deepEqual(rows.map(item => [item.name, item.sort_order]), [['Jam', 0], ['Tea', 1], ['Milk', 2], ['Bread', 3]]);
+    assert.deepEqual(client.getPendingOperations(), [bread]);
+});
+
+test('tied temporary siblings use their eventual server ID order for placement', async () => {
+    const { client } = await model();
+    const [tea, rice, eggs] = await client.mutateMany(['Tea', 'Rice', 'Eggs'].map(name => ({
+        entity: 'item', action: 'create', values: { name, section_id: 2 }
+    })));
+    for (const item of [tea, rice]) {
+        await client.mutate({ entity: 'item', action: 'update', entity_id: item.entity_id, values: { sort_order: 0 } });
+    }
+    await client.mutate({ entity: 'item', action: 'update', entity_id: eggs.entity_id, place: { after: tea.entity_id } });
+    const rows = client.getState().items.sort((a, b) => a.sort_order - b.sort_order);
+    assert.deepEqual(rows.map(item => [item.name, item.sort_order]), [['Milk', 0], ['Tea', 1], ['Eggs', 2], ['Rice', 3]]);
+});
