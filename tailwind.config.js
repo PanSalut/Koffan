@@ -19,7 +19,19 @@ module.exports = {
     theme: {
         extend: {
             colors: {
-                primary: '#f9a8d4',
+                yuzu: {
+                    50: '#f0f9fd',
+                    100: '#e0f3fc',
+                    200: '#c9e8f7',
+                    300: '#b0def3',
+                    400: '#9ad3ef',
+                    500: '#5aa2c8',
+                    600: '#28759b',
+                    700: '#1f5d7b',
+                    800: '#1b4c65',
+                    900: '#173f53',
+                    950: '#102b39'
+                },
                 uncertain: '#fef3c7'
             }
         }

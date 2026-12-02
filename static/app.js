@@ -1,3 +1,5 @@
+const TOAST_DURATION_MS = 3000;
+
 // Toast Notification System
 window.Toast = {
     container: null,
@@ -6,14 +8,14 @@ window.Toast = {
         this.container = document.getElementById('toast-container');
     },
 
-    show(message, type = 'info', duration = 3000) {
+    show(message, type = 'info', duration = TOAST_DURATION_MS, action) {
         if (!this.container) this.init();
         if (!this.container) return;
 
         const toast = document.createElement('div');
-        const baseClasses = 'min-w-[280px] max-w-[90vw] px-5 py-3 rounded-2xl shadow-xl text-sm font-medium flex items-center gap-3 transform transition-all duration-300 ease-out';
+        const baseClasses = 'min-w-[280px] max-w-[90vw] px-5 py-3 rounded-2xl shadow-xl text-sm font-medium flex items-center gap-3 transform transition-all duration-300 ease-out pointer-events-auto touch-pan-y select-none';
         const typeClasses = {
-            warning: 'bg-rose-100 dark:bg-rose-900/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800',
+            warning: 'bg-yuzu-100 dark:bg-yuzu-900/50 text-yuzu-700 dark:text-yuzu-300 border border-yuzu-200 dark:border-yuzu-800',
             info: 'bg-stone-100 dark:bg-stone-700 text-stone-700 dark:text-stone-200 border border-stone-200 dark:border-stone-600',
             success: 'bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
         };
@@ -25,27 +27,84 @@ window.Toast = {
                 ${type === 'success' ? '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>' : ''}
                 ${type === 'info' ? '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>' : ''}
             </svg>
-            <span class="flex-1">${message}</span>
+            <span class="flex-1 min-w-0 break-words">${message}</span>
         `;
 
         // Start hidden
         toast.style.opacity = '0';
         toast.style.transform = 'translateY(1rem)';
 
+        let actionButton;
+        let dismissed = false;
+        let gesture;
+        let suppressActionClick = false;
+        const dismiss = (direction = 0) => {
+            if (dismissed) return;
+            dismissed = true;
+            clearTimeout(timeout);
+            if (actionButton) actionButton.disabled = true;
+            toast.style.transitionDuration = '';
+            toast.style.pointerEvents = 'none';
+            toast.style.opacity = '0';
+            toast.style.transform = direction ? `translateX(${direction * 100}vw)` : 'translateY(1rem)';
+            setTimeout(() => toast.remove(), 300);
+        };
+        toast.addEventListener('pointerdown', event => {
+            if (dismissed || !event.isPrimary || event.button !== 0) return;
+            gesture = { id: event.pointerId, x: event.clientX, y: event.clientY, swiping: false };
+            suppressActionClick = false;
+        });
+        toast.addEventListener('pointermove', event => {
+            if (dismissed || gesture?.id !== event.pointerId) return;
+            const dx = event.clientX - gesture.x;
+            if (!gesture.swiping) {
+                if (Math.abs(dx) < 8 || Math.abs(dx) <= Math.abs(event.clientY - gesture.y)) return;
+                gesture.swiping = true;
+                suppressActionClick = true;
+                toast.setPointerCapture(event.pointerId);
+                toast.style.transitionDuration = '0ms';
+            }
+            toast.style.transform = `translateX(${dx}px)`;
+        });
+        const endGesture = event => {
+            if (dismissed || gesture?.id !== event.pointerId) return;
+            const { x, swiping } = gesture;
+            gesture = null;
+            if (!swiping) return;
+            const dx = event.clientX - x;
+            if (event.type === 'pointerup' && Math.abs(dx) >= 56) {
+                dismiss(Math.sign(dx));
+                return;
+            }
+            toast.style.transitionDuration = '';
+            toast.style.transform = 'translateX(0)';
+        };
+        toast.addEventListener('pointerup', endGesture);
+        toast.addEventListener('pointercancel', endGesture);
+        if (action) {
+            toast.setAttribute('role', 'status');
+            actionButton = document.createElement('button');
+            actionButton.type = 'button';
+            actionButton.className = 'pointer-events-auto shrink-0 rounded px-2 py-1 font-semibold underline underline-offset-2';
+            actionButton.textContent = action.label;
+            actionButton.addEventListener('click', event => {
+                if (dismissed || (suppressActionClick && event.detail > 0)) return;
+                dismiss();
+                action.onClick();
+            });
+            toast.appendChild(actionButton);
+        }
+
         this.container.appendChild(toast);
 
         // Animate in
         requestAnimationFrame(() => {
+            if (dismissed) return;
             toast.style.opacity = '1';
-            toast.style.transform = 'translateY(0)';
+            if (!gesture?.swiping) toast.style.transform = 'translateY(0)';
         });
 
-        // Remove after duration
-        setTimeout(() => {
-            toast.style.opacity = '0';
-            toast.style.transform = 'translateY(1rem)';
-            setTimeout(() => toast.remove(), 300);
-        }, duration);
+        const timeout = setTimeout(dismiss, Math.min(duration, TOAST_DURATION_MS));
     }
 };
 
@@ -85,7 +144,7 @@ window.checkEmptyStates = function() {
                 '</svg></div>' +
                 '<p class="text-stone-600 dark:text-stone-300 font-medium" x-text="t(\'sections.no_sections\')"></p>' +
                 '<p class="text-sm text-stone-400 dark:text-stone-500 mt-1" x-text="t(\'sections.add_first_section\')"></p>' +
-                '<button @click="showManageSections = true" class="mt-4 bg-pink-400 hover:bg-pink-500 text-white px-5 py-2.5 rounded-lg text-sm font-medium transition-colors" x-text="t(\'sections.add_section_btn\')"></button>' +
+                '<button @click="showManageSections = true" class="mt-4 bg-yuzu-400 hover:bg-yuzu-500 text-yuzu-950 px-5 py-2.5 rounded-lg text-sm font-medium transition-colors" x-text="t(\'sections.add_section_btn\')"></button>' +
                 '</div>'
             );
             Alpine.initTree(document.getElementById('empty-no-sections'));
@@ -120,6 +179,15 @@ window.checkEmptyStates = function() {
 };
 
 // Fuzzy Search Utilities
+function normalizeForExactMatch(value) {
+    return String(value ?? '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .trim()
+        .replace(/\s+/g, ' ');
+}
+
 function normalizePolish(str) {
     const map = {
         'ą': 'a', 'ć': 'c', 'ę': 'e', 'ł': 'l', 'ń': 'n',
@@ -204,6 +272,18 @@ function fuzzyMatchScore(query, text) {
     return Math.max(bestWordScore, fullScore);
 }
 
+function isOpenLastListEnabled() {
+    return (localStorage.getItem('openLastList') ?? 'true') === 'true';
+}
+
+function readCompletedSections() {
+    try {
+        return JSON.parse(localStorage.getItem('completedSections')) || {};
+    } catch (_) {
+        return {};
+    }
+}
+
 // Shopping List Alpine.js Component
 function shoppingList() {
     return {
@@ -244,8 +324,10 @@ function shoppingList() {
         historyItems: [],
         historySearch: '',
         selectedHistoryIds: [],
-        historySectionMode: localStorage.getItem('history_section_mode') || 'use_first_section',
-
+        historySectionMode: localStorage.getItem('history_section_mode') || 'auto_create_section',
+        moveSectionsBottom: localStorage.getItem('moveSectionsBottom') === 'true',
+        openLastList: isOpenLastListEnabled(),
+        
         // Import/Export
         showImportPreview: false,
         importPreview: {},
@@ -271,20 +353,19 @@ function shoppingList() {
         // Auto-completion
         suggestions: [],
         showSuggestions: false,
+        suggestionSource: null,
+        suggestionQuery: '',
+        _suggestionRequest: 0,
+        _currentProductNames: new Set(),
+        _removedSuggestionIds: new Set(),
         selectedSuggestionIndex: -1,
         itemNameInput: '',
         _suggestionTimer: null,
 
-        // Quick Add inline
-        quickAddSectionId: null,
-        quickAddName: '',
-        quickAddSuggestions: [],
-        showQuickAddSuggestions: false,
-        selectedQuickAddSuggestionIndex: -1,
-        _quickAddSuggestionTimer: null,
-
         // Show/hide completed items (shared state for both desktop + mobile toggle buttons)
         showCompleted: document.querySelector('[data-show-completed]')?.dataset?.showCompleted === 'true',
+        completedSections: readCompletedSections(),
+        completedSectionIds: [],
 
         // Search
         searchQuery: '',
@@ -307,27 +388,9 @@ function shoppingList() {
             return match ? match[1] : null;
         },
 
-        // Check if add-item form is currently active (to prevent dropdown updates during form use)
-        _isAddFormActive() {
-            // Check if mobile add-item modal is open
-            if (this.showAddItem) {
-                return true;
-            }
-            // Check if desktop form has focus (name input or section select)
-            const desktopForm = document.getElementById('add-item-form');
-            if (desktopForm) {
-                const activeEl = document.activeElement;
-                if (desktopForm.contains(activeEl)) {
-                    return true;
-                }
-            }
-            return false;
-        },
-
         async init() {
             await this.initOffline();
             this.initWebSocket();
-            this.initCompletedSectionsStore();
             this.initLocalActionTracking();
             // Preserve the touched row until iOS delivers its click after pointerup.
             this._onPointerDown = event => {
@@ -366,7 +429,6 @@ function shoppingList() {
             document.addEventListener('keydown', (e) => {
                 if (!((e.ctrlKey || e.metaKey) && e.key === 'f')) return;
                 if (window.innerWidth <= 768) return;
-                if (this.stats.total <= 5) return;
 
                 const activeEl = document.activeElement;
                 if (activeEl === this.$refs.searchInput) return;
@@ -431,23 +493,33 @@ function shoppingList() {
             });
         },
 
-        initCompletedSectionsStore() {
-            // Load state from localStorage
-            try {
-                const saved = localStorage.getItem('completedSections');
-                Alpine.store('completedSections', saved ? JSON.parse(saved) : {});
-            } catch (e) {
-                Alpine.store('completedSections', {});
-            }
+        isCompletedSectionOpen(id) {
+            return !!this.completedSections[`section-${id}`];
         },
 
         saveCompletedSections() {
             try {
-                const store = Alpine.store('completedSections');
-                localStorage.setItem('completedSections', JSON.stringify(store));
+                localStorage.setItem('completedSections', JSON.stringify(this.completedSections));
             } catch (e) {
                 console.error('Failed to save completed sections:', e);
             }
+        },
+
+        toggleCompletedSection(id) {
+            this.completedSections[`section-${id}`] = !this.isCompletedSectionOpen(id);
+            this.saveCompletedSections();
+        },
+
+        get allCompletedSectionsOpen() {
+            return this.showCompleted && this.completedSectionIds.length > 0 &&
+                this.completedSectionIds.every(id => this.isCompletedSectionOpen(id));
+        },
+
+        async toggleAllCompletedSections(listId) {
+            const open = !this.allCompletedSectionsOpen;
+            if (!this.showCompleted) await this.toggleShowCompleted(listId);
+            for (const id of this.completedSectionIds) this.completedSections[`section-${id}`] = open;
+            this.saveCompletedSections();
         },
 
         initLocalActionTracking() {
@@ -776,7 +848,7 @@ function shoppingList() {
         connect() {
             if (!navigator.onLine || document.visibilityState === 'hidden') return;
             if (!this._realtime) {
-                this._realtime = new window.KoffanRealtime({
+                this._realtime = new window.YuzuRealtime({
                     url: () => `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}/ws`,
                     onConnected: () => {
                         this.ws = this._realtime.socket;
@@ -1141,6 +1213,40 @@ function shoppingList() {
                     document.getElementById('sections-list')?.insertAdjacentHTML('beforeend', html.trim());
                 }
                 this.$nextTick(() => this.initMobileSortable());
+
+
+                // Déplacer automatiquement la section tout en bas si tous ses articles sont achetés
+               // Déplacer automatiquement la section tout en bas si tous ses articles sont achetés
+                if (localStorage.getItem('moveSectionsBottom') === 'true') {
+                    const secEl = document.getElementById(`section-${sectionId}`);
+                    const sectionsContainer = document.getElementById('sections-list');
+                    if (secEl && sectionsContainer) {
+                        const activeCount = secEl.querySelectorAll('.active-items [data-item-id]').length;
+                        const completedCount = secEl.querySelectorAll('.completed-items [data-item-id]').length;
+                        const allSections = Array.from(sectionsContainer.querySelectorAll(':scope > [id^="section-"]'));
+                        const isAlreadyLast = allSections[allSections.length - 1]?.id === `section-${sectionId}`;
+
+                        if (activeCount === 0 && completedCount > 0 && !isAlreadyLast) {
+                            sectionsContainer.appendChild(secEl);
+
+                            const orderedIds = Array.from(sectionsContainer.querySelectorAll(':scope > [id^="section-"]'))
+                                .map(el => el.dataset.sectionId)
+                                .filter(Boolean);
+
+                            this.markLocalAction('sections_reordered');
+                            const res = await fetch('/sections/reorder', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                                body: `ids=${orderedIds.join(',')}`
+                            });
+                            if (!res.ok) {
+                                console.error('[MoveSectionsBottom] Erreur serveur sur /sections/reorder :', res.status);
+                            }
+                            this.refreshManageSectionsModal();
+                        }
+                    }
+                }
+                
             } catch (error) {
                 console.warn('[App] Section refresh failed:', error);
             }
@@ -1283,16 +1389,10 @@ function shoppingList() {
         },
 
         updateSectionSelects(sections) {
-            // Skip if user is actively using the add-item form (prevents race condition)
-            if (this._isAddFormActive()) {
-                console.log('[App] Skipping section select update - form is active');
-                return;
-            }
-
             // Find all section selects
             const selects = document.querySelectorAll('select[name="section_id"]');
             selects.forEach(select => {
-                const currentValue = select.value;
+                const currentValue = this._crud?.resolveID?.('section', select.value) ?? select.value;
 
                 // Clear all options
                 select.innerHTML = '';
@@ -1575,7 +1675,7 @@ function shoppingList() {
             if (this._toggleInFlight[itemId]) return;
             const item = document.getElementById(`item-${itemId}`);
             if (!item) return;
-            const previous = item.querySelector('button > span')?.classList.contains('bg-pink-400') || false;
+            const previous = item.querySelector('button > span')?.classList.contains('bg-yuzu-400') || false;
             const completed = !previous;
             this._toggleInFlight[itemId] = true;
             this._pendingCompletions[itemId] = completed;
@@ -1606,7 +1706,7 @@ function shoppingList() {
         },
 
         clearPendingStyle(item) {
-            item?.classList.remove('pending-sync', 'bg-rose-50/40', 'border-l-2', 'border-rose-400');
+            item?.classList.remove('pending-sync', 'bg-yuzu-50/40', 'border-l-2', 'border-yuzu-400');
             if (item) delete item.dataset.pendingSync;
             item?.querySelector('.offline-sync-badge')?.remove();
         },
@@ -1644,16 +1744,16 @@ function shoppingList() {
             if (!item) return;
             const section = document.getElementById(`section-${sectionId}`);
             const checkbox = item.querySelector('button > span');
-            const before = !!checkbox?.classList.contains('bg-pink-400');
+            const before = !!checkbox?.classList.contains('bg-yuzu-400');
             const completed = desired === undefined ? !before : desired;
             item.dataset.completed = String(completed);
             item.querySelector('button')?.setAttribute('aria-checked', String(completed));
             if (before !== completed) {
                 if (checkbox) {
-                    checkbox.classList.toggle('bg-pink-400', completed);
+                    checkbox.classList.toggle('bg-yuzu-400', completed);
                     for (const name of ['flex', 'items-center', 'justify-center']) checkbox.classList.toggle(name, completed);
-                    for (const name of ['border-2', 'border-stone-300', 'dark:border-stone-500', 'hover:border-pink-400', 'transition-transform', 'hover:scale-110']) checkbox.classList.toggle(name, !completed);
-                    checkbox.innerHTML = completed ? '<svg class="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path></svg>' : '';
+                    for (const name of ['border-2', 'border-stone-300', 'dark:border-stone-500', 'hover:border-yuzu-600', 'transition-transform', 'hover:scale-110']) checkbox.classList.toggle(name, !completed);
+                    checkbox.innerHTML = completed ? '<svg class="w-3 h-3 text-yuzu-950" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path></svg>' : '';
                 }
                 const name = item.querySelector('.item-name');
                 if (name && !item.classList.contains('shopping-item')) {
@@ -1670,7 +1770,7 @@ function shoppingList() {
                 item.classList.add('pending-sync');
                 item.dataset.pendingSync = 'true';
                 const offline = !this.isOnline || !navigator.onLine;
-                for (const name of ['bg-rose-50/40', 'border-l-2', 'border-rose-400']) {
+                for (const name of ['bg-yuzu-50/40', 'border-l-2', 'border-yuzu-400']) {
                     item.classList.toggle(name, offline);
                 }
             } else {
@@ -1736,49 +1836,6 @@ function shoppingList() {
                 }
             } catch (error) {
                 console.error('Failed to move item:', error);
-            }
-        },
-
-        async deleteItem() {
-            if (!this.mobileActionItem) return;
-            if (!this.isOnline) {
-                window.Toast.show(t('offline.action_blocked'), 'warning');
-                this.mobileActionItem = null;
-                return;
-            }
-            const confirmed = confirm(t('confirm.delete_item', { name: this.mobileActionItem.name }));
-            if (!confirmed) return;
-
-            const itemId = this.mobileActionItem.id;
-            const sectionId = this.mobileActionItem.section_id;
-            this.mobileActionItem = null;
-
-            await this.deleteItemDirect(itemId, sectionId);
-        },
-
-        // Delete item via fetch + DOM removal (used by both desktop and mobile)
-        async deleteItemDirect(itemId, sectionId) {
-            this.markLocalAction('item_deleted');
-            try {
-                const response = await fetch(`/items/${itemId}`, { method: 'DELETE' });
-                if (!response.ok) return;
-
-                const item = document.getElementById(`item-${itemId}`);
-                if (item) {
-                    Alpine.destroyTree(item);
-                    item.remove();
-                }
-
-                const section = document.getElementById(`section-${sectionId}`);
-                if (section) {
-                    this.updateSectionCounter(section);
-                    this.updateCompletedVisibility(section);
-                }
-
-                window.checkEmptyStates();
-                this.refreshStats();
-            } catch (error) {
-                console.error('[Delete] Failed:', error);
             }
         },
 
@@ -1921,23 +1978,19 @@ function shoppingList() {
             }
         },
 
-        async deleteHistoryItem(item) {
+        async deleteHistoryItem(item, { confirmDeletion = true } = {}) {
             if (!this.isOnline) {
                 window.Toast.show(t('offline.action_blocked'), 'warning');
                 return;
             }
 
-            const confirmed = confirm(t('history.confirm_delete', { name: item.name }));
-            if (!confirmed) return;
+            if (confirmDeletion && !confirm(t('history.confirm_delete', { name: item.name }))) return;
+            if (!Number.isSafeInteger(item.id) || item.id <= 0) return;
 
             try {
                 const response = await fetch(`/api/history/${item.id}`, { method: 'DELETE' });
-                if (response.ok) {
-                    this.historyItems = this.historyItems.filter(h => h.id !== item.id);
-                    this.selectedHistoryIds = this.selectedHistoryIds.filter(id => id !== item.id);
-                    // Refresh suggestions cache
-                    this.cacheSuggestions();
-                }
+                if (!response.ok && response.status !== 404) throw new Error('Failed to delete history item');
+                await this.removeDeletedHistorySuggestions(new Set([item.id]), [item]);
             } catch (error) {
                 console.error('[App] Failed to delete history item:', error);
                 window.Toast.show(t('error.generic'), 'warning');
@@ -1952,30 +2005,38 @@ function shoppingList() {
 
             if (this.selectedHistoryIds.length === 0) return;
 
-            const confirmed = confirm(t('history.confirm_delete_batch', { count: this.selectedHistoryIds.length }));
+            const ids = new Set(this.selectedHistoryIds);
+            const items = this.historyItems.filter(item => ids.has(item.id));
+            const confirmed = confirm(t('history.confirm_delete_batch', { count: ids.size }));
             if (!confirmed) return;
 
             try {
                 const response = await fetch('/api/history/batch-delete', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                    body: `ids=${this.selectedHistoryIds.join(',')}`
+                    body: `ids=${[...ids].join(',')}`
                 });
 
-                if (response.ok) {
-                    const result = await response.json();
-                    this.historyItems = this.historyItems.filter(
-                        h => !this.selectedHistoryIds.includes(h.id)
-                    );
-                    this.selectedHistoryIds = [];
-                    // Refresh suggestions cache
-                    this.cacheSuggestions();
-                    window.Toast.show(t('history.deleted', { count: result.deleted }), 'success');
-                }
+                if (!response.ok) throw new Error('Failed to delete history items');
+                const result = await response.json();
+                await this.removeDeletedHistorySuggestions(ids, items);
+                window.Toast.show(t('history.deleted', { count: result.deleted }), 'success');
             } catch (error) {
                 console.error('[App] Failed to delete history items:', error);
                 window.Toast.show(t('error.generic'), 'warning');
             }
+        },
+
+        async removeDeletedHistorySuggestions(ids, items) {
+            for (const id of ids) this._removedSuggestionIds.add(id);
+            this.historyItems = this.historyItems.filter(item => !ids.has(item.id));
+            this.selectedHistoryIds = this.selectedHistoryIds.filter(id => !ids.has(id));
+            try {
+                await Promise.all(items.map(item => window.offlineStorage.removeSuggestion(item.name)));
+            } catch (error) {
+                console.warn('[App] Failed to update cached suggestions:', error);
+            }
+            this.cacheSuggestions();
         },
 
         // Auto-completion methods
@@ -1986,7 +2047,7 @@ function shoppingList() {
                     const response = await fetch('/api/suggestions?limit=100');
                     if (response.ok) {
                         const suggestions = await response.json();
-                        await window.offlineStorage.saveSuggestions(suggestions);
+                        await window.offlineStorage.saveSuggestions(suggestions.filter(suggestion => !this._removedSuggestionIds.has(suggestion.id)));
                     }
                 } catch (error) {
                     console.error('[App] Failed to cache suggestions:', error);
@@ -1994,37 +2055,56 @@ function shoppingList() {
             }
         },
 
-        async fetchSuggestions(query) {
-            // Clear previous timer
-            if (this._suggestionTimer) {
-                clearTimeout(this._suggestionTimer);
-            }
+        isSuggestionAvailable(suggestion) {
+            return !this.hasExactItemMatch(suggestion.name) && !this._removedSuggestionIds.has(suggestion.id);
+        },
 
-            // Don't search for very short queries
-            if (!query || query.length < 2) {
-                this.suggestions = [];
-                this.showSuggestions = false;
-                return;
-            }
+        get availableSuggestions() {
+            return this.suggestions.filter(suggestion => this.isSuggestionAvailable(suggestion)).slice(0, 8);
+        },
 
-            // Debounce 150ms
+        get historySuggestions() {
+            return this.suggestionSource === 'history' && this.suggestionQuery === this.searchQuery && this.showSuggestions
+                ? this.availableSuggestions
+                : [];
+        },
+
+        clearSuggestions() {
+            clearTimeout(this._suggestionTimer);
+            this._suggestionRequest++;
+            this.suggestions = [];
+            this.showSuggestions = false;
+            this.selectedSuggestionIndex = -1;
+        },
+
+        fetchSuggestions(query, source = 'modal') {
+            this.clearSuggestions();
+            this.suggestionSource = source;
+            this.suggestionQuery = query;
+            if (!query || query.length < 2) return;
+
+            const request = this._suggestionRequest;
             this._suggestionTimer = setTimeout(async () => {
                 try {
+                    let suggestions = [];
                     if (this.isOnline) {
-                        const response = await fetch(`/api/suggestions?q=${encodeURIComponent(query)}&limit=8`);
-                        if (response.ok) {
-                            this.suggestions = await response.json();
+                        const pageSize = 100;
+                        for (let offset = 0; ; offset += pageSize) {
+                            const response = await fetch(`/api/suggestions?q=${encodeURIComponent(query)}&limit=${pageSize}&offset=${offset}`);
+                            if (!response.ok || this._suggestionRequest !== request) return;
+                            const page = await response.json();
+                            if (this._suggestionRequest !== request) return;
+                            suggestions.push(...page);
+                            if (page.length < pageSize || suggestions.filter(item => this.isSuggestionAvailable(item)).length >= 8) break;
                         }
                     } else {
-                        // Offline: search in cached suggestions
-                        this.suggestions = await window.offlineStorage.getSuggestions(query);
+                        suggestions = await window.offlineStorage.getSuggestions(query);
                     }
-                    this.showSuggestions = this.suggestions && this.suggestions.length > 0;
-                    this.selectedSuggestionIndex = -1;
+                    if (this._suggestionRequest !== request) return;
+                    this.suggestions = suggestions;
+                    this.showSuggestions = suggestions.length > 0;
                 } catch (error) {
                     console.error('[App] Failed to fetch suggestions:', error);
-                    this.suggestions = [];
-                    this.showSuggestions = false;
                 }
             }, 150);
         },
@@ -2060,7 +2140,7 @@ function shoppingList() {
             }
 
             // Auto-select section with smart mapping
-            if (suggestion.last_section_id) {
+            if (suggestion.last_section_id || suggestion.last_section_name) {
                 const options = Array.from(targetSelect.options);
 
                 // 1. Try exact ID match (same section)
@@ -2088,9 +2168,7 @@ function shoppingList() {
                 }
 
                 // 3. Section not found - apply user preference
-                const mode = this.historySectionMode || 'use_first_section';
-
-                if (mode === 'auto_create_section' && suggestion.last_section_name && this.isOnline) {
+                if (this.historySectionMode === 'auto_create_section' && suggestion.last_section_name && this.isOnline) {
                     // Create new section with the same name (only when online)
                     try {
                         const createResponse = await fetch('/sections', {
@@ -2152,17 +2230,18 @@ function shoppingList() {
             this.selectedSuggestionIndex = -1;
         },
 
-        handleSuggestionKeydown(event) {
-            if (!this.showSuggestions || this.suggestions.length === 0) {
-                return;
-            }
+        handleSuggestionKeydown(event, source = 'modal') {
+            if (source !== this.suggestionSource || !this.showSuggestions) return;
+            const fromHistory = source === 'history';
+            const suggestions = fromHistory ? this.historySuggestions : this.availableSuggestions;
+            if (!suggestions.length) return;
 
             switch (event.key) {
                 case 'ArrowDown':
                     event.preventDefault();
                     this.selectedSuggestionIndex = Math.min(
                         this.selectedSuggestionIndex + 1,
-                        this.suggestions.length - 1
+                        suggestions.length - 1
                     );
                     break;
                 case 'ArrowUp':
@@ -2170,9 +2249,11 @@ function shoppingList() {
                     this.selectedSuggestionIndex = Math.max(this.selectedSuggestionIndex - 1, -1);
                     break;
                 case 'Enter':
-                    if (this.selectedSuggestionIndex >= 0) {
+                    if (suggestions[this.selectedSuggestionIndex]) {
                         event.preventDefault();
-                        this.selectSuggestion(this.suggestions[this.selectedSuggestionIndex]);
+                        const suggestion = suggestions[this.selectedSuggestionIndex];
+                        if (fromHistory) this.selectHistorySuggestion(suggestion);
+                        else this.selectSuggestion(suggestion, this.$refs.itemNameInput, this.$refs.mobileSectionSelect);
                     }
                     break;
                 case 'Escape':
@@ -2183,9 +2264,9 @@ function shoppingList() {
         },
 
         hideSuggestionsDelayed() {
-            // Delay to allow click on suggestion
+            const request = this._suggestionRequest;
             setTimeout(() => {
-                this.showSuggestions = false;
+                if (this.suggestionSource === 'modal' && this._suggestionRequest === request) this.clearSuggestions();
             }, 200);
         },
 
@@ -2279,14 +2360,14 @@ function shoppingList() {
 
                     // Add sync indicator if not already present
                     if (!itemEl.classList.contains('pending-sync')) {
-                        itemEl.classList.add('pending-sync', 'bg-rose-50/40', 'border-l-2', 'border-rose-400');
+                        itemEl.classList.add('pending-sync', 'bg-yuzu-50/40', 'border-l-2', 'border-yuzu-400');
                         itemEl.setAttribute('data-pending-sync', 'true');
 
                         // Add sync badge
                         const existingBadge = itemEl.querySelector('.sync-badge');
                         if (!existingBadge) {
                             const badge = document.createElement('span');
-                            badge.className = 'sync-badge text-xs text-rose-500 font-medium flex items-center gap-1';
+                            badge.className = 'sync-badge text-xs text-yuzu-600 font-medium flex items-center gap-1';
                             badge.innerHTML = `
                                 <svg class="w-3 h-3 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
@@ -2350,131 +2431,7 @@ function shoppingList() {
         },
 
 
-        // Quick add inline - opens inline input in section
-        openQuickAdd(sectionId) {
-            // iOS keyboard trick: focus hidden input SYNCHRONOUSLY to trigger keyboard
-            const iosTrigger = document.getElementById('ios-keyboard-trigger');
-            if (iosTrigger) {
-                iosTrigger.focus();
-            }
-
-            // Close any other open quick add
-            this.quickAddSectionId = sectionId;
-            this.quickAddName = '';
-            this.quickAddSuggestions = [];
-            this.showQuickAddSuggestions = false;
-            this.selectedQuickAddSuggestionIndex = -1;
-
-            // Transfer focus to actual input after Alpine renders it
-            this.$nextTick(() => {
-                setTimeout(() => {
-                    const input = document.querySelector(`#quick-add-input-${sectionId}`);
-                    if (input) {
-                        input.focus();
-                    }
-                }, 10);
-            });
-        },
-
-        closeQuickAdd() {
-            this.quickAddSectionId = null;
-            this.quickAddName = '';
-            this.quickAddSuggestions = [];
-            this.showQuickAddSuggestions = false;
-            this.selectedQuickAddSuggestionIndex = -1;
-        },
-
-        async submitQuickAdd(sectionId) {
-            const name = this.quickAddName.trim();
-            if (!name) return;
-
-            // Mark as local action to prevent double refresh from WebSocket
-            this.markLocalAction('item_created');
-
-            // Offline: optimistic UI without refresh (like standard add)
-            if (!this.isOnline) {
-                this.addItemOffline(sectionId, name, '',
-                    `section_id=${sectionId}&name=${encodeURIComponent(name)}&description=`);
-                this.closeQuickAdd();
-                window.Toast?.show(t('offline.queued'), 'info', 2000);
-                return;
-            }
-
-            // Online: append item partial directly
-            try {
-                const formData = new URLSearchParams();
-                formData.append('name', name);
-                formData.append('section_id', sectionId);
-                formData.append('quick_add', 'true');
-
-                const response = await this.offlineFetch('/items', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                    body: formData.toString()
-                }, 'create_item');
-
-                if (response.ok) {
-                    // Check if item was reactivated (moved from completed to active)
-                    const reactivated = response.headers.get('X-Item-Reactivated') === 'true';
-                    const alreadyActive = response.headers.get('X-Item-Already-Active') === 'true';
-
-                    if (reactivated) {
-                        // Item was unchecked - refresh section to move it from completed to active
-                        await this.refreshSection(sectionId);
-                        this.closeQuickAdd();
-                        this.refreshStats();
-                        this.$nextTick(() => this.initMobileSortable());
-                    } else if (alreadyActive) {
-                        // Item already exists and is active - flash it
-                        const existingId = response.headers.get('X-Item-Existing-ID');
-                        if (existingId) {
-                            const existingEl = document.getElementById(`item-${existingId}`);
-                            if (existingEl) {
-                                existingEl.classList.add('ring-2', 'ring-pink-400', 'bg-pink-50', 'dark:bg-pink-900/20');
-                                setTimeout(() => {
-                                    existingEl.classList.remove('ring-2', 'ring-pink-400', 'bg-pink-50', 'dark:bg-pink-900/20');
-                                }, 1500);
-                                existingEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-                            }
-                        }
-                        this.closeQuickAdd();
-                    } else {
-                        const section = document.getElementById(`section-${sectionId}`);
-                        const sortMode = section?.dataset?.sortMode;
-                        if (sortMode === 'alphabetical' || sortMode === 'alphabetical_desc') {
-                            // Sorted section - refresh to insert at correct alphabetical position
-                            await this.refreshSection(sectionId);
-                        } else {
-                            const html = await response.text();
-                            if (section && html) {
-                                const activeContainer = section.querySelector('.active-items');
-                                if (activeContainer) {
-                                    // Alpine's mutation observer auto-initializes new elements
-                                    this.insertItemHTML(activeContainer, html);
-                                }
-                                document.getElementById('empty-no-products')?.remove();
-                                section.classList.remove('hidden');
-                                this.updateSectionCounter(section);
-                            }
-                        }
-                        this.closeQuickAdd();
-                        this.refreshStats();
-                        this.$nextTick(() => this.initMobileSortable());
-                    }
-                }
-            } catch (error) {
-                // Network failed mid-request: fall back to the offline path so the item
-                // is optimistically shown and queued rather than silently dropped.
-                console.error('[QuickAdd] Failed, queuing offline:', error);
-                this.addItemOffline(sectionId, name, '',
-                    `section_id=${sectionId}&name=${encodeURIComponent(name)}&description=`);
-                this.closeQuickAdd();
-                window.Toast?.show(t('offline.queued'), 'info', 2000);
-            }
-        },
-
-        // Shared offline add: optimistic row + queue for sync. Used by the desktop,
-        // mobile and quick-add flows so their offline behavior can't drift apart.
+        // Desktop and mobile forms share the same optimistic insert and queue.
         // Returns the temporary id of the inserted row.
         addItemOffline(sectionId, name, description, queueBody) {
             const desc = description || '';
@@ -2570,7 +2527,7 @@ function shoppingList() {
             if (!this.isOnline) {
                 this.addItemOffline(sectionId, name, description, new URLSearchParams(formData).toString());
                 this._resetDesktopAddForm(form);
-                window.Toast?.show(t('offline.queued'), 'info', 2000);
+                window.Toast?.show(t('offline.queued'), 'info');
                 return;
             }
 
@@ -2592,9 +2549,9 @@ function shoppingList() {
                         if (existingId) {
                             const existingEl = document.getElementById(`item-${existingId}`);
                             if (existingEl) {
-                                existingEl.classList.add('ring-2', 'ring-pink-400', 'bg-pink-50', 'dark:bg-pink-900/20');
+                                existingEl.classList.add('ring-2', 'ring-yuzu-400', 'bg-yuzu-50', 'dark:bg-yuzu-900/20');
                                 setTimeout(() => {
-                                    existingEl.classList.remove('ring-2', 'ring-pink-400', 'bg-pink-50', 'dark:bg-pink-900/20');
+                                    existingEl.classList.remove('ring-2', 'ring-yuzu-400', 'bg-yuzu-50', 'dark:bg-yuzu-900/20');
                                 }, 1500);
                                 existingEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
                             }
@@ -2630,7 +2587,7 @@ function shoppingList() {
                 console.error('[AddItem] Failed, queuing offline:', error);
                 this.addItemOffline(sectionId, name, description, new URLSearchParams(formData).toString());
                 this._resetDesktopAddForm(form);
-                window.Toast?.show(t('offline.queued'), 'info', 2000);
+                window.Toast?.show(t('offline.queued'), 'info');
             }
         },
 
@@ -2659,7 +2616,7 @@ function shoppingList() {
             if (!this.isOnline) {
                 this.addItemOffline(sectionId, name, description, new URLSearchParams(formData).toString());
                 this._resetMobileAddForm(form);
-                window.Toast?.show(t('offline.queued'), 'info', 2000);
+                window.Toast?.show(t('offline.queued'), 'info');
                 return;
             }
 
@@ -2681,9 +2638,9 @@ function shoppingList() {
                         if (existingId) {
                             const existingEl = document.getElementById(`item-${existingId}`);
                             if (existingEl) {
-                                existingEl.classList.add('ring-2', 'ring-pink-400', 'bg-pink-50', 'dark:bg-pink-900/20');
+                                existingEl.classList.add('ring-2', 'ring-yuzu-400', 'bg-yuzu-50', 'dark:bg-yuzu-900/20');
                                 setTimeout(() => {
-                                    existingEl.classList.remove('ring-2', 'ring-pink-400', 'bg-pink-50', 'dark:bg-pink-900/20');
+                                    existingEl.classList.remove('ring-2', 'ring-yuzu-400', 'bg-yuzu-50', 'dark:bg-yuzu-900/20');
                                 }, 1500);
                                 existingEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
                             }
@@ -2712,7 +2669,7 @@ function shoppingList() {
                 console.error('[AddItemMobile] Failed, queuing offline:', error);
                 this.addItemOffline(sectionId, name, description, new URLSearchParams(formData).toString());
                 this._resetMobileAddForm(form);
-                window.Toast?.show(t('offline.queued'), 'info', 2000);
+                window.Toast?.show(t('offline.queued'), 'info');
             }
         },
 
@@ -2730,95 +2687,15 @@ function shoppingList() {
             }
         },
 
-        async fetchQuickAddSuggestions(query) {
-            if (this._quickAddSuggestionTimer) {
-                clearTimeout(this._quickAddSuggestionTimer);
-            }
-
-            if (!query || query.length < 2) {
-                this.quickAddSuggestions = [];
-                this.showQuickAddSuggestions = false;
-                return;
-            }
-
-            this._quickAddSuggestionTimer = setTimeout(async () => {
-                try {
-                    if (this.isOnline) {
-                        const response = await fetch(`/api/suggestions?q=${encodeURIComponent(query)}&limit=8`);
-                        if (response.ok) {
-                            this.quickAddSuggestions = await response.json();
-                        }
-                    } else {
-                        this.quickAddSuggestions = await window.offlineStorage.getSuggestions(query);
-                    }
-                    this.showQuickAddSuggestions = this.quickAddSuggestions && this.quickAddSuggestions.length > 0;
-                    this.selectedQuickAddSuggestionIndex = -1;
-                } catch (error) {
-                    console.error('[QuickAdd] Failed to fetch suggestions:', error);
-                    this.quickAddSuggestions = [];
-                    this.showQuickAddSuggestions = false;
-                }
-            }, 150);
-        },
-
-        selectQuickAddSuggestion(suggestion) {
-            this.quickAddName = suggestion.name;
-            this.showQuickAddSuggestions = false;
-            this.quickAddSuggestions = [];
-            this.selectedQuickAddSuggestionIndex = -1;
-        },
-
-        handleQuickAddKeydown(event, sectionId) {
-            // Handle suggestions navigation
-            if (this.showQuickAddSuggestions && this.quickAddSuggestions.length > 0) {
-                switch (event.key) {
-                    case 'ArrowDown':
-                        event.preventDefault();
-                        this.selectedQuickAddSuggestionIndex = Math.min(
-                            this.selectedQuickAddSuggestionIndex + 1,
-                            this.quickAddSuggestions.length - 1
-                        );
-                        return;
-                    case 'ArrowUp':
-                        event.preventDefault();
-                        this.selectedQuickAddSuggestionIndex = Math.max(this.selectedQuickAddSuggestionIndex - 1, -1);
-                        return;
-                    case 'Enter':
-                        if (this.selectedQuickAddSuggestionIndex >= 0) {
-                            event.preventDefault();
-                            this.selectQuickAddSuggestion(this.quickAddSuggestions[this.selectedQuickAddSuggestionIndex]);
-                            return;
-                        }
-                        break;
-                }
-            }
-
-            // Handle Enter to submit
-            if (event.key === 'Enter' && !event.shiftKey) {
-                event.preventDefault();
-                this.submitQuickAdd(sectionId);
-                return;
-            }
-
-            // Handle Escape to close
-            if (event.key === 'Escape') {
-                event.preventDefault();
-                if (this.showQuickAddSuggestions) {
-                    this.showQuickAddSuggestions = false;
-                    this.selectedQuickAddSuggestionIndex = -1;
-                } else {
-                    this.closeQuickAdd();
-                }
-            }
-        },
-
-        hideQuickAddSuggestionsDelayed() {
-            setTimeout(() => {
-                this.showQuickAddSuggestions = false;
-            }, 200);
-        },
-
         // Search functionality
+        get isSearchActive() {
+            return this.searchQuery.length >= 2;
+        },
+
+        hasExactItemMatch(query) {
+            return this._currentProductNames.has(normalizeForExactMatch(query));
+        },
+
         performSearch(query) {
             if (!query || query.length < 2) {
                 this.searchResults = [];
@@ -2845,6 +2722,7 @@ function shoppingList() {
         clearSearch() {
             this.searchQuery = '';
             this.searchResults = [];
+            this.clearSuggestions();
         },
 
         isItemVisible(itemId) {
@@ -2856,32 +2734,12 @@ function shoppingList() {
             if (!this.searchQuery || this.searchQuery.length < 2) return true;
 
             // Check if any item in section matches
+            const searchResults = this.searchResults;
             const sectionEl = document.getElementById('section-' + sectionId);
             if (!sectionEl) return true;
 
             const items = sectionEl.querySelectorAll('[data-item-id]');
-            return Array.from(items).some(el => this.searchResults.includes(el.dataset.itemId));
-        },
-
-        expandToFullModal(sectionId) {
-            const currentName = this.quickAddName;
-            this.closeQuickAdd();
-
-            // Open mobile modal with pre-filled data
-            this.showAddItem = true;
-            this.$nextTick(() => {
-                // Set section
-                const mobileSelect = this.$refs.mobileSectionSelect;
-                if (mobileSelect) {
-                    mobileSelect.value = sectionId;
-                }
-                // Set name
-                const nameInput = this.$refs.itemNameInput;
-                if (nameInput) {
-                    nameInput.value = currentName;
-                    setTimeout(() => nameInput.focus(), 100);
-                }
-            });
+            return Array.from(items).some(el => searchResults.includes(el.dataset.itemId));
         },
 
         showEmptyDropTargets() {
@@ -3242,11 +3100,11 @@ document.addEventListener('DOMContentLoaded', function() {
                 }
 
                 // Add sync indicator
-                itemEl.classList.add('border-l-2', 'border-rose-400');
+                itemEl.classList.add('border-l-2', 'border-yuzu-400');
                 if (!itemEl.querySelector('.offline-sync-badge')) {
                     const contentDiv = itemEl.querySelector('.flex-1.min-w-0');
                     const badge = document.createElement('span');
-                    badge.className = 'offline-sync-badge inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-rose-100 text-rose-600 ml-2';
+                    badge.className = 'offline-sync-badge inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-yuzu-100 text-yuzu-600 ml-2';
                     badge.innerHTML = `<svg class="w-3 h-3 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>${t('status.syncing')}`;
                     if (contentDiv) contentDiv.after(badge);
                 }
@@ -3369,7 +3227,7 @@ function createOfflineItemHtml(id, name, description, sectionId) {
         : '';
 
     return `
-<div id="item-${id}" class="px-4 py-3 flex items-center gap-3 hover:bg-stone-50 dark:hover:bg-stone-700 transition-all group bg-rose-50/40 dark:bg-rose-900/30 border-l-2 border-rose-400 pending-sync" data-pending-sync="true">
+<div id="item-${id}" class="px-4 py-3 flex items-center gap-3 hover:bg-stone-50 dark:hover:bg-stone-700 transition-all group bg-yuzu-50/40 dark:bg-yuzu-900/30 border-l-2 border-yuzu-400 pending-sync" data-pending-sync="true">
     <!-- Checkbox (disabled offline) -->
     <div class="flex-shrink-0 w-5 h-5 rounded-full border-2 border-stone-200 dark:border-stone-600 bg-stone-50 dark:bg-stone-700"></div>
 
@@ -3380,7 +3238,7 @@ function createOfflineItemHtml(id, name, description, sectionId) {
     </div>
 
     <!-- Sync badge -->
-    <span class="sync-badge text-xs text-rose-500 dark:text-rose-400 font-medium flex items-center gap-1">
+    <span class="sync-badge text-xs text-yuzu-600 dark:text-yuzu-400 font-medium flex items-center gap-1">
         <svg class="w-3 h-3 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
         </svg>
@@ -3397,24 +3255,12 @@ function escapeHtml(text) {
 }
 
 
-// Get completed section state from localStorage (safe for iOS Safari)
-window.getCompletedSectionState = function(sectionId) {
-    try {
-        const stored = localStorage.getItem('completedSections');
-        if (!stored) return false;
-        const data = JSON.parse(stored);
-        return data['section-' + sectionId] || false;
-    } catch(e) {
-        return false;
-    }
-};
-
-
 // Pull to refresh
 (function() {
     const spinner = document.getElementById('pull-to-refresh');
     if (!spinner) return;
 
+    const listContent = document.querySelector('.shopping-list-content');
     const svg = spinner.querySelector('svg');
     const threshold = 70; // px to trigger refresh
     const maxPull = 140; // max pull distance
@@ -3424,16 +3270,20 @@ window.getCompletedSectionState = function(sectionId) {
     let isPulling = false;
     let isRefreshing = false;
 
+    function isAtTop() {
+        return window.scrollY === 0 && (listContent?.scrollTop ?? 0) <= 0;
+    }
+
     function canPull() {
         // Only pull when at top of page and no modal is open
-        return window.scrollY === 0 &&
+        return isAtTop() &&
                !document.querySelector('[x-show="showAddItem"]:not([style*="display: none"])') &&
                !document.querySelector('[x-show="showManageSections"]:not([style*="display: none"])') &&
                !document.querySelector('[x-show="showSettings"]:not([style*="display: none"])');
     }
 
     document.addEventListener('touchstart', (e) => {
-        if (isRefreshing || !canPull()) return;
+        if (isRefreshing || !canPull() || e.target.closest?.('.shopping-list-controls')) return;
         startY = e.touches[0].pageY;
         isPulling = false;
     }, { passive: true });
@@ -3445,7 +3295,7 @@ window.getCompletedSectionState = function(sectionId) {
         const pullDistance = currentY - startY;
 
         // Only activate if pulling down from top
-        if (pullDistance > 0 && window.scrollY === 0) {
+        if (pullDistance > 0 && isAtTop()) {
             isPulling = true;
 
             // Calculate position with resistance (follows finger with dampening)

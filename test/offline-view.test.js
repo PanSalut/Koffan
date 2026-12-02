@@ -28,10 +28,10 @@ test('new local items retain the existing row contracts and all item controls', 
     for (const className of ['shopping-item', 'item-content', 'item-name', 'item-quantity', 'item-description', 'item-active-actions', 'item-completed-delete', 'drag-handle']) {
         assert.ok(html.includes(className), className);
     }
-    for (const method of ['toggleItem(-7,-2)', 'toggleUncertainFetch(-7)', 'moveItemDesktop(-7,-2,3)', 'deleteItemDirect(-7,-2)', 'editItem(', 'open-mobile-action']) {
+    for (const method of ['toggleItem(-7,-2)', 'toggleUncertainFetch(-7)', 'moveItemDesktop(-7,-2,3)', 'deleteItemDirect(-7)', 'editItem(', 'open-mobile-action']) {
         assert.ok(html.includes(method), method);
     }
-    assert.doesNotMatch(html, /pending-sync|offline-sync-badge|status\.syncing|bg-rose-50/);
+    assert.doesNotMatch(html, /pending-sync|offline-sync-badge|status\.syncing|bg-yuzu-50/);
 });
 
 test('completed and uncertain items share row layout while exposing their semantic states', () => {
@@ -39,7 +39,7 @@ test('completed and uncertain items share row layout while exposing their semant
     assert.match(html, /data-completed="true"/);
     assert.match(html, /aria-checked="true"/);
     assert.match(html, /data-uncertain="true"/);
-    assert.match(html, /bg-pink-400/);
+    assert.match(html, /bg-yuzu-400/);
     assert.match(html, /item-uncertain/);
     assert.match(html, /item-completed-delete/);
     assert.match(html, />2x<\/span>/);
@@ -101,20 +101,22 @@ test('tied temporary entities follow existing IDs in their eventual server creat
 });
 
 test('section filters its own items, separates completion states and retains hidden completed container', () => {
-    const html = view.section(sections[0], [base, { ...base, id: 8, completed: true }, { ...base, id: 9, section_id: 3 }], sections, false);
+    const html = view.section(sections[0], [base, { ...base, id: 8, completed: true }, { ...base, id: 9, section_id: 3 }], sections);
     assert.match(html, /id="section--2"/);
     assert.match(html, /data-sort-mode="manual"/);
     assert.match(html, /section-counter[^>]*>1\/2<\/span>/);
     assert.match(html, /completed-count">1<\/span>/);
-    assert.match(html, /completed-wrapper hidden/);
+    assert.match(html, /completed-wrapper"[^>]*:class="{hidden: !showCompleted && !isSearchActive}"/);
+    assert.match(html, /x-show="!isSearchActive"[^>]*toggleCompletedSection\(-2\)/);
+    assert.match(html, /x-show="isSearchActive \|\| isCompletedSectionOpen\(-2\)"/);
     assert.ok(html.indexOf('id="item--7"') < html.indexOf('completed-wrapper'));
     assert.ok(html.indexOf('id="item-8"') > html.indexOf('completed-wrapper'));
     assert.doesNotMatch(html, /id="item-9"/);
     assert.match(html, /crudUpdateSection\(-2,editName\)/);
-    assert.match(html, /submitQuickAdd\(-2\)/);
+    assert.doesNotMatch(html, /quick.?add/i);
     assert.match(html, /toggleAllItems\(-2\)/);
     const empty = view.section(sections[0], [], sections, true);
-    assert.match(empty, /mb-4 hidden/);
+    assert.match(empty, /mb-2 hidden/);
     assert.match(empty, /data-crud-toggle-all/);
     assert.match(empty, /toggleAllItems\(-2\)/);
     const button = empty.match(/<button\b[^>]*data-crud-toggle-all[^>]*>/)?.[0];
@@ -125,6 +127,8 @@ test('section filters its own items, separates completion states and retains hid
 test('section management uses offline CRUD handlers and disables unavailable moves', () => {
     const html = view.manageSections([...sections].reverse());
     assert.ok(html.indexOf('id="manage-section--2"') < html.indexOf('id="manage-section-3"'));
+    assert.match(html, /data-manage-section-id="-2"/);
+    assert.match(html, /x-show="!selectMode && !editing"[^>]*data-section-drag-handle/);
     assert.match(decode(html), /crudMoveSection\(-2,'up'\)[^>]+disabled/);
     assert.match(decode(html), /crudMoveSection\(3,'down'\)[^>]+disabled/);
     for (const method of ['crudUpdateSection(-2,editName)', 'crudDeleteSection(-2)', 'toggleSection(-2)']) assert.ok(html.includes(method));

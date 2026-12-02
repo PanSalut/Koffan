@@ -22,7 +22,7 @@
     "back_to_lists": "Tilbake til lister"
   },
   "list": {
-    "title": "Koffan handleliste",
+    "title": "Yuzu handleliste",
     "empty_list": "tom liste",
     "shopping_list": "Handleliste",
     "completed": "ferdig",
@@ -32,18 +32,19 @@
     "hide_completed": "Skjul kjøpte varer"
   },
   "items": {
+    "deleted": "«{{name}}» er slettet",
+    "add_or_search_product": "Legg til / søk etter et produkt",
     "what_to_buy": "Hva skal kjøpes?",
     "note": "Notat...",
     "note_optional": "Notat (valgfritt)...",
-    "quantity": "Antall (f.eks. 2)",
     "name": "Navn...",
+    "quantity": "Antall (f.eks. 2)",
     "new_product": "Nytt produkt",
     "select_section": "Velg seksjon...",
     "section": "Seksjon...",
     "add_more": "Legg til flere",
     "no_items": "Ingen produkter",
     "add_first_item": "Legg til ditt første produkt",
-    "quick_add": "Legg til i seksjon",
     "more_options": "Flere alternativer",
     "check_all": "Merk alle",
     "uncheck_all": "Fjern alle merker",
@@ -102,10 +103,14 @@
     "auto_create_section": "Opprett seksjon automatisk",
     "auto_create_section_desc": "Hvis seksjonen ikke finnes, opprett en ny med samme navn",
     "update_available": "Ny versjon tilgjengelig",
-    "delete_completed_count": "Slettet kjøpte: {{count}}"
+    "delete_completed_count": "Slettet kjøpte: {{count}}",
+    "move_sections_bottom": "Flytt seksjoner nederst når alle varer er kjøpt",
+    "move_sections_bottom_desc": "Fullførte seksjoner flyttes automatisk til bunnen av listen",
+    "open_last_list": "Åpne sist viste liste ved oppstart",
+    "open_last_list_desc": "Gå automatisk til den sist åpnede handlelisten når appen åpnes"
   },
   "login": {
-    "title": "Innlogging - Koffan",
+    "title": "Innlogging - Yuzu",
     "subtitle": "Logg inn for å fortsette",
     "password": "Passord",
     "password_placeholder": "Skriv inn passord...",
@@ -193,6 +198,7 @@
     "persistence_hint": "Endringene dine forblir lagret når du åpner appen igjen. Import og administrasjon av historikk krever internettforbindelse."
   },
   "history": {
+    "section_title": "Historikk",
     "title": "Produkthistorikk",
     "description": "Produkter brukt for automatiske forslag. Fjern varer lagt til ved en feil eller som du ikke lenger trenger.",
     "manage": "Administrer historikk",
@@ -231,7 +237,7 @@
     "no_templates_hint": "Opprett en mal for å raskt legge til produkter"
   },
   "onboarding": {
-    "welcome": "Velkommen til Koffan!",
+    "welcome": "Velkommen til Yuzu!",
     "description": "Din personlige handleassistent. Opprett din første handleliste for å komme i gang.",
     "list_name": "Listenavn",
     "list_placeholder": "f.eks. Ukeshandel",

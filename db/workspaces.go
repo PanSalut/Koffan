@@ -106,6 +106,53 @@ func migrateWorkspaces() {
 	DB.Exec(`CREATE INDEX IF NOT EXISTS idx_templates_workspace ON templates(workspace_id, sort_order)`)
 
 	migrateHistoryWorkspace()
+	migrateHistorySectionNames()
+}
+
+func migrateHistorySectionNames() {
+	addColumn("item_history", "last_section_name", "TEXT NOT NULL DEFAULT ''")
+	for _, stmt := range []string{
+		`UPDATE item_history AS h SET last_section_name = s.name
+			FROM sections s JOIN lists l ON l.id = s.list_id
+			WHERE s.id = h.last_section_id AND l.workspace_id = h.workspace_id
+			  AND h.last_section_name = ''`,
+		`CREATE TRIGGER IF NOT EXISTS history_section_on_insert AFTER INSERT ON item_history
+			WHEN NEW.last_section_id > 0
+			BEGIN
+				UPDATE item_history SET last_section_name = COALESCE((
+					SELECT s.name FROM sections s JOIN lists l ON l.id = s.list_id
+					WHERE s.id = NEW.last_section_id AND l.workspace_id = NEW.workspace_id
+				), NEW.last_section_name) WHERE id = NEW.id;
+			END`,
+		`CREATE TRIGGER IF NOT EXISTS history_section_on_change AFTER UPDATE OF last_section_id ON item_history
+			WHEN NEW.last_section_id IS NOT OLD.last_section_id
+			BEGIN
+				UPDATE item_history SET last_section_name = COALESCE((
+					SELECT s.name FROM sections s JOIN lists l ON l.id = s.list_id
+					WHERE s.id = NEW.last_section_id AND l.workspace_id = NEW.workspace_id
+				), '') WHERE id = NEW.id;
+			END`,
+		`CREATE TRIGGER IF NOT EXISTS history_section_on_rename AFTER UPDATE OF name ON sections
+			WHEN NEW.name IS NOT OLD.name
+			BEGIN
+				UPDATE item_history SET last_section_name = NEW.name
+				WHERE last_section_id = NEW.id AND workspace_id = (
+					SELECT workspace_id FROM lists WHERE id = NEW.list_id
+				);
+			END`,
+		`CREATE TRIGGER IF NOT EXISTS history_section_on_item_move AFTER UPDATE OF section_id ON items
+			WHEN NEW.section_id IS NOT OLD.section_id
+			BEGIN
+				UPDATE item_history SET last_section_id = NEW.section_id
+				WHERE name = NEW.name AND workspace_id = (
+					SELECT l.workspace_id FROM sections s JOIN lists l ON l.id = s.list_id WHERE s.id = NEW.section_id
+				);
+			END`,
+	} {
+		if _, err := DB.Exec(stmt); err != nil {
+			log.Fatal("History section migration failed:", err)
+		}
+	}
 }
 
 func addColumn(table, column, definition string) {
@@ -138,6 +185,8 @@ func migrateHistoryWorkspace() {
 		log.Fatal("History migration failed:", err)
 	}
 	for _, stmt := range []string{
+		`DROP TRIGGER IF EXISTS history_section_on_rename`,
+		`DROP TRIGGER IF EXISTS history_section_on_item_move`,
 		`CREATE TABLE item_history_new (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			workspace_id INTEGER NOT NULL DEFAULT 1,

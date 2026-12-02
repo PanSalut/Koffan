@@ -1,6 +1,6 @@
-# Koffan – Copilot Instructions
+# Yuzu – Copilot Instructions
 
-Koffan is a lightweight shopping-list PWA for couples and families with real-time sync.
+Yuzu is a lightweight shopping-list PWA for couples and families with real-time sync.
 
 ## Tech Stack
 
@@ -80,7 +80,7 @@ All translations are injected into `window.translations` in `layout.html`. Use `
 - **Templates** use `{{template "partials/name" .}}` for composition. Pass data via `fiber.Map{}`. Template functions: `dict`, `add`/`sub`/`mul`/`div`, `gt`/`lt`/`eq`/`ne`, `T` (i18n), `toJSON`, `asset`, `initial`.
 - **HTMX responses:** Return rendered HTML partials (never JSON). Use `outerHTML` swap strategy. Use `HX-Trigger-After-Settle` header for client-side events (e.g., `statsRefresh`). For HTMX 401, return `HX-Redirect: /login` header.
 - **Alpine components:** Main shopping list logic in `shoppingList()` function in `static/app.js`. Do NOT call `Alpine.initTree()` manually — Alpine auto-initializes via MutationObserver.
-- **CSS:** Tailwind utility classes; the few custom components live in `tailwind/input.css`. Extended palette: primary = pink, uncertain = amber. After changing classes run `npm run build:css`; `test/tailwind-css.test.js` detects a stale `static/app.css`.
+- **CSS:** Tailwind utility classes; the few custom components live in `tailwind/input.css`. Use the `yuzu` blue palette for the app's accents. After changing classes run `npm run build:css`; `test/tailwind-css.test.js` detects a stale `static/app.css`.
 - **Validation limits:** List/Section name ≤ 100 chars, Item name ≤ 200 chars, Description ≤ 500 chars.
 - **Timestamps:** Stored as Unix seconds (integer) in SQLite. Use `strftime('%s', 'now')` in SQL.
 - **Struct tags:** All domain types use `json:"field_name"` tags for REST API serialization.
@@ -114,7 +114,7 @@ Web routes follow the same rule: register them in `handlers/routes.go` with the 
 
 - **CGO is required.** `CGO_ENABLED=1` must be set for SQLite builds. On macOS this needs Xcode CLI tools; on Alpine it needs `gcc musl-dev`.
 - **Template changes** need server restart in production (`APP_ENV=production`). In dev mode templates reload automatically. Note: the check is `APP_ENV != "production"` — reload is the default.
-- **The go module is named `shopping-list`**, not `koffan`. Import paths use `shopping-list/...`.
+- **The go module is named `shopping-list`**, not `yuzu`. Import paths use `shopping-list/...`.
 - **Export/import** has a 5 MB file size limit. Validation is case-insensitive for list name conflicts.
 - **CSRF:** with `MULTI_USER=true`, state-changing requests, WebSocket handshakes and logins from other origins are refused in `handlers/auth.go` (`Sec-Fetch-Site`, falling back to comparing `Origin` with `Host` / `X-Forwarded-Host`). In shared-password mode only SameSite=Lax cookies and the `csrf-token` of *Clear database* protect writes.
 - **Offline race conditions:** Local action tracking via timestamps suppresses WebSocket updates during pending HTMX requests to avoid double-updating the UI. Be careful when modifying the offline queue logic in `offline-storage.js`.

@@ -2,6 +2,8 @@
 (function () {
     const clone = value => JSON.parse(JSON.stringify(value));
     const byOrder = (a, b) => a.sort_order - b.sort_order || a.id - b.id;
+    const ITEM_DELETE_UNDO_MS = 3000;
+    const SYNC_RETRY_MS = 5000;
     const entityItems = (state, entity) => state[entity === 'list' ? 'lists' : entity === 'section' ? 'sections' : 'items'];
     // Pages embed the snapshot current when they were rendered. It is drawn
     // before IndexedDB opens only when it is at least as new as the stored model
@@ -35,6 +37,7 @@
                 this._crud = new window.OfflineCRUD({
                     storage: window.offlineStorage,
                     request: (url, options) => this.request(url, options),
+                    owner: document.querySelector('meta[name="koffan-offline-owner"]')?.content,
                     onChange: () => {
                         this._pendingActionCount = this._crud.pendingCount;
                         rememberModel(this._crud);
@@ -53,10 +56,24 @@
                 this.offlineStorageReady = true;
                 this._pendingActionCount = this._crud.pendingCount;
                 this.renderCRUD();
-                this._crudOnline = () => { this.isOnline = true; this._syncNeedsLogin = false; if (!document.hidden) this._realtime?.reconnect(); this.fullRefresh(); };
-                this._crudOffline = () => { this.isOnline = false; this._realtime?.pause(); this.renderCRUD(); };
+                this._crudOnline = () => {
+                    this.isOnline = true;
+                    this._syncNeedsLogin = false;
+                    if (this.canSyncInForeground()) {
+                        this._realtime?.reconnect();
+                        this.requestRealtimeRefresh();
+                    } else {
+                        this.fullRefresh();
+                    }
+                };
+                this._crudOffline = () => {
+                    this.isOnline = false;
+                    this.pauseRealtime();
+                    this.renderCRUD();
+                };
                 window.addEventListener('online', this._crudOnline);
                 window.addEventListener('offline', this._crudOffline);
+                this.scheduleBackgroundSync();
                 this.fullRefresh();
             })();
             return this._crudInit;
@@ -84,57 +101,146 @@
             }
             this._syncNeedsLogin = false;
             this.crudError = '';
+            this.scheduleBackgroundSync();
             return this.fullRefresh();
         },
         async fullRefresh() {
-            if (!this._crudReady || !navigator.onLine || this._syncNeedsLogin || this._legacyMigrationBlocked) return;
+            if (this._destroyed || !this._crudReady || !navigator.onLine || this._syncNeedsLogin || this._legacyMigrationBlocked) return;
             if (this._crudRefresh) return this._crudRefresh;
             this._crudRefresh = (async () => {
                 try {
                     await this._crud.sync();
                     this.isOnline = true;
+                    this._crudRefreshFailed = false;
                     this._crudSyncedOnce = true;
                     this.crudError = '';
                     this._crudConflict = null;
                     this.renderCRUD();
                 } catch (error) {
+                    this._crudRefreshFailed = !error.status || error.status >= 500;
                     this.crudReportError(error);
                     this.renderCRUD();
                 }
             })().finally(() => {
                 this._crudRefresh = null;
-                if (this.hasPendingChanges() && !this._syncNeedsLogin) this.scheduleQueueRetry();
-                if (this._crudRefreshAgain && !this._syncNeedsLogin) { this._crudRefreshAgain = false; this.fullRefresh(); }
+                this.scheduleSyncRetry();
+                if (this._crudRefreshAgain) {
+                    this._crudRefreshAgain = false;
+                    if (this.canSyncInForeground()) this.fullRefresh();
+                }
             });
             return this._crudRefresh;
         },
         hasPendingChanges() { return !!this._crud?.pendingCount || this._queueWrites > 0; },
-        scheduleQueueRetry() {
-            if (this._queueRetryTimer || this._destroyed) return;
-            this._queueRetryTimer = setTimeout(() => {
-                this._queueRetryTimer = null;
-                if (document.visibilityState !== 'hidden') this.fullRefresh();
-            }, 5000);
+        async scheduleBackgroundSync() {
+            if (this._legacyMigrationBlocked || !this._crud.pendingCount || !navigator.serviceWorker) return;
+            try {
+                const registration = await navigator.serviceWorker.ready;
+                if (this._crud.pendingCount) await registration.sync?.register(window.OfflineCRUD.backgroundSyncTag);
+            } catch (_) { /* The page can still retry on reconnect or resume. */ }
+        },
+        canSyncInForeground() {
+            return !this._destroyed && !this._crudPageHidden && navigator.onLine && document.visibilityState !== 'hidden';
+        },
+        needsSyncRetry() {
+            return this.canSyncInForeground() && !this._syncNeedsLogin && !this._legacyMigrationBlocked &&
+                (this.hasPendingChanges() || this._crudRefreshFailed || (this._realtime && !this._realtime.connected));
+        },
+        scheduleSyncRetry() {
+            if (this._syncRetryTimer || !this.needsSyncRetry()) return;
+            this._syncRetryTimer = setTimeout(() => {
+                this._syncRetryTimer = null;
+                if (this.needsSyncRetry()) this.fullRefresh();
+            }, SYNC_RETRY_MS);
+        },
+        requestRealtimeRefresh() {
+            if (!this.canSyncInForeground() || this._syncNeedsLogin || this._legacyMigrationBlocked) return;
+            // An in-flight snapshot may have been read before the update arrived.
+            if (this._crudRefresh) this._crudRefreshAgain = true;
+            return this.fullRefresh();
+        },
+        handleMessage(raw) {
+            let type;
+            try { type = JSON.parse(raw)?.type; } catch (_) { return; }
+            if (typeof type === 'string' && type !== 'pong') this.requestRealtimeRefresh();
+        },
+        initWebSocket() {
+            if (this._destroyed || this._realtime) return;
+            this._realtime = new window.YuzuRealtime({
+                url: () => `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/ws`,
+                onConnected: () => this.requestRealtimeRefresh(),
+                onDisconnected: () => this.scheduleSyncRetry(),
+                onMessage: data => this.handleMessage(data)
+            });
+            this._crudVisibility = () => {
+                if (document.visibilityState === 'hidden') {
+                    this._pointerDown = false;
+                    this.pauseRealtime();
+                } else {
+                    this.resumeRealtime();
+                }
+            };
+            this._crudPageShow = event => {
+                this._crudPageHidden = false;
+                if (event.persisted) this.resumeRealtime();
+            };
+            this._crudPageHide = () => {
+                this._crudPageHidden = true;
+                this.pauseRealtime();
+            };
+            document.addEventListener('visibilitychange', this._crudVisibility);
+            window.addEventListener('pageshow', this._crudPageShow);
+            window.addEventListener('pagehide', this._crudPageHide);
+            if (this.canSyncInForeground()) {
+                this._realtime.start();
+                this.scheduleSyncRetry();
+            }
+        },
+        pauseRealtime() {
+            this._realtime?.pause();
+            clearTimeout(this._syncRetryTimer);
+            this._syncRetryTimer = null;
+        },
+        resumeRealtime() {
+            if (!this.canSyncInForeground()) return;
+            this._syncNeedsLogin = false;
+            this._realtime.start();
+            this.requestRealtimeRefresh();
+            this.scheduleSyncRetry();
+        },
+        destroyCRUD() {
+            this._destroyed = true;
+            this.pauseRealtime();
+            this._crud?.close?.();
+            document.removeEventListener('visibilitychange', this._crudVisibility);
+            window.removeEventListener('pageshow', this._crudPageShow);
+            window.removeEventListener('pagehide', this._crudPageHide);
+            window.removeEventListener('online', this._crudOnline);
+            window.removeEventListener('offline', this._crudOffline);
         },
         async crudMutate(entity, action, entity_id, values = {}, extras = {}) {
             return (await this.crudBatch([{ entity, action, entity_id, values, ...extras }]))[0];
         },
-        async crudBatch(operations) {
+        crudBatch(operations) {
+            return this.crudWrite(() => this._crud.mutateMany(operations));
+        },
+        async crudWrite(write) {
             await this.initCRUD();
             this._queueWrites = (this._queueWrites || 0) + 1;
             this._crudLocalMutation = true;
             try {
-                const op = await this._crud.mutateMany(operations);
+                const result = await write();
+                this.scheduleBackgroundSync();
                 this._mutationRevision = (this._mutationRevision || 0) + 1;
                 this.renderCRUD();
-                return op;
+                return result;
             } catch (error) {
                 window.Toast?.show(t('error.update_failed'), 'warning');
                 throw error;
             } finally {
                 this._queueWrites--;
-                this._crudLocalMutation = false;
-                this.scheduleQueueRetry();
+                this._crudLocalMutation = this._queueWrites > 0;
+                this.scheduleSyncRetry();
                 this.fullRefresh();
             }
         },
@@ -177,7 +283,10 @@
             const otherIndex = index + (direction === 'up' ? -1 : 1);
             if (otherIndex < 0 || otherIndex >= rows.length) return;
             [rows[index], rows[otherIndex]] = [rows[otherIndex], rows[index]];
-            await this.crudBatch(rows.map((row, index) => ({entity, action:'update', entity_id:row.id, values:{sort_order:index}})));
+            return this.crudSaveOrder(entity, rows.map(row => row.id));
+        },
+        crudSaveOrder(entity, ids) {
+            return this.crudBatch(ids.map((entity_id, sort_order) => ({entity, action:'update', entity_id, values:{sort_order}})));
         },
         async crudCreateSection(form) {
             const name = new FormData(form).get('name')?.trim();
@@ -233,10 +342,21 @@
         const init = original.init;
         const destroy = original.destroy;
         return Object.assign(original, common, {
+            addingHistorySuggestion: false,
+
             async init() {
                 if (this._crudStarted) return;
                 this._crudStarted = true;
-                return init.call(this);
+                sessionStorage.removeItem('skipAutoOpenList');
+                const res = await init.call(this);
+                this.$watch('moveSectionsBottom', (value) => {
+                    localStorage.setItem('moveSectionsBottom', String(value));
+                    this.renderCRUD();
+                });
+                this.$watch('openLastList', (value) => {
+                    localStorage.setItem('openLastList', String(value));
+                });
+                return res;
             },
             initOffline() { return this.initCRUD(); },
             processOfflineQueue() { return this.fullRefresh(); },
@@ -246,14 +366,56 @@
             refreshStats() { if (this._crudReady) this.renderCRUD(); },
             refreshSectionSelectsFromServer() { if (this._crudReady) this.renderCRUD(); },
             refreshManageSectionsModal() { if (this._crudReady) this.renderCRUD(); },
-            handleMessage(raw) {
-                try { if (JSON.parse(raw).type !== 'pong') { if (this._crudRefresh) this._crudRefreshAgain = true; this.fullRefresh(); } } catch (_) {}
-            },
             destroy() {
-                window.removeEventListener('online', this._crudOnline);
-                window.removeEventListener('offline', this._crudOffline);
-                this._crud?.close?.();
+                this._manageSectionsContainer?._sortableInstance?.destroy();
+                this.destroyCRUD();
                 destroy.call(this);
+            },
+            initManageSectionsSortable(container) {
+                if (typeof Sortable === 'undefined' || container._sortableInstance) return;
+                this._manageSectionsContainer = container;
+                container._sortableInstance = new Sortable(container, {
+                    draggable: '[data-manage-section-id]',
+                    handle: '[data-section-drag-handle]',
+                    direction: 'vertical',
+                    animation: 150,
+                    forceFallback: true,
+                    fallbackOnBody: true,
+                    fallbackTolerance: 3,
+                    onMove: () => !this.selectMode,
+                    onStart: () => { this._draggingManageSections = true; },
+                    onEnd: async ({item, oldDraggableIndex, newDraggableIndex}) => {
+                        if (oldDraggableIndex !== newDraggableIndex) {
+                            const sortable = container._sortableInstance;
+                            const rows = Array.from(container.querySelectorAll(':scope > [data-manage-section-id]'));
+                            const ids = rows.map(row => Number(row.dataset.manageSectionId));
+                            let saved = false;
+                            // Keep Sortable's placement visible while the local write is pending.
+                            sortable.option('disabled', true);
+                            try {
+                                if (!this.selectMode) saved = Boolean(await this.crudReorderSections(ids));
+                            } catch (_) {
+                                // crudBatch displays the persistence error.
+                            } finally {
+                                if (!saved) {
+                                    const others = rows.filter(row => row !== item);
+                                    container.insertBefore(item, others[oldDraggableIndex] || null);
+                                }
+                                sortable.option('disabled', false);
+                            }
+                        }
+                        this._draggingManageSections = false;
+                        this.renderCRUD();
+                    }
+                });
+            },
+            async crudReorderSections(ids) {
+                await this.initCRUD();
+                const listId = this.currentListId();
+                const sections = new Set(this.crudState().sections.filter(section => section.list_id === listId).map(section => section.id));
+                const order = ids.map(id => this._crud.resolveID('section', id));
+                if (new Set(order).size !== sections.size || order.length !== sections.size || order.some(id => !sections.has(id))) return;
+                return this.crudSaveOrder('section', order);
             },
             // Draws the durable model, or `state` when given (the page snapshot
             // drawn before the model has loaded).
@@ -265,9 +427,13 @@
                 const listId = this.currentListId();
                 const list = state.lists.find(row => row.id === listId);
                 if (!list) {
-                    if (this._crudSyncedOnce || this._crudHasRendered) location.href = '/';
+                    if (this._crudSyncedOnce || this._crudHasRendered) {
+                        localStorage.removeItem('lastOpenedListId');
+                        location.href = '/';
+                    }
                     return;
                 }
+                localStorage.setItem('lastOpenedListId', String(listId));
                 if (location.pathname === '/offline/list' && listId > 0) history.replaceState(null, '', `/lists/${listId}`);
                 const root = document.querySelector('[data-list-id]');
                 root.dataset.listId = listId;
@@ -275,10 +441,22 @@
                 if (heading) heading.textContent = list.name;
                 const icon = root.querySelector('[data-list-icon]');
                 if (icon) icon.textContent = list.icon;
+
                 this.showCompleted = list.show_completed;
-                const sections = state.sections.filter(section => section.list_id === listId).sort(byOrder);
-                const sectionIds = new Set(sections.map(section => section.id));
+                const rawSections = state.sections.filter(section => section.list_id === listId).sort(byOrder);
+                const sectionIds = new Set(rawSections.map(section => section.id));
                 const items = state.items.filter(item => sectionIds.has(item.section_id));
+                this._currentProductNames = new Set(items.map(item => normalizeForExactMatch(item.name)));
+                this.completedSectionIds = [...new Set(items.filter(item => item.completed).map(item => item.section_id))];
+
+                const isSectionComplete = (section) => {
+                    const secItems = items.filter(i => i.section_id === section.id);
+                    return secItems.length > 0 && secItems.every(i => i.completed);
+                };
+                const sections = localStorage.getItem('moveSectionsBottom') === 'true'
+                    ? [...rawSections].sort((a, b) => Number(isSectionComplete(a)) - Number(isSectionComplete(b)) || byOrder(a, b))
+                    : rawSections;
+
                 const destinations = state.lists.filter(row => row.id !== listId).sort(byOrder)
                     .map(row => ({ id: row.id, name: row.name, icon: row.icon, sections: state.sections.filter(section => section.list_id === row.id).sort(byOrder).map(section => ({ id: section.id, name: section.name })) }))
                     .filter(destination => destination.sections.length);
@@ -294,7 +472,7 @@
                     let el = document.getElementById(`section-${section.id}`);
                     const signature = JSON.stringify([section.name,section.sort_mode,list.show_completed]);
                     if (!el || el.dataset.crudSignature !== signature) {
-                        const html = window.OfflineView.section(section, [], sections, list.show_completed);
+                        const html = window.OfflineView.section(section, [], sections);
                         if (el) { el.insertAdjacentHTML('afterend',html); Alpine.destroyTree(el); el.remove(); }
                         else container.insertAdjacentHTML('beforeend',html);
                         el = document.getElementById(`section-${section.id}`);
@@ -348,8 +526,14 @@
                     this.updateSectionSelects(sections);
                     this.refreshAllMoveMenus(sections);
                     this._crudSectionsSignature = selectSignature;
-                    const manage = document.getElementById('manage-sections-list');
-                    if (manage) manage.innerHTML = window.OfflineView.manageSections(sections);
+                }
+                const manage = document.getElementById('manage-sections-list');
+                if (manage && !this._draggingManageSections) {
+                    const signature = JSON.stringify(rawSections.map(section => [section.id, section.name, section.sort_order]));
+                    if (manage.dataset.signature !== signature) {
+                        manage.innerHTML = window.OfflineView.manageSections(rawSections);
+                        manage.dataset.signature = signature;
+                    }
                 }
                 const destinationSignature = JSON.stringify(destinations);
                 if (this._crudDestinationsSignature !== destinationSignature) {
@@ -362,6 +546,8 @@
                     if (switcher.dataset.signature !== signature) { switcher.innerHTML = window.OfflineView.listOptions(state.lists); switcher.dataset.signature = signature; }
                 }
                 window.checkEmptyStates();
+                // Refresh reactive search results after changing the item rows.
+                if (this.searchQuery?.length >= 2) this.performSearch(this.searchQuery);
                 this.stats = stats;
                 this._crudHasRendered = true;
                 this._crudShown = true;
@@ -403,6 +589,7 @@
                 this.mobileActionItem = null;
                 await this.moveItemToList(id, sectionId);
             },
+            
             async toggleItem(id) {
                 await this.initCRUD();
                 const item = this.crudFind('item',id);
@@ -412,6 +599,63 @@
                 if (!this.editingItem || !this.editItemName.trim()) return;
                 await this.crudMutate('item','update',this.editingItem.id,{name:this.editItemName.trim(),description:this.editItemDescription.trim(),quantity:Number(this.editItemQuantity)||0});
                 this.editingItem = null;
+            },
+            async selectHistorySuggestion(suggestion) {
+                // Changing the search removes the row that provides Alpine's $refs.
+                const { desktopSectionSelect, mobileQuickAddSectionSelect } = this.$refs;
+                this.searchQuery = suggestion.name;
+                this.performSearch(suggestion.name);
+                this.clearSuggestions();
+
+                await this.initCRUD();
+                if (this.searchQuery !== suggestion.name) return;
+                const sectionId = await this.resolveHistorySection(suggestion, desktopSectionSelect ?? mobileQuickAddSectionSelect);
+                if (this.searchQuery !== suggestion.name) return;
+
+                for (const select of [desktopSectionSelect, mobileQuickAddSectionSelect]) {
+                    if (!select) continue;
+                    const match = Array.from(select.options).find(option => option.value === String(sectionId));
+                    select.value = match?.value ?? select.options[0]?.value ?? '';
+                }
+            },
+            async addHistorySuggestion(suggestion) {
+                if (this.addingHistorySuggestion) return;
+                this.addingHistorySuggestion = true;
+                const { desktopSectionSelect, mobileQuickAddSectionSelect } = this.$refs;
+                try {
+                    await this.initCRUD();
+                    const sectionId = await this.resolveHistorySection(suggestion, desktopSectionSelect ?? mobileQuickAddSectionSelect);
+                    if (!sectionId) {
+                        window.Toast?.show(t('sections.add_first_section'), 'warning');
+                        return;
+                    }
+                    await this.crudAddItem(sectionId, suggestion.name);
+                } finally {
+                    this.addingHistorySuggestion = false;
+                }
+            },
+            async resolveHistorySection(suggestion, sectionSelect) {
+                const listId = this.currentListId();
+                const sections = this.crudState().sections.filter(section => section.list_id === listId);
+                const sectionName = normalizeForExactMatch(suggestion.last_section_name);
+                const section = sections.find(row => row.id === suggestion.last_section_id)
+                    || (sectionName && sections.find(row => normalizeForExactMatch(row.name) === sectionName));
+                if (section) return section.id;
+
+                if (sectionName && this.isOnline && this.historySectionMode === 'auto_create_section') {
+                    try {
+                        const created = await this.crudMutate('section', 'create', undefined, {
+                            list_id: listId,
+                            name: suggestion.last_section_name
+                        });
+                        return this._crud.resolveID('section', created.entity_id);
+                    } catch (_) {
+                        // The mutation already displayed an error. Use the first available section.
+                    }
+                }
+
+                const firstOptionId = Number(sectionSelect?.options[0]?.value);
+                return sections.find(row => row.id === firstOptionId)?.id ?? sections.sort(byOrder)[0]?.id;
             },
             async crudAddItem(sectionId,name,description='',quantity=0) {
                 await this.initCRUD();
@@ -432,19 +676,41 @@
             async submitAddItemFormMobile(form) {
                 const values = Object.fromEntries(new FormData(form));
                 if (!values.name?.trim()) return;
+                const searchQuery = this.searchQuery;
                 await this.crudAddItem(values.section_id,values.name.trim(),values.description?.trim()||'',values.quantity);
                 this._resetMobileAddForm(form);
+                if (this.searchQuery === searchQuery) this.clearSearch();
             },
-            async submitQuickAdd(sectionId) {
-                if (!this.quickAddName.trim()) return;
-                await this.crudAddItem(sectionId,this.quickAddName.trim());
-                this.closeQuickAdd();
+            async deleteItemDirect(id) {
+                await this.initCRUD();
+                const item = this.crudFind('item', id);
+                if (!item) return;
+                const deletion = await this.crudMutate('item', 'delete', item.id, {}, { undo_ms: ITEM_DELETE_UNDO_MS });
+                if (!deletion) return;
+
+                const duration = deletion.undo_until - Date.now();
+                if (duration > 0) {
+                    window.Toast?.show(window.OfflineView.escape(t('items.deleted', {name: item.name})), 'info', duration, {
+                        label: t('common.cancel'),
+                        onClick: () => this.undoItemDeletion(deletion)
+                    });
+                }
             },
-            async deleteItemDirect(id) { await this.crudMutate('item','delete',Number(id)); },
+            async undoItemDeletion(deletion) {
+                try {
+                    const discarded = await this.crudWrite(() => this._crud.discardOperation(deletion.id, { undoDeletion: true }));
+                    if (!discarded.length || !this.crudFind('item', deletion.entity_id)) {
+                        window.Toast?.show(t('error.update_failed'), 'warning');
+                    }
+                } catch (_) {
+                    // crudWrite already reports storage failures.
+                }
+            },
             async deleteItem() {
-                if (!this.mobileActionItem || !confirm(t('confirm.delete_item',{name:this.mobileActionItem.name}))) return;
-                await this.deleteItemDirect(this.mobileActionItem.id);
+                if (!this.mobileActionItem) return;
+                const id = this.mobileActionItem.id;
                 this.mobileActionItem = null;
+                await this.deleteItemDirect(id);
             },
             async deleteCompletedItems() {
                 if (!confirm(t('confirm.delete_completed_items'))) return;
@@ -523,17 +789,23 @@
                 async init() {
                     if (this._crudStarted) return;
                     this._crudStarted = true;
+                    const skipAutoOpen = sessionStorage.getItem('skipAutoOpenList') === '1';
+                    sessionStorage.removeItem('skipAutoOpenList');
+
+                    if (!skipAutoOpen && isOpenLastListEnabled()) {
+                        const lastId = Number(localStorage.getItem('lastOpenedListId'));
+                        if (lastId) {
+                            // A deleted or inaccessible list can redirect back to this page.
+                            sessionStorage.setItem('skipAutoOpenList', '1');
+                            location.replace(lastId < 0 ? `/offline/list?list_id=${lastId}` : `/lists/${lastId}`);
+                            return;
+                        }
+                    }
                     await this.initCRUD();
-                    this._realtime = new window.KoffanRealtime({url:()=>`${location.protocol==='https:'?'wss:':'ws:'}//${location.host}/ws`,onConnected:()=>this.fullRefresh(),onMessage:()=>{ if (this._crudRefresh) this._crudRefreshAgain = true; this.fullRefresh(); }});
-                    this._realtime.start();
-                    this._crudVisibility = () => { if(document.hidden) this._realtime.pause(); else { this._realtime.reconnect(); this.fullRefresh(); } };
-                    document.addEventListener('visibilitychange',this._crudVisibility);
+                    this.initWebSocket();
                 },
                 destroy() {
-                    this._destroyed=true;
-                    this._realtime?.stop(); this._crud?.close?.(); clearTimeout(this._queueRetryTimer);
-                    window.removeEventListener('online',this._crudOnline); window.removeEventListener('offline',this._crudOffline);
-                    document.removeEventListener('visibilitychange',this._crudVisibility);
+                    this.destroyCRUD();
                 },
                 renderCRUD(state) {
                     if (!state && !this._crudReady) return;

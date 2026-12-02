@@ -1,18 +1,25 @@
 {{define "partials/manage_section_item"}}
 <div
     id="manage-section-{{.Section.ID}}"
+    data-manage-section-id="{{.Section.ID}}"
     class="p-3 bg-stone-50 dark:bg-stone-700 rounded-lg border border-stone-100 dark:border-stone-600 flex items-center gap-3"
     :class="{'bg-red-50 dark:bg-red-900/30 border-red-200 dark:border-red-800': selectMode && selectedSections.includes({{.Section.ID}})}"
     @click="if(selectMode) toggleSection({{.Section.ID}})"
     x-data="{ editing: false, editName: '{{.Section.Name | js}}' }"
 >
+    <div x-show="!selectMode && !editing" x-cloak data-section-drag-handle aria-hidden="true"
+        :title="t('actions.move')" class="w-8 h-8 -ml-1 flex shrink-0 items-center justify-center touch-none cursor-grab active:cursor-grabbing text-stone-400 dark:text-stone-500">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path>
+        </svg>
+    </div>
     <!-- Select checkbox -->
     <template x-if="selectMode">
         <input
             type="checkbox"
             :checked="selectedSections.includes({{.Section.ID}})"
             @click.stop="toggleSection({{.Section.ID}})"
-            class="w-4 h-4 rounded border-stone-300 dark:border-stone-500 text-pink-400 focus:ring-pink-400 dark:bg-stone-600"
+            class="check-yuzu w-4 h-4"
         >
     </template>
 
@@ -37,7 +44,7 @@
             @blur="if(editName.trim() && editName !== '{{.Section.Name | js}}') { $data.markLocalAction('section_updated'); fetch('/sections/{{.Section.ID}}', {method: 'PUT', headers: {'Content-Type': 'application/x-www-form-urlencoded'}, body: 'name=' + encodeURIComponent(editName)}).then(() => { editing = false; $data.refreshManageSectionsModal(); $data.refreshSection({{.Section.ID}}); $data.refreshSectionSelectsFromServer() }) } else { editing = false; editName = '{{.Section.Name | js}}' }"
             @click.stop
             maxlength="100"
-            class="w-full border border-pink-300 dark:border-pink-500 rounded px-2 py-0.5 text-sm focus:outline-none focus:ring-2 focus:ring-pink-400 focus:border-transparent bg-white dark:bg-stone-600 text-stone-800 dark:text-stone-100"
+            class="w-full border border-yuzu-300 dark:border-yuzu-500 rounded px-2 py-0.5 text-sm focus:outline-none focus:ring-2 focus:ring-yuzu-600 dark:focus:ring-yuzu-400 focus:border-transparent bg-white dark:bg-stone-600 text-stone-800 dark:text-stone-100"
         >
     </form>
 
@@ -59,6 +66,7 @@
             <!-- Move up -->
             <button
                 @click.stop="$data.markLocalAction('sections_reordered'); fetch('/sections/{{.Section.ID}}/move-up', {method: 'POST'}).then(() => { $data.refreshManageSectionsModal(); $data.reorderSections() })"
+                :aria-label="t('actions.move_up')"
                 class="p-1.5 rounded-md hover:bg-stone-200 dark:hover:bg-stone-600 text-stone-400 dark:text-stone-500 disabled:opacity-30"
                 {{if eq .Index 0}}disabled{{end}}
             >
@@ -70,6 +78,7 @@
             <!-- Move down -->
             <button
                 @click.stop="$data.markLocalAction('sections_reordered'); fetch('/sections/{{.Section.ID}}/move-down', {method: 'POST'}).then(() => { $data.refreshManageSectionsModal(); $data.reorderSections() })"
+                :aria-label="t('actions.move_down')"
                 class="p-1.5 rounded-md hover:bg-stone-200 dark:hover:bg-stone-600 text-stone-400 dark:text-stone-500 disabled:opacity-30"
                 {{if eq (add .Index 1) .Total}}disabled{{end}}
             >

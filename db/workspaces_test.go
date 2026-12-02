@@ -45,6 +45,38 @@ func newHousehold(t *testing.T, name string) household {
 	return household{*workspace, user, list, section, item}
 }
 
+func TestHistoryRemembersMovedAndDeletedSection(t *testing.T) {
+	initOfflineDatabase(t)
+	h := newHousehold(t, "alpha")
+	other := newHousehold(t, "beta")
+	if err := SaveItemHistory(other.workspace.ID, h.item.Name, other.section.ID); err != nil {
+		t.Fatal(err)
+	}
+	destination, err := CreateSectionForList(h.list.ID, "Fridge")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := MoveItemToSection(h.item.ID, destination.ID); err != nil {
+		t.Fatal(err)
+	}
+	check := func(workspaceID, sectionID int64, sectionName string) {
+		t.Helper()
+		matches, err := GetItemSuggestions(workspaceID, h.item.Name, 10)
+		if err != nil || len(matches) == 0 || matches[0].Name != h.item.Name || matches[0].LastSectionID != sectionID || matches[0].LastSectionName != sectionName || matches[0].UsageCount != 1 {
+			t.Fatalf("history = %#v, error %v, want section %d %q", matches, err, sectionID, sectionName)
+		}
+	}
+	check(h.workspace.ID, destination.ID, "Fridge")
+	if _, err := UpdateSection(destination.ID, "Dairy"); err != nil {
+		t.Fatal(err)
+	}
+	if err := DeleteList(h.list.ID); err != nil {
+		t.Fatal(err)
+	}
+	check(h.workspace.ID, destination.ID, "Dairy")
+	check(other.workspace.ID, other.section.ID, other.section.Name)
+}
+
 func TestQueriesAreScopedToTheWorkspace(t *testing.T) {
 	initOfflineDatabase(t)
 	a, b := newHousehold(t, "alpha"), newHousehold(t, "beta")
@@ -61,6 +93,10 @@ func TestQueriesAreScopedToTheWorkspace(t *testing.T) {
 		history, _ := GetItemHistoryList(h.workspace.ID)
 		if len(history) != 1 {
 			t.Fatalf("%s sees %d history entries", h.workspace.Name, len(history))
+		}
+		matches, err := GetItemSuggestions(h.workspace.ID, "milk", 8)
+		if err != nil || len(matches) != 1 || matches[0].ID != history[0].ID || suggestions[0].ID != history[0].ID {
+			t.Fatalf("%s sees mismatched suggestion IDs: matches %#v, cache %#v, history %#v (err %v)", h.workspace.Name, matches, suggestions, history, err)
 		}
 	}
 

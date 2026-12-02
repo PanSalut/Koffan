@@ -1225,6 +1225,7 @@ func DeleteSections(ids []int64) error {
 // ==================== ITEM HISTORY (Auto-completion) ====================
 
 type ItemSuggestion struct {
+	ID              int64  `json:"id"`
 	Name            string `json:"name"`
 	LastSectionID   int64  `json:"last_section_id"`
 	LastSectionName string `json:"last_section_name"`
@@ -1267,6 +1268,20 @@ func SaveItemHistoryWithCountTx(tx *sql.Tx, workspaceID int64, name string, sect
 			usage_count = CASE WHEN excluded.usage_count > usage_count THEN excluded.usage_count ELSE usage_count END,
 			last_used_at = strftime('%s', 'now')
 	`, workspaceID, name, sectionID, usageCount)
+	return err
+}
+
+// SaveImportedItemHistoryTx also remembers the name of a section absent from the workspace.
+func SaveImportedItemHistoryTx(tx *sql.Tx, workspaceID int64, name, sectionName string, usageCount int) error {
+	sectionID := GetSectionIDByNameTx(tx, workspaceID, sectionName)
+	if err := SaveItemHistoryWithCountTx(tx, workspaceID, name, sectionID, usageCount); err != nil {
+		return err
+	}
+	if sectionID != 0 || sectionName == "" {
+		return nil
+	}
+	_, err := tx.Exec(`UPDATE item_history SET last_section_name = ?
+		WHERE workspace_id = ? AND name = ? AND COALESCE(last_section_id, 0) = 0`, sectionName, workspaceID, name)
 	return err
 }
 
@@ -1358,18 +1373,19 @@ func scoreSuggestion(name, query string) int {
 
 // GetItemSuggestions returns item name suggestions matching the query with fuzzy matching
 func GetItemSuggestions(workspaceID int64, query string, limit int) ([]ItemSuggestion, error) {
+	return GetItemSuggestionsPage(workspaceID, query, limit, 0)
+}
+
+func GetItemSuggestionsPage(workspaceID int64, query string, limit, offset int) ([]ItemSuggestion, error) {
 	if limit <= 0 {
 		limit = 10
 	}
 
-	// Fetch more items to allow for fuzzy matching and scoring
 	rows, err := DB.Query(`
-		SELECT h.name, COALESCE(h.last_section_id, 0), COALESCE(s.name, ''), h.usage_count
+		SELECT h.id, h.name, COALESCE(h.last_section_id, 0), h.last_section_name, h.usage_count
 		FROM item_history h
-		LEFT JOIN sections s ON h.last_section_id = s.id
 		WHERE h.workspace_id = ?
-		ORDER BY h.usage_count DESC, h.last_used_at DESC
-		LIMIT 200
+		ORDER BY h.usage_count DESC, h.last_used_at DESC, h.id ASC
 	`, workspaceID)
 	if err != nil {
 		return nil, err
@@ -1384,7 +1400,7 @@ func GetItemSuggestions(workspaceID int64, query string, limit int) ([]ItemSugge
 	var scored []scoredSuggestion
 	for rows.Next() {
 		var s ItemSuggestion
-		if err := rows.Scan(&s.Name, &s.LastSectionID, &s.LastSectionName, &s.UsageCount); err != nil {
+		if err := rows.Scan(&s.ID, &s.Name, &s.LastSectionID, &s.LastSectionName, &s.UsageCount); err != nil {
 			return nil, err
 		}
 
@@ -1395,19 +1411,26 @@ func GetItemSuggestions(workspaceID int64, query string, limit int) ([]ItemSugge
 			scored = append(scored, scoredSuggestion{s, score})
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 
 	// Sort by score (descending), then by usage_count (descending)
-	sort.Slice(scored, func(i, j int) bool {
+	sort.SliceStable(scored, func(i, j int) bool {
 		if scored[i].score != scored[j].score {
 			return scored[i].score > scored[j].score
 		}
 		return scored[i].suggestion.UsageCount > scored[j].suggestion.UsageCount
 	})
 
-	// Return top results
-	var suggestions []ItemSuggestion
-	for i := 0; i < len(scored) && i < limit; i++ {
-		suggestions = append(suggestions, scored[i].suggestion)
+	offset = max(0, offset)
+	if offset >= len(scored) {
+		return nil, nil
+	}
+	page := scored[offset : offset+min(limit, len(scored)-offset)]
+	suggestions := make([]ItemSuggestion, 0, len(page))
+	for _, entry := range page {
+		suggestions = append(suggestions, entry.suggestion)
 	}
 
 	return suggestions, nil
@@ -1420,9 +1443,8 @@ func GetAllItemSuggestions(workspaceID int64, limit int) ([]ItemSuggestion, erro
 	}
 
 	rows, err := DB.Query(`
-		SELECT h.name, COALESCE(h.last_section_id, 0), COALESCE(s.name, ''), h.usage_count
+		SELECT h.id, h.name, COALESCE(h.last_section_id, 0), h.last_section_name, h.usage_count
 		FROM item_history h
-		LEFT JOIN sections s ON h.last_section_id = s.id
 		WHERE h.workspace_id = ?
 		ORDER BY h.usage_count DESC, h.last_used_at DESC
 		LIMIT ?
@@ -1435,7 +1457,7 @@ func GetAllItemSuggestions(workspaceID int64, limit int) ([]ItemSuggestion, erro
 	var suggestions []ItemSuggestion
 	for rows.Next() {
 		var s ItemSuggestion
-		if err := rows.Scan(&s.Name, &s.LastSectionID, &s.LastSectionName, &s.UsageCount); err != nil {
+		if err := rows.Scan(&s.ID, &s.Name, &s.LastSectionID, &s.LastSectionName, &s.UsageCount); err != nil {
 			return nil, err
 		}
 		suggestions = append(suggestions, s)
@@ -1455,9 +1477,8 @@ type HistoryItem struct {
 // GetItemHistoryList returns all history items for management UI
 func GetItemHistoryList(workspaceID int64) ([]HistoryItem, error) {
 	rows, err := DB.Query(`
-		SELECT h.id, h.name, COALESCE(h.last_section_id, 0), COALESCE(s.name, ''), h.usage_count
+		SELECT h.id, h.name, COALESCE(h.last_section_id, 0), h.last_section_name, h.usage_count
 		FROM item_history h
-		LEFT JOIN sections s ON h.last_section_id = s.id
 		WHERE h.workspace_id = ?
 		ORDER BY h.usage_count DESC, h.last_used_at DESC
 		LIMIT 100

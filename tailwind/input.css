@@ -11,9 +11,12 @@
 }
 
 @layer components {
-    /* Pink checkbox with a white tick. The browser's own accent-coloured
-       checkbox picks a dark tick on pink, so draw it ourselves. */
-    .check-pink {
+    .app-tinted-icon {
+        filter: grayscale(100%) sepia(65%) hue-rotate(155deg) saturate(180%);
+    }
+
+    /* Draw the tick so it has enough contrast on the light blue fill. */
+    .check-yuzu {
         appearance: none;
         -webkit-appearance: none;
         flex-shrink: 0;
@@ -28,21 +31,29 @@
         cursor: pointer;
         transition: background-color 0.15s, border-color 0.15s;
     }
-    .check-pink:checked {
-        border-color: theme('colors.pink.400');
-        background-color: theme('colors.pink.400');
-        background-image: url("data:image/svg+xml,%3csvg viewBox='0 0 16 16' fill='none' xmlns='http://www.w3.org/2000/svg'%3e%3cpath d='M3.5 8.5l3 3 6-7' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3e%3c/svg%3e");
+    .check-yuzu:checked {
+        border-color: theme('colors.yuzu.400');
+        background-color: theme('colors.yuzu.400');
+        background-image: url("data:image/svg+xml,%3csvg viewBox='0 0 16 16' fill='none' xmlns='http://www.w3.org/2000/svg'%3e%3cpath d='M3.5 8.5l3 3 6-7' stroke='%23102b39' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3e%3c/svg%3e");
     }
-    .check-pink:focus-visible {
-        outline: 2px solid theme('colors.pink.400');
+    .check-yuzu:focus-visible {
+        outline: 2px solid theme('colors.yuzu.600');
         outline-offset: 2px;
     }
-    .dark .check-pink {
+    .dark .check-yuzu {
         border-color: theme('colors.stone.500');
         background-color: theme('colors.stone.700');
     }
-    .dark .check-pink:checked {
-        border-color: theme('colors.pink.400');
-        background-color: theme('colors.pink.400');
+    .dark .check-yuzu:checked {
+        border-color: theme('colors.yuzu.400');
+        background-color: theme('colors.yuzu.400');
+    }
+    @media (hover: hover) {
+        .check-yuzu:not(:checked):hover {
+            border-color: theme('colors.yuzu.600');
+        }
+        .dark .check-yuzu:not(:checked):hover {
+            border-color: theme('colors.yuzu.400');
+        }
     }
 }

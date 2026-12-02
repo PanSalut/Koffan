@@ -1,10 +1,10 @@
 {
-  "name": "Koffan",
+  "name": "Yuzu",
   "description": "Open source shopping list app - lightweight, fast, self-hosted",
-  "logo": "https://raw.githubusercontent.com/PanSalut/Koffan/main/static/koffan-logo.webp",
+  "logo": "https://raw.githubusercontent.com/SouSouleBarbu/Yuzu/mes-modifs/static/koffan-logo.webp",
   "keywords": ["go", "shopping-list", "self-hosted", "lightweight", "pwa"],
-  "website": "https://github.com/PanSalut/Koffan",
-  "repository": "https://github.com/PanSalut/Koffan",
+  "website": "https://github.com/SouSouleBarbu/Yuzu",
+  "repository": "https://github.com/SouSouleBarbu/Yuzu",
   "stack": "container",
   "env": {
     "APP_PASSWORD": {

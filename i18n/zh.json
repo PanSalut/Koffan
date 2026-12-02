@@ -22,7 +22,7 @@
     "back_to_lists": "返回列表"
   },
   "list": {
-    "title": "Koffan 购物清单",
+    "title": "Yuzu 购物清单",
     "empty_list": "空列表",
     "shopping_list": "购物清单",
     "completed": "已完成",
@@ -32,6 +32,8 @@
     "hide_completed": "隐藏已购商品"
   },
   "items": {
+    "deleted": "已删除“{{name}}”",
+    "add_or_search_product": "添加 / 搜索商品",
     "what_to_buy": "想买什么？",
     "note": "备注...",
     "note_optional": "备注（可选）...",
@@ -43,7 +45,6 @@
     "add_more": "继续添加",
     "no_items": "暂无商品",
     "add_first_item": "添加第一个商品",
-    "quick_add": "快速添加到分类",
     "more_options": "更多选项",
     "check_all": "全部勾选",
     "uncheck_all": "取消全部勾选",
@@ -102,10 +103,14 @@
     "auto_create_section": "自动创建分类",
     "auto_create_section_desc": "如果分类不存在，使用相同名称创建新分类",
     "update_available": "有新版本可用",
-    "delete_completed_count": "已删除已购商品：{{count}}"
+    "delete_completed_count": "已删除已购商品：{{count}}",
+    "move_sections_bottom": "所有商品购买完成后将分类移至底部",
+    "move_sections_bottom_desc": "已完成的分类会自动移动到列表底部",
+    "open_last_list": "启动时打开上次查看的列表",
+    "open_last_list_desc": "打开应用时自动跳转到上次打开的购物清单"
   },
   "login": {
-    "title": "登录 - Koffan",
+    "title": "登录 - Yuzu",
     "subtitle": "登录以继续",
     "password": "密码",
     "password_placeholder": "输入密码...",
@@ -193,6 +198,7 @@
     "persistence_hint": "重新打开应用后，您的更改仍会保留。导入和历史记录管理需要网络连接。"
   },
   "history": {
+    "section_title": "历史记录",
     "title": "商品历史",
     "description": "用于自动建议的商品历史记录。删除误添加或不再需要的商品。",
     "manage": "管理历史",
@@ -231,7 +237,7 @@
     "no_templates_hint": "创建模板以快速添加商品"
   },
   "onboarding": {
-    "welcome": "欢迎使用 Koffan！",
+    "welcome": "欢迎使用 Yuzu！",
     "description": "您的个人购物助手。创建您的第一个购物清单开始使用。",
     "list_name": "列表名称",
     "list_placeholder": "例如：每周采购",

@@ -22,7 +22,7 @@
     "back_to_lists": "Späť na zoznamy"
   },
   "list": {
-    "title": "Koffan nákupný zoznam",
+    "title": "Yuzu nákupný zoznam",
     "empty_list": "prázdny zoznam",
     "shopping_list": "Nákupný zoznam",
     "completed": "hotovo",
@@ -32,18 +32,19 @@
     "hide_completed": "Skryť kúpené položky"
   },
   "items": {
+    "deleted": "Produkt „{{name}}“ bol odstránený",
+    "add_or_search_product": "Pridať / vyhľadať produkt",
     "what_to_buy": "Čo treba kúpiť?",
     "note": "Poznámky...",
     "note_optional": "Poznámky (voliteľné)...",
-    "quantity": "Množstvo (napr. 2)",
     "name": "Názov...",
+    "quantity": "Množstvo (napr. 2)",
     "new_product": "Nový produkt",
     "select_section": "Výber sekcie...",
     "section": "Sekcia...",
     "add_more": "Pridať viac",
     "no_items": "Žiadne produkty",
     "add_first_item": "Pridaj svoj prvý produkt",
-    "quick_add": "Rýchle pridanie do sekcie",
     "more_options": "Viac možností",
     "check_all": "Označiť všetko",
     "uncheck_all": "Odznačiť všetko",
@@ -102,10 +103,14 @@
     "auto_create_section": "Automaticky vytvor sekciu",
     "auto_create_section_desc": "Ak sekcia neexistuje, vytvor novú s rovnakým názvom",
     "update_available": "Dostupná nová verzia",
-    "delete_completed_count": "Zmazané kúpené: {{count}}"
+    "delete_completed_count": "Zmazané kúpené: {{count}}",
+    "move_sections_bottom": "Presunúť sekcie na spodok, keď sú všetky položky kúpené",
+    "move_sections_bottom_desc": "Dokončené sekcie sa automaticky presunú na spodok zoznamu",
+    "open_last_list": "Otvoriť posledný zobrazený zoznam pri spustení",
+    "open_last_list_desc": "Pri spustení aplikácie automaticky presmerovať na naposledy otvorený nákupný zoznam"
   },
   "login": {
-    "title": "Prihlásenie - Koffan",
+    "title": "Prihlásenie - Yuzu",
     "subtitle": "Pre pokračovanie sa prihlás",
     "password": "Heslo",
     "password_placeholder": "Zadaj heslo...",
@@ -193,6 +198,7 @@
     "persistence_hint": "Zmeny zostanú uložené aj po opätovnom otvorení aplikácie. Import a správa histórie vyžadujú pripojenie k internetu."
   },
   "history": {
+    "section_title": "História",
     "title": "História produktov",
     "description": "Produkty používané pre automatické návrhy. Odstráň položky, ktoré boli pridané omylom alebo ich už viac nepotrebuješ.",
     "manage": "Správa histórie",
@@ -231,7 +237,7 @@
     "no_templates_hint": "Vytvorte šablónu na rýchle pridávanie produktov"
   },
   "onboarding": {
-    "welcome": "Vitaj v Koffane!",
+    "welcome": "Vitaj v aplikácii Yuzu!",
     "description": "Tvoj osobný nákupný pomocník. Pre začiatok vytvor svoj prvý nákupný zoznam.",
     "list_name": "Názov zoznamu",
     "list_placeholder": "napr. Týždenný nákup",

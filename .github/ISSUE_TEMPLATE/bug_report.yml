@@ -1,7 +1,6 @@
 name: Bug report
-description: Report a problem with Koffan
+description: Report a problem with Yuzu
 labels: [bug]
-assignees: [PanSalut]
 body:
   - type: textarea
     attributes:

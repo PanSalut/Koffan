@@ -22,7 +22,7 @@
     "back_to_lists": "Voltar às listas"
   },
   "list": {
-    "title": "Koffan Lista de compras",
+    "title": "Yuzu Lista de compras",
     "empty_list": "lista vazia",
     "shopping_list": "Lista de compras",
     "completed": "concluído",
@@ -32,18 +32,19 @@
     "hide_completed": "Ocultar itens comprados"
   },
   "items": {
+    "deleted": "«{{name}}» eliminado",
+    "add_or_search_product": "Adicionar / procurar um produto",
     "what_to_buy": "O que comprar?",
     "note": "Nota...",
     "note_optional": "Nota (opcional)...",
-    "quantity": "Quantidade (ex. 2)",
     "name": "Nome...",
+    "quantity": "Quantidade (ex. 2)",
     "new_product": "Novo produto",
     "select_section": "Selecionar secção...",
     "section": "Secção...",
     "add_more": "Adicionar mais",
     "no_items": "Sem produtos",
     "add_first_item": "Adicione seu primeiro produto",
-    "quick_add": "Adicionar rápido à secção",
     "more_options": "Mais opções",
     "check_all": "Marcar tudo",
     "uncheck_all": "Desmarcar tudo",
@@ -102,10 +103,14 @@
     "auto_create_section": "Criar secção automaticamente",
     "auto_create_section_desc": "Se a secção não existe, criar uma nova com o mesmo nome",
     "update_available": "Nova versão disponível",
-    "delete_completed_count": "Comprados eliminados: {{count}}"
+    "delete_completed_count": "Comprados eliminados: {{count}}",
+    "move_sections_bottom": "Mover secções para o fundo quando todos os itens forem comprados",
+    "move_sections_bottom_desc": "As secções concluídas são movidas automaticamente para o fundo da lista",
+    "open_last_list": "Abrir a última lista visualizada ao iniciar",
+    "open_last_list_desc": "Redirecionar automaticamente para a última lista de compras aberta ao iniciar a aplicação"
   },
   "login": {
-    "title": "Iniciar sessão - Koffan",
+    "title": "Iniciar sessão - Yuzu",
     "subtitle": "Inicie sessão para continuar",
     "password": "Palavra-passe",
     "password_placeholder": "Introduza a palavra-passe...",
@@ -193,6 +198,7 @@
     "persistence_hint": "Suas alterações continuam salvas quando você reabre o aplicativo. As importações e o gerenciamento do histórico exigem conexão com a internet."
   },
   "history": {
+    "section_title": "Histórico",
     "title": "Histórico de produtos",
     "description": "Produtos usados para auto-sugestões. Remova itens adicionados por engano ou que não precisa mais.",
     "manage": "Gerenciar histórico",
@@ -231,7 +237,7 @@
     "no_templates_hint": "Crie um modelo para adicionar produtos rapidamente"
   },
   "onboarding": {
-    "welcome": "Bem-vindo ao Koffan!",
+    "welcome": "Bem-vindo ao Yuzu!",
     "description": "Seu assistente pessoal de compras. Crie sua primeira lista de compras para começar.",
     "list_name": "Nome da lista",
     "list_placeholder": "ex. Compras semanais",

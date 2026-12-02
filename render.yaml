@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: koffan
+    name: yuzu
     runtime: docker
     plan: starter
     healthCheckPath: /

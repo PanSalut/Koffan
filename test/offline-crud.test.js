@@ -102,6 +102,54 @@ test('creating, editing and deleting an item offline replays each intent in orde
     assert.deepEqual(client.getState(), base());
 });
 
+test('an undoable deletion stays hidden across reload and other edits can sync before undo', async t => {
+    t.mock.timers.enable({ apis: ['Date'], now: 1000 });
+    const snapshot = base();
+    snapshot.items[0].completed = true;
+    snapshot.items[0].description = 'Whole milk';
+    snapshot.items.push({ id: 8, section_id: 2, name: 'Bread', quantity: 1 });
+    const { client, storage } = await model({ snapshot });
+    const deletion = await client.mutate({ entity: 'item', action: 'delete', entity_id: 3, undo_ms: 8000 });
+    assert.equal(deletion.undo_until, 9000);
+    assert.equal(await client.mutate({ entity: 'item', action: 'delete', entity_id: 3, undo_ms: 8000 }), null);
+
+    snapshot.items[1].quantity = 2;
+    const sent = [];
+    const reloaded = new OfflineCRUD({ storage, request: async (_url, options) => {
+        const body = JSON.parse(options.body);
+        sent.push(...body.operations);
+        return ack(body, snapshot);
+    } });
+    await reloaded.init();
+    assert.deepEqual(reloaded.getState().items.map(item => item.id), [8]);
+    await reloaded.mutate({ entity: 'item', action: 'update', entity_id: 8, values: { quantity: 2 } });
+    await reloaded.sync();
+    assert.deepEqual(sent.map(operation => operation.entity_id), [8]);
+    assert.deepEqual(reloaded.getState().items.map(item => item.id), [8]);
+
+    assert.deepEqual(await reloaded.discardOperation(deletion.id, { undoDeletion: true }), [deletion.id]);
+    assert.deepEqual(reloaded.getState(), snapshot);
+    assert.equal(reloaded.pendingCount, 0);
+});
+
+test('an expired deletion is sent as a normal delete and can no longer be undone', async t => {
+    t.mock.timers.enable({ apis: ['Date'], now: 1000 });
+    const snapshot = { ...base(), items: [] };
+    const sent = [];
+    const { client } = await model({ request: async (_url, options) => {
+        const body = JSON.parse(options.body);
+        sent.push(...body.operations);
+        return ack(body, snapshot);
+    } });
+    const deletion = await client.mutate({ entity: 'item', action: 'delete', entity_id: 3, undo_ms: 8000 });
+    t.mock.timers.tick(8000);
+    assert.deepEqual(await client.discardOperation(deletion.id, { undoDeletion: true }), []);
+    await client.sync();
+    assert.deepEqual(sent, [{ id: deletion.id, entity: 'item', action: 'delete', entity_id: 3, values: {} }]);
+    assert.deepEqual(client.getState(), snapshot);
+    assert.equal(client.pendingCount, 0);
+});
+
 test('section and list deletions cascade locally without deleting another list', async () => {
     const snapshot = base();
     snapshot.lists.push({ id: 4, name: 'Other' });
@@ -407,9 +455,9 @@ test('a tab waiting for a lock that another tab never releases takes it over ins
 
 test('a writer that was overtaken by another tab retries on fresh data instead of erasing it', async () => {
     const inner = storageFixture();
-    const compareAndSet = async (key, expectedRevision, value) => {
+    const compareAndSet = async (key, previous, value) => {
         const current = inner.read();
-        if (current?.revision !== expectedRevision) return false;
+        if (current?.revision !== previous?.revision || current?.client_id !== previous?.client_id) return false;
         await inner.setMetadata(key, value);
         return true;
     };

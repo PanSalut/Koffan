@@ -1,4 +1,4 @@
-// Koffan Offline Storage - IndexedDB wrapper
+// Yuzu Offline Storage - IndexedDB wrapper
 class OfflineStorage {
     constructor() {
         this.dbName = 'koffan-offline';
@@ -212,11 +212,9 @@ class OfflineStorage {
         });
     }
 
-    // Stores `value` only while the record under `key` still has the revision
-    // the caller read (`expectedRevision`, undefined when there was none).
-    // Resolves to whether it was written. One transaction, so it is atomic
-    // across tabs.
-    async compareAndSetMetadata(key, expectedRevision, value) {
+    // Both the revision and the queue identity must survive until the write.
+    // The database can be deleted and recreated with revisions starting over.
+    async compareAndSetMetadata(key, previous, value) {
         if (!this.db) await this.init();
 
         return new Promise((resolve, reject) => {
@@ -226,7 +224,8 @@ class OfflineStorage {
 
             const request = store.get(key);
             request.onsuccess = () => {
-                if (request.result?.value?.revision === expectedRevision) {
+                const current = request.result?.value;
+                if (current?.revision === previous?.revision && current?.client_id === previous?.client_id) {
                     store.put({ key, value });
                     written = true;
                 }
@@ -281,6 +280,16 @@ class OfflineStorage {
             };
             tx.onerror = () => reject(tx.error);
             tx.onabort = () => reject(tx.error || new Error('Offline suggestions write aborted'));
+        });
+    }
+
+    async removeSuggestion(name) {
+        await this.init();
+        return new Promise((resolve, reject) => {
+            const tx = this.db.transaction('suggestions', 'readwrite');
+            tx.oncomplete = () => resolve();
+            tx.onerror = tx.onabort = () => reject(tx.error || new Error('Offline suggestion deletion failed'));
+            tx.objectStore('suggestions').delete(name);
         });
     }
 
@@ -375,9 +384,10 @@ class OfflineStorage {
                     const scored = results
                         .map(s => ({
                             suggestion: s,
-                            score: this._scoreSuggestion(s.name, query) + Math.floor(s.usage_count / 10)
+                            score: this._scoreSuggestion(s.name, query)
                         }))
-                        .filter(item => item.score > 0);
+                        .filter(item => item.score > 0)
+                        .map(item => ({ ...item, score: item.score + Math.floor(item.suggestion.usage_count / 10) }));
 
                     // Sort by score descending, then by usage_count descending
                     scored.sort((a, b) => {
@@ -385,7 +395,7 @@ class OfflineStorage {
                         return b.suggestion.usage_count - a.suggestion.usage_count;
                     });
 
-                    results = scored.slice(0, 10).map(item => item.suggestion);
+                    results = scored.map(item => item.suggestion);
                 } else {
                     // No query - just sort by usage_count
                     results.sort((a, b) => b.usage_count - a.usage_count);
@@ -439,4 +449,4 @@ class OfflineStorage {
 }
 
 // Create global instance
-window.offlineStorage = new OfflineStorage();
+(typeof window !== 'undefined' ? window : globalThis).offlineStorage = new OfflineStorage();

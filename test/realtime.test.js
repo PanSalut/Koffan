@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const KoffanRealtime = require('../static/realtime.js');
+const YuzuRealtime = require('../static/realtime.js');
 
 function harness(overrides = {}) {
     let now = 0;
@@ -18,7 +18,7 @@ function harness(overrides = {}) {
         message(data) { this.onmessage?.({ data }); }
         fail() { this.onerror?.(); }
     }
-    const client = new KoffanRealtime({
+    const client = new YuzuRealtime({
         url: () => 'ws://localhost/ws', WebSocket: FakeSocket,
         setTimeout: (callback, delay) => {
             const id = ++nextTimer;

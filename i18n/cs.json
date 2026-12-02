@@ -22,7 +22,7 @@
     "back_to_lists": "Zpět na seznamy"
   },
   "list": {
-    "title": "Nákupní seznam Koffan",
+    "title": "Nákupní seznam Yuzu",
     "empty_list": "prázdný seznam",
     "shopping_list": "Nákupní seznam",
     "completed": "hotovo",
@@ -32,6 +32,8 @@
     "hide_completed": "Skrýt koupené položky"
   },
   "items": {
+    "deleted": "Produkt „{{name}}“ byl odstraněn",
+    "add_or_search_product": "Přidat / vyhledat produkt",
     "what_to_buy": "Co koupit?",
     "note": "Poznámka...",
     "note_optional": "Poznámka (volitelné)...",
@@ -43,7 +45,6 @@
     "add_more": "Přidat další",
     "no_items": "Žádné produkty",
     "add_first_item": "Přidej první produkt",
-    "quick_add": "Rychlé přidání do sekce",
     "more_options": "Další možnosti",
     "check_all": "Označit vše",
     "uncheck_all": "Odznačit vše",
@@ -102,10 +103,14 @@
     "auto_create_section": "Automaticky vytvořit sekci",
     "auto_create_section_desc": "Pokud sekce neexistuje, vytvoří novou se stejným názvem",
     "update_available": "Dostupná nová verze",
-    "delete_completed_count": "Smazáno koupených: {{count}}"
+    "delete_completed_count": "Smazáno koupených: {{count}}",
+    "move_sections_bottom": "Přesunout sekce dolů, když jsou všechny položky koupené",
+    "move_sections_bottom_desc": "Dokončené sekce se automaticky přesunou na konec seznamu",
+    "open_last_list": "Otevřít naposledy zobrazený seznam při spuštění",
+    "open_last_list_desc": "Při otevření aplikace automaticky přesměrovat na naposledy otevřený nákupní seznam"
   },
   "login": {
-    "title": "Přihlášení - Koffan",
+    "title": "Přihlášení - Yuzu",
     "subtitle": "Přihlas se pro pokračování",
     "password": "Heslo",
     "password_placeholder": "Zadej heslo...",
@@ -193,6 +198,7 @@
     "persistence_hint": "Změny zůstanou uložené i po opětovném otevření aplikace. Import a správa historie vyžadují připojení k internetu."
   },
   "history": {
+    "section_title": "Historie",
     "title": "Historie produktů",
     "description": "Produkty používané pro návrhy. Odstraň položky přidané omylem nebo ty, které už nepotřebuješ.",
     "manage": "Spravovat historii",
@@ -231,7 +237,7 @@
     "no_templates_hint": "Vytvořte šablonu pro rychlé přidávání produktů"
   },
   "onboarding": {
-    "welcome": "Vítej v Koffan!",
+    "welcome": "Vítej v Yuzu!",
     "description": "Tvůj osobní nákupní asistent. Vytvoř si první seznam a začni.",
     "list_name": "Název seznamu",
     "list_placeholder": "např. Týdenní nákup",

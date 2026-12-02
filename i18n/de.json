@@ -22,7 +22,7 @@
     "back_to_lists": "Zurück zu Listen"
   },
   "list": {
-    "title": "Koffan Einkaufsliste",
+    "title": "Yuzu Einkaufsliste",
     "empty_list": "leere Liste",
     "shopping_list": "Einkaufsliste",
     "completed": "erledigt",
@@ -32,6 +32,8 @@
     "hide_completed": "Gekaufte Artikel ausblenden"
   },
   "items": {
+    "deleted": "„{{name}}“ wurde gelöscht",
+    "add_or_search_product": "Produkt hinzufügen / suchen",
     "what_to_buy": "Was kaufen?",
     "note": "Notiz...",
     "note_optional": "Notiz (optional)...",
@@ -43,7 +45,6 @@
     "add_more": "Mehr hinzufügen",
     "no_items": "Keine Produkte",
     "add_first_item": "Füge dein erstes Produkt hinzu",
-    "quick_add": "Schnell zur Kategorie hinzufügen",
     "more_options": "Mehr Optionen",
     "check_all": "Alle markieren",
     "uncheck_all": "Alle abwählen",
@@ -102,10 +103,14 @@
     "auto_create_section": "Abschnitt automatisch erstellen",
     "auto_create_section_desc": "Wenn der Abschnitt nicht existiert, einen neuen mit gleichem Namen erstellen",
     "update_available": "Neue Version verfügbar",
-    "delete_completed_count": "Gekaufte gelöscht: {{count}}"
+    "delete_completed_count": "Gekaufte gelöscht: {{count}}",
+    "move_sections_bottom": "Kategorien nach unten verschieben, wenn alle Artikel gekauft wurden",
+    "move_sections_bottom_desc": "Erledigte Kategorien werden automatisch ans Ende der Liste verschoben",
+    "open_last_list": "Zuletzt angesehene Liste beim Start öffnen",
+    "open_last_list_desc": "Beim Öffnen der App automatisch zur zuletzt geöffneten Einkaufsliste weiterleiten"
   },
   "login": {
-    "title": "Anmeldung - Koffan",
+    "title": "Anmeldung - Yuzu",
     "subtitle": "Melden Sie sich an, um fortzufahren",
     "password": "Passwort",
     "password_placeholder": "Passwort eingeben...",
@@ -193,6 +198,7 @@
     "persistence_hint": "Deine Änderungen bleiben beim erneuten Öffnen der App gespeichert. Import und Verlaufsverwaltung erfordern eine Internetverbindung."
   },
   "history": {
+    "section_title": "Verlauf",
     "title": "Produktverlauf",
     "description": "Produkte für Auto-Vorschläge. Entfernen Sie versehentlich hinzugefügte oder nicht mehr benötigte Artikel.",
     "manage": "Verlauf verwalten",
@@ -231,7 +237,7 @@
     "no_templates_hint": "Erstelle eine Vorlage, um schnell Produkte hinzuzufügen"
   },
   "onboarding": {
-    "welcome": "Willkommen bei Koffan!",
+    "welcome": "Willkommen bei Yuzu!",
     "description": "Dein persönlicher Einkaufsassistent. Erstelle deine erste Einkaufsliste, um loszulegen.",
     "list_name": "Listenname",
     "list_placeholder": "z.B. Wocheneinkauf",

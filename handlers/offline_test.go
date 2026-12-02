@@ -87,6 +87,48 @@ func TestOfflineSyncHTTPReplayAndConflicts(t *testing.T) {
 	}
 }
 
+func TestOfflineSyncRejectsAnotherQueueOwner(t *testing.T) {
+	t.Setenv("MULTI_USER", "true")
+	initTestDatabase(t)
+	household := newGuardHousehold(t, "owner")
+	other, err := db.CreateUser("other", "Other", "correct horse battery", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.AddMember(household.workspace.ID, other.ID, db.RoleMember); err != nil {
+		t.Fatal(err)
+	}
+	app := authApp()
+	ownerSession := sessionFor(t, household.user, household.workspace.ID)
+	otherSession := sessionFor(t, other, household.workspace.ID)
+	owner := id(household.user.ID) + ":" + id(household.workspace.ID)
+	body := `{"client_id":"` + uuid.NewString() + `","operations":[{"id":"` + uuid.NewString() + `","entity":"list","action":"create","entity_id":-1,"values":{"name":"Background list"}}]}`
+	for _, tc := range []struct {
+		name, cookie, scope string
+		status              int
+	}{
+		{"different account in the same workspace", otherSession, owner, http.StatusConflict},
+		{"different workspace", ownerSession, id(household.user.ID) + ":0", http.StatusConflict},
+		{"different account mode", ownerSession, "shared", http.StatusConflict},
+		{"queue owner", ownerSession, owner, http.StatusOK},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodPost, "/api/offline/sync", strings.NewReader(body))
+			req.Header.Set("Content-Type", "application/json")
+			req.Header.Set("X-Koffan-Offline-Owner", tc.scope)
+			req.AddCookie(&http.Cookie{Name: SessionCookieName, Value: tc.cookie})
+			resp, err := app.Test(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer resp.Body.Close()
+			if resp.StatusCode != tc.status {
+				t.Fatalf("got status %d, want %d", resp.StatusCode, tc.status)
+			}
+		})
+	}
+}
+
 func TestOfflineSyncHTTPRejectsMalformedEnvelopes(t *testing.T) {
 	app := newOfflineTestApp(t)
 	valid := `{"client_id":"` + uuid.NewString() + `","operations":[]}`

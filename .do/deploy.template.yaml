@@ -1,11 +1,11 @@
 spec:
-  name: koffan
+  name: yuzu
   services:
     - name: web
       dockerfile_path: Dockerfile
       github:
-        repo: PanSalut/Koffan
-        branch: main
+        repo: SouSouleBarbu/Yuzu
+        branch: mes-modifs
         deploy_on_push: true
       http_port: 3000
       instance_size_slug: apps-s-1vcpu-0.5gb

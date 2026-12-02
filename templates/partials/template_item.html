@@ -46,17 +46,17 @@
                     x-model="editName"
                     x-ref="editInput"
                     @keydown.escape="editing = false"
-                    class="w-full border border-stone-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-pink-400 focus:border-transparent"
+                    class="w-full border border-stone-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-yuzu-600 dark:focus:ring-yuzu-400 focus:border-transparent"
                 >
                 <input
                     type="text"
                     name="description"
                     x-model="editDesc"
                     :placeholder="t('items.note_optional')"
-                    class="w-full border border-stone-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-pink-400 focus:border-transparent"
+                    class="w-full border border-stone-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-yuzu-600 dark:focus:ring-yuzu-400 focus:border-transparent"
                 >
                 <div class="flex items-center gap-2">
-                    <button type="submit" class="p-1.5 text-pink-500 hover:text-pink-600">
+                    <button type="submit" class="p-1.5 text-yuzu-600 hover:text-yuzu-600">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
                         </svg>
@@ -76,7 +76,7 @@
             <button
                 hx-post="/templates/{{.Template.ID}}/apply"
                 hx-swap="none"
-                class="px-3 py-1.5 bg-pink-400 hover:bg-pink-500 text-white text-sm rounded-lg transition-colors"
+                class="px-3 py-1.5 bg-yuzu-400 hover:bg-yuzu-500 text-yuzu-950 text-sm rounded-lg transition-colors"
                 x-text="t('templates.apply')"
             >
                 Zastosuj
@@ -98,7 +98,7 @@
                 hx-target="#template-{{.Template.ID}}"
                 hx-swap="outerHTML"
                 :hx-confirm="t('confirm.delete_template', {name: '{{.Template.Name}}'})"
-                class="p-1.5 text-rose-400 hover:text-rose-600 rounded-lg transition-colors"
+                class="p-1.5 text-yuzu-600 hover:text-yuzu-600 rounded-lg transition-colors"
             >
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
@@ -128,7 +128,7 @@
                     hx-delete="/templates/{{$.Template.ID}}/items/{{.ID}}"
                     hx-target="closest div"
                     hx-swap="outerHTML"
-                    class="p-1 text-stone-300 hover:text-rose-500 transition-colors"
+                    class="p-1 text-stone-300 hover:text-yuzu-600 transition-colors"
                 >
                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
@@ -154,18 +154,18 @@
                 name="section_name"
                 :placeholder="t('templates.section')"
                 required
-                class="w-24 border border-stone-200 rounded-lg px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-pink-400 focus:border-transparent"
+                class="w-24 border border-stone-200 rounded-lg px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-yuzu-600 dark:focus:ring-yuzu-400 focus:border-transparent"
             >
             <input
                 type="text"
                 name="name"
                 :placeholder="t('items.name')"
                 required
-                class="flex-1 border border-stone-200 rounded-lg px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-pink-400 focus:border-transparent"
+                class="flex-1 border border-stone-200 rounded-lg px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-yuzu-600 dark:focus:ring-yuzu-400 focus:border-transparent"
             >
             <button
                 type="submit"
-                class="p-1.5 text-pink-500 hover:text-pink-600 rounded-lg transition-colors"
+                class="p-1.5 text-yuzu-600 hover:text-yuzu-600 rounded-lg transition-colors"
             >
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>

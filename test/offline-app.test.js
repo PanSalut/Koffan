@@ -12,6 +12,7 @@ function deferred() {
 
 function harness() {
     const timers = new Map();
+    const stored = new Map();
     let timerID = 0;
     const location = { pathname: '/lists/1', search: '', href: '', protocol: 'http:', host: 'localhost' };
     const window = {
@@ -25,7 +26,13 @@ function harness() {
     };
     const context = vm.createContext({
         window, document, location, navigator: { onLine: false },
+        localStorage: {
+            getItem: key => stored.get(key) ?? null,
+            setItem: (key, value) => stored.set(key, String(value)),
+            removeItem: key => stored.delete(key)
+        },
         URLSearchParams, console, confirm: () => true, t: key => key,
+        normalizeForExactMatch: name => name.toLowerCase(),
         setTimeout(callback, delay) { const id = ++timerID; timers.set(id, { callback, delay }); return id; },
         clearTimeout(id) { timers.delete(id); }
     });
@@ -53,6 +60,28 @@ async function modelHarness() {
     return h;
 }
 
+test('checking an item offline registers background sync after the local write commits', async () => {
+    const { app, context } = await modelHarness();
+    const saved = deferred();
+    const registered = [];
+    const store = app._crud.storage;
+    const setMetadata = store.setMetadata;
+    store.setMetadata = async (...args) => { await saved.promise; await setMetadata(...args); };
+    context.window.OfflineCRUD = OfflineCRUD;
+    context.navigator.serviceWorker = {
+        ready: Promise.resolve({ sync: { async register(tag) {
+            const record = await store.getMetadata('offline_crud');
+            registered.push([tag, record.operations[0]?.values.completed]);
+        } } })
+    };
+    const tap = app.toggleItem(7);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(registered, []);
+    saved.resolve();
+    await tap;
+    assert.deepEqual(registered, [['koffan-outbox', true]]);
+});
+
 test('shopping UI completion, editing, moving, quantity and deletion use durable offline mutations', async () => {
     const { app } = await modelHarness();
     await app.toggleItem(7);
@@ -75,6 +104,106 @@ test('shopping UI completion, editing, moving, quantity and deletion use durable
     await app.deleteItemDirect(7);
     assert.equal(app.crudFind('item', 7), undefined);
     assert.equal(app._crud.pendingCount, 6);
+});
+
+test('the history plus adds to the remembered section without submitting the visible form', async () => {
+    const { app } = await modelHarness();
+    const select = { value: '2', options: [{ value: '2' }, { value: '3' }] };
+    app.$refs = { desktopSectionSelect: select };
+    app.searchQuery = 'pea';
+    const suggestion = { name: 'Pears', last_section_id: 3, last_section_name: 'Other' };
+
+    await Promise.all([app.addHistorySuggestion(suggestion), app.addHistorySuggestion(suggestion)]);
+
+    const matches = app.crudState().items.filter(item => item.name === 'Pears');
+    assert.equal(matches.length, 1);
+    assert.equal(matches[0].section_id, 3);
+    assert.equal(matches[0].description, '');
+    assert.equal(matches[0].quantity, 0);
+    assert.equal(app._crud.pendingCount, 1);
+    assert.equal(app.searchQuery, 'pea');
+    assert.equal(select.value, '2');
+    assert.equal(app.addingHistorySuggestion, false);
+});
+
+test('the mobile add button preserves the product name for submission', async () => {
+    const { app, context } = await modelHarness();
+    const mobileForm = { name: 'Pears', section_id: '3', quantity: '2' };
+    const nameInput = {
+        get value() { return mobileForm.name; },
+        set value(value) { mobileForm.name = value; },
+        dispatchEvent() {}
+    };
+    const events = new Map();
+    context.document.addEventListener = (name, callback) => events.set(name, callback);
+    context.document.querySelectorAll = () => [nameInput];
+    context.requestAnimationFrame = callback => callback();
+    context.Event = class {};
+    context.FormData = class { constructor(form) { return Object.entries(form); } };
+    const template = fs.readFileSync(require.resolve('../templates/list.html'), 'utf8');
+    const start = template.indexOf('// Clear product name input in the add bar');
+    const end = template.indexOf('// Clear the desktop search on form submission.', start);
+    vm.runInContext(template.slice(start, end), context);
+
+    // Both buttons share a positioned ancestor containing the search input.
+    const wrapper = { querySelector: () => ({}) };
+    const target = clear => ({
+        closest(selector) {
+            if (selector === '[data-search-clear]') return clear ? this : null;
+            if (selector === 'button') return this;
+            return selector === '.relative' ? wrapper : null;
+        },
+        getAttribute: () => clear ? 'clearSearch()' : ''
+    });
+    events.get('click')({ target: target(false) });
+    assert.equal(mobileForm.name, 'Pears');
+
+    app.searchQuery = 'Pears';
+    app.clearSearch = () => { app.searchQuery = ''; };
+    app._resetMobileAddForm = () => {};
+    await app.submitAddItemFormMobile(mobileForm);
+    const item = app.crudState().items.find(item => item.name === 'Pears');
+    assert.deepEqual([item.section_id, item.description, item.quantity], [3, '', 2]);
+    assert.equal(app.searchQuery, '');
+
+    events.get('click')({ target: target(true) });
+    assert.equal(mobileForm.name, '');
+});
+
+test('a failed mobile add keeps the search and form open for correction', async () => {
+    const { app, context } = await modelHarness();
+    context.FormData = class { constructor(form) { return Object.entries(form); } };
+    app.searchQuery = 'Pears';
+    app.clearSearch = () => assert.fail('Search was cleared before the save succeeded');
+    app._resetMobileAddForm = () => assert.fail('Form was reset before the save succeeded');
+    await assert.rejects(app.submitAddItemFormMobile({name: 'Pears', section_id: '99'}), /destination section/);
+    assert.equal(app.searchQuery, 'Pears');
+    assert.equal(app._crud.pendingCount, 0);
+});
+
+test('mobile deletion closes the action sheet and the toast restores the same product offline', async () => {
+    const { app, context } = await modelHarness();
+    await app.crudMutate('item', 'update', 7, { name: 'Milk & cream', completed: true, description: 'Whole milk' });
+    const item = app.crudFind('item', 7);
+    const notifications = [];
+    context.window.OfflineView = require('../static/offline-view.js');
+    context.window.Toast = { show: (message, type, duration, action) => notifications.push({ message, type, duration, action }) };
+    context.t = (key, values) => values ? key + ': ' + values.name : key;
+    context.confirm = () => { throw Error('Deleting one product must not prompt for confirmation'); };
+
+    app.mobileActionItem = item;
+    await app.deleteItem();
+    assert.equal(app.mobileActionItem, null);
+    assert.equal(app.crudFind('item', 7), undefined);
+    assert.equal(notifications.length, 1);
+    const toast = notifications[0];
+    assert.equal(toast.message, 'items.deleted: Milk &amp; cream');
+    assert.equal(toast.action.label, 'common.cancel');
+    assert.ok(toast.duration > 0 && toast.duration <= 3000);
+
+    await toast.action.onClick();
+    assert.deepEqual(app.crudFind('item', 7), item);
+    assert.equal(app._crud.pendingCount, 1, 'undo preserves the existing edit and removes only the deletion');
 });
 
 test('new temporary list, section and item remain editable before synchronization', async () => {
@@ -132,6 +261,99 @@ test('returning online resumes the socket paused by offline mode', async () => {
     context.navigator.onLine = true;
     app._crudOnline();
     assert.equal(socketRunning, true, 'data refresh alone does not resume a paused realtime connection');
+});
+
+function realtimeHarness(page) {
+    const { context, timers } = harness();
+    const app = context.window[page]();
+    context.window.YuzuRealtime = class {
+        constructor(options) { this.options = options; }
+        start() { this.running = true; }
+        pause() { this.running = false; this.connected = false; }
+    };
+    context.navigator.onLine = true;
+    app._crudReady = true;
+    app.renderCRUD = () => {};
+    return { app, context, timers };
+}
+
+for (const page of ['homePage', 'shoppingList']) {
+    test(`${page} refreshes over HTTP until the socket connects and responds to pushed changes`, async () => {
+        const { app, timers } = realtimeHarness(page);
+        let refreshes = 0;
+        app._crud = { pendingCount: 0, async sync() { refreshes++; } };
+        app.initWebSocket();
+
+        async function runRetry() {
+            const [id, timer] = [...timers.entries()][0];
+            assert.equal(timer.delay, 5000);
+            timers.delete(id);
+            timer.callback();
+            await app._crudRefresh;
+        }
+
+        await runRetry();
+        await runRetry();
+        assert.equal(refreshes, 2, 'a socket that never opens still gets periodic synchronization');
+
+        app._realtime.connected = true;
+        await app._realtime.options.onConnected();
+        await runRetry();
+        assert.equal(refreshes, 3, 'a healthy socket catches up once and stops polling');
+
+        app._realtime.options.onMessage('{"type":"offline_sync"}');
+        await app._crudRefresh;
+        assert.equal(refreshes, 4);
+        assert.equal(timers.size, 0);
+
+        app._realtime.connected = false;
+        app._realtime.options.onDisconnected();
+        await runRetry();
+        assert.equal(refreshes, 5, 'polling resumes after a working socket disconnects');
+        app.destroyCRUD();
+        assert.equal(timers.size, 0);
+    });
+}
+
+test('a failed snapshot is retried even when the socket stays connected and there are no pending edits', async () => {
+    const { app, timers } = realtimeHarness('shoppingList');
+    let attempts = 0;
+    app._crud = { pendingCount: 0, async sync() { if (++attempts === 1) throw Error('temporary outage'); } };
+    app.initWebSocket();
+    app._realtime.connected = true;
+    await app._realtime.options.onConnected();
+    const [id, timer] = [...timers.entries()][0];
+    timers.delete(id);
+    timer.callback();
+    await app._crudRefresh;
+    assert.equal(attempts, 2);
+    assert.equal(app.isOnline, true);
+    assert.equal(timers.size, 0);
+});
+
+test('the realtime connection and fallback pause in the background and catch up when the page returns', async () => {
+    const { app, context, timers } = realtimeHarness('homePage');
+    let refreshes = 0;
+    const first = deferred();
+    app._crud = { pendingCount: 0, async sync() { if (++refreshes === 1) await first.promise; } };
+    app.initWebSocket();
+    const refreshing = app.fullRefresh();
+
+    context.document.visibilityState = 'hidden';
+    app._crudVisibility();
+    assert.equal(app._realtime.running, false);
+    assert.equal(timers.size, 0);
+    app._crudPageHide();
+    context.document.visibilityState = 'visible';
+    app._crudVisibility();
+    assert.equal(app._realtime.running, false, 'a cached page waits for pageshow');
+
+    app._crudPageShow({ persisted: true });
+    assert.equal(app._realtime.running, true);
+    first.resolve();
+    await refreshing;
+    await app._crudRefresh;
+    assert.equal(refreshes, 2, 'a snapshot that predates the return cannot satisfy the catch-up');
 });
 
 test('opening a shared list URL does not redirect using an older local snapshot', () => {
@@ -279,6 +501,89 @@ test('bulk completion and reordering publish only their final durable state', as
     assert.equal(notifications.length, 1);
     assert.equal(app.crudFind('section', 3).sort_order, 0);
     assert.equal(app.crudFind('section', 2).sort_order, 1);
+});
+
+function sectionDragHarness(app, context, ids) {
+    const rows = new Map(ids.map(id => [id, { dataset: { manageSectionId: String(id) } }]));
+    let displayed = ids.map(id => rows.get(id));
+    let options;
+    context.Sortable = class {
+        constructor(_element, config) { options = config; }
+        option(name, value) { options[name] = value; }
+    };
+    const container = {
+        dataset: {},
+        querySelectorAll: () => displayed,
+        insertBefore(item, next) {
+            displayed = displayed.filter(row => row !== item);
+            displayed.splice(next ? displayed.indexOf(next) : displayed.length, 0, item);
+        }
+    };
+    app.initManageSectionsSortable(container);
+    const display = order => { displayed = order.map(id => rows.get(id)); };
+    return {
+        options, display,
+        order: () => displayed.map(row => Number(row.dataset.manageSectionId)),
+        drop(order, itemId, oldIndex, newIndex) {
+            options.onStart();
+            display(order);
+            return options.onEnd({item: rows.get(itemId), oldDraggableIndex: oldIndex, newDraggableIndex: newIndex});
+        }
+    };
+}
+
+test('dragging a section keeps the dropped order visible while saving one offline batch', async () => {
+    const { app, context } = await modelHarness();
+    const extra = await app._crud.mutate({entity:'section', action:'create', values:{list_id:1, name:'Pantry'}});
+    const third = extra.entity_id;
+    const panel = sectionDragHarness(app, context, [2, 3, third]);
+    assert.equal(panel.options.handle, '[data-section-drag-handle]');
+    app.selectMode = true;
+    assert.equal(panel.options.onMove(), false);
+    app.selectMode = false;
+    assert.equal(panel.options.onMove(), true);
+
+    const notifications = [];
+    app._crud.onChange = () => notifications.push(app.crudState());
+    const writeStarted = deferred();
+    const finishWrite = deferred();
+    const write = app._crud.storage.setMetadata;
+    app._crud.storage.setMetadata = async (...args) => {
+        writeStarted.resolve();
+        await finishWrite.promise;
+        return write(...args);
+    };
+    const droppedOrder = [third, 2, 3];
+    const drop = panel.drop(droppedOrder, third, 2, 0);
+    await writeStarted.promise;
+    try {
+        assert.deepEqual(panel.order(), droppedOrder, 'the drop stays visible before storage completes');
+        assert.equal(app._draggingManageSections, true, 'incoming renders must leave the panel alone while saving');
+        assert.equal(panel.options.disabled, true);
+        assert.equal(notifications.length, 0);
+    } finally {
+        finishWrite.resolve();
+        await drop;
+    }
+    assert.deepEqual(panel.order(), droppedOrder);
+    assert.deepEqual(droppedOrder.map(id => app.crudFind('section', id).sort_order), [0, 1, 2]);
+    assert.equal(notifications.length, 1);
+    assert.equal(panel.options.disabled, false);
+    assert.equal(app._draggingManageSections, false);
+
+    await app.crudReorderSections([third, 2, 99]);
+    assert.equal(notifications.length, 1, 'a stale drag cannot reorder missing or foreign sections');
+});
+
+test('a failed section reorder restores the last saved order', async () => {
+    const { app, context } = await modelHarness();
+    const panel = sectionDragHarness(app, context, [2, 3]);
+    app._crud.storage.setMetadata = async () => { throw Error('Storage write failed'); };
+
+    await panel.drop([3, 2], 3, 1, 0);
+    assert.deepEqual(panel.order(), [2, 3]);
+    assert.deepEqual([2, 3].map(id => app.crudFind('section', id).sort_order), [0, 1]);
+    assert.equal(panel.options.disabled, false);
 });
 
 test('legacy item creation ignores transport-only fields and clears only durable imports', async () => {

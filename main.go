@@ -183,7 +183,7 @@ func main() {
 
 	// The request read buffer also caps the maximum size of the HTTP
 	// request header block. fasthttp's default of 4 KiB is too small when
-	// Koffan runs behind an SSO reverse proxy, where the browser sends
+	// Yuzu runs behind an SSO reverse proxy, where the browser sends
 	// large cookie headers on every request. Oversized headers are then
 	// rejected with HTTP 431 "Request Header Fields Too Large" before the
 	// app can handle them. Allow operators to raise the limit.

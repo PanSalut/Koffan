@@ -22,7 +22,7 @@
     "back_to_lists": "Ritorna alle liste"
   },
   "list": {
-    "title": "Koffan Lista della Spesa",
+    "title": "Yuzu Lista della Spesa",
     "empty_list": "lista vuota",
     "shopping_list": "Lista della spesa",
     "completed": "Completato",
@@ -32,6 +32,8 @@
     "hide_completed": "Nascondi oggetti comprati"
   },
   "items": {
+    "deleted": "«{{name}}» eliminato",
+    "add_or_search_product": "Aggiungi / cerca un prodotto",
     "what_to_buy": "Cosa comprare?",
     "note": "Nota...",
     "note_optional": "Nota (opzionale)...",
@@ -43,7 +45,6 @@
     "add_more": "Aggiungi di più",
     "no_items": "Nessun prodotto",
     "add_first_item": "Aggiungi il tuo primo prodotto",
-    "quick_add": "Aggiungi velocemente alla sezione",
     "more_options": "Più opzioni",
     "check_all": "Spunta tutto",
     "uncheck_all": "Togli la spunta a tutto",
@@ -102,10 +103,14 @@
     "auto_create_section": "Crea sezione automaticamente",
     "auto_create_section_desc": "Se la sezione non esiste, creane una nuova con lo stesso nome",
     "update_available": "Nuova versione disponibile",
-    "delete_completed_count": "Acquistati eliminati: {{count}}"
+    "delete_completed_count": "Acquistati eliminati: {{count}}",
+    "move_sections_bottom": "Sposta le sezioni in fondo quando tutti gli articoli sono acquistati",
+    "move_sections_bottom_desc": "Le sezioni completate vengono spostate automaticamente in fondo alla lista",
+    "open_last_list": "Apri l'ultima lista visualizzata all'avvio",
+    "open_last_list_desc": "Reindirizza automaticamente all'ultima lista della spesa aperta all'avvio dell'app"
   },
   "login": {
-    "title": "Accedi - Koffan",
+    "title": "Accedi - Yuzu",
     "subtitle": "Accedi per continuare",
     "password": "Password",
     "password_placeholder": "Inserisci la password...",
@@ -193,6 +198,7 @@
     "persistence_hint": "Le tue modifiche restano salvate quando riapri l’app. Le importazioni e la gestione della cronologia richiedono una connessione Internet."
   },
   "history": {
+    "section_title": "Cronologia",
     "title": "Cronologia del prodotto",
     "description": "Prodotti utilizzati per i suggerimenti automatici. Rimuovi gli articoli aggiunti per errore o quelli che non ti servono più.",
     "manage": "Gestisci cronologia",
@@ -231,7 +237,7 @@
     "no_templates_hint": "Crea un template per aggiungere rapidamente prodotti"
   },
   "onboarding": {
-    "welcome": "Benvenuto/a a Koffan!",
+    "welcome": "Benvenuto/a a Yuzu!",
     "description": "Il tuo assistente personale per gli acquisti. Crea la tua prima lista della spesa per iniziare.",
     "list_name": "Nome lista",
     "list_placeholder": "ad esempio generi alimentari settimanali",

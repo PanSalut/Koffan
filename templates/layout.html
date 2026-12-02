@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Koffan Shopping List</title>
+    <title>Yuzu</title>
 
     <!-- Favicon & PWA -->
     <link rel="icon" type="image/png" href="/static/favicon-96.png" sizes="96x96">
@@ -11,7 +11,7 @@
     <link rel="icon" href="/static/favicon.ico" sizes="48x48">
     <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
     <link rel="manifest" href="/static/manifest.json" crossorigin="use-credentials">
-    <meta name="theme-color" content="#f9a8d4">
+    <meta name="theme-color" content="#9ad3ef">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 
     <!-- Dark mode initialization (must run before body renders to prevent flash) -->
@@ -30,30 +30,33 @@
         })();
     </script>
 
-    {{if .Workspace}}
-    <!-- Accounts: which user and workspace this page was rendered for -->
-    <meta name="koffan-user" content="{{.User.ID}}">
-    <meta name="koffan-workspace" content="{{.Workspace.ID}}">
+    <meta name="koffan-offline-owner" content="{{if .Workspace}}{{.User.ID}}:{{.Workspace.ID}}{{else if not .User}}shared{{end}}">
     <script>
         (function () {
-            var user = document.querySelector('meta[name="koffan-user"]').content;
-            var workspace = document.querySelector('meta[name="koffan-workspace"]').content;
-
-            // The offline copy (IndexedDB, cached pages) belongs to one account
-            // and workspace. When another account or workspace opens the app on
-            // this browser, drop it before anything reads it. The same account
-            // coming back keeps its copy, including changes not yet synced.
+            // Drop offline data on a change of account, workspace or account mode.
+            // Keep the existing shared queue when upgrading from a version that
+            // tracked an owner only in multi-user mode.
             try {
-                var owner = user + ':' + workspace;
+                var owner = document.querySelector('meta[name="koffan-offline-owner"]').content;
                 var previous = localStorage.getItem('koffan-owner');
-                if (previous !== null && previous !== owner) {
+                if (previous !== owner && (previous !== null || (owner && owner !== 'shared'))) {
                     indexedDB.deleteDatabase('koffan-offline');
+                    localStorage.removeItem('koffan-offline-model');
                     if (navigator.serviceWorker && navigator.serviceWorker.controller) {
                         navigator.serviceWorker.controller.postMessage({ type: 'CLEAR_CACHE' });
                     }
                 }
-                localStorage.setItem('koffan-owner', owner);
+                if (owner) localStorage.setItem('koffan-owner', owner);
+                else localStorage.removeItem('koffan-owner');
             } catch (e) {}
+        })();
+    </script>
+
+    {{if .Workspace}}
+    <meta name="koffan-workspace" content="{{.Workspace.ID}}">
+    <script>
+        (function () {
+            var workspace = document.querySelector('meta[name="koffan-workspace"]').content;
 
             // Tell the server which workspace this page belongs to. If the
             // session has moved on (switched in another tab), the server answers
@@ -81,21 +84,6 @@
                 if (xhr && xhr.status === 409 && xhr.getResponseHeader('X-Workspace-Mismatch')) location.reload();
             });
         })();
-    </script>
-    {{else if .User}}
-    <script>
-        // Accounts, but no workspace to show (the last one was left or taken
-        // away): nothing offline belongs to this page any more, so drop what
-        // an earlier workspace left in this browser.
-        try {
-            if (localStorage.getItem('koffan-owner') !== null) {
-                indexedDB.deleteDatabase('koffan-offline');
-                if (navigator.serviceWorker && navigator.serviceWorker.controller) {
-                    navigator.serviceWorker.controller.postMessage({ type: 'CLEAR_CACHE' });
-                }
-                localStorage.removeItem('koffan-owner');
-            }
-        } catch (e) {}
     </script>
     {{end}}
 
@@ -148,7 +136,7 @@
             }
             window.currentLang = stored && window.translations[stored] ? stored : window.pageLang;
             // Set page title based on language
-            document.title = window.translations[window.currentLang]?.list?.title || 'Koffan Shopping List';
+            document.title = window.translations[window.currentLang]?.list?.title || 'Yuzu';
             // Also set html lang attribute
             document.documentElement.lang = window.currentLang;
         })();
@@ -186,13 +174,13 @@
             } else if (theme === 'light') {
                 document.documentElement.classList.remove('dark');
                 localStorage.setItem('theme', 'light');
-                document.querySelector('meta[name="theme-color"]').content = '#f9a8d4';
+                document.querySelector('meta[name="theme-color"]').content = '#9ad3ef';
             } else {
                 // 'system' - remove stored preference
                 localStorage.removeItem('theme');
                 const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
                 document.documentElement.classList.toggle('dark', prefersDark);
-                document.querySelector('meta[name="theme-color"]').content = prefersDark ? '#1c1917' : '#f9a8d4';
+                document.querySelector('meta[name="theme-color"]').content = prefersDark ? '#1c1917' : '#9ad3ef';
             }
         }
 
@@ -211,11 +199,9 @@
         /* "Move" only targets other sections, so hide it when the list has just one. */
         body:not(:has(#sections-list > [data-section-id] ~ [data-section-id])) .item-move { display: none; }
         .shopping-item[data-completed="true"] {
-            padding-top: 0.625rem;
-            padding-bottom: 0.625rem;
             gap: 0.75rem;
         }
-        .shopping-item[data-completed="true"]:not(.bg-rose-50\/40) { background-color: transparent; }
+        .shopping-item[data-completed="true"]:not(.bg-yuzu-50\/40) { background-color: transparent; }
         .shopping-item[data-completed="true"]:hover { background-color: rgb(245 245 244 / 0.5); }
         .dark .shopping-item[data-completed="true"]:hover { background-color: rgb(68 64 60 / 0.5); }
         .shopping-item[data-completed="true"] .drag-handle,
@@ -388,7 +374,7 @@
         .pull-to-refresh-spinner svg {
             width: 20px;
             height: 20px;
-            color: #f472b6;
+            color: #28759b;
             transition: transform 0.1s ease-out;
         }
         .pull-to-refresh-spinner.refreshing svg {
@@ -425,6 +411,31 @@
         }
 
         @media (max-width: 767px) {
+            .shopping-list-page {
+                display: flex;
+                flex-direction: column;
+                height: var(--app-viewport-height, 100vh);
+            }
+
+            .shopping-list-page > header,
+            .shopping-list-page > [role="alert"] {
+                flex-shrink: 0;
+            }
+
+            .shopping-list-content {
+                display: flex;
+                flex: 1 1 0;
+                flex-direction: column;
+                min-height: 0;
+                overflow-y: auto;
+                overscroll-behavior-y: contain;
+            }
+
+            .shopping-list-content > #sections-list {
+                flex: none;
+                margin-top: auto;
+            }
+
             .mobile-sheet {
                 max-height: calc(var(--app-viewport-height, 100vh) - var(--mobile-sheet-offset));
             }
@@ -464,18 +475,18 @@
         }
         .sortable-ghost {
             opacity: 0.5;
-            background: #fce7f3 !important;
+            background: #e0f3fc !important;
         }
         .dark .sortable-ghost {
-            background: rgba(244, 114, 182, 0.3) !important;
+            background: rgba(154, 211, 239, 0.3) !important;
         }
         .sortable-chosen {
-            background: #fdf2f8 !important;
-            border-left: 3px solid #ec4899 !important;
+            background: #f0f9fd !important;
+            border-left: 3px solid #28759b !important;
         }
         .dark .sortable-chosen {
-            background: rgba(244, 114, 182, 0.15) !important;
-            border-left: 3px solid #ec4899 !important;
+            background: rgba(154, 211, 239, 0.15) !important;
+            border-left: 3px solid #28759b !important;
         }
         .sortable-drag {
             opacity: 0 !important;
@@ -536,6 +547,27 @@
         }
         .drag-drop-target h3 {
             pointer-events: none;
+        }
+
+        /* Pendant une recherche, masque la ligne "Acheté (X)" d'une section
+           s'il n'y a aucun item acheté visible (la classe search-active est
+           posée par Alpine sur la racine de la liste, dans list.html). */
+        .search-active .completed-wrapper:not(:has(.completed-items > .shopping-item:not([style*="display: none"]))) {
+            display: none;
+        }
+
+        /* Desktop : la ligne d'ajout n'apparaît que lorsque la recherche
+           contient au moins 2 caractères (classe search-active). Le
+           display:none inline posé quand il n'y a aucune section reste prioritaire. */
+        @media (min-width: 768px) {
+            #desktop-add-form { display: none; }
+            .search-active #desktop-add-form { display: block; }
+
+            .settings-panel {
+                max-height: calc(var(--app-viewport-height, 100vh) - 2rem);
+                overflow-y: auto;
+                overscroll-behavior-y: contain;
+            }
         }
     </style>
 

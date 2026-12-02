@@ -22,7 +22,7 @@
     "back_to_lists": "Back to lists"
   },
   "list": {
-    "title": "Koffan Shopping List",
+    "title": "Yuzu Shopping List",
     "empty_list": "empty list",
     "shopping_list": "Shopping list",
     "completed": "done",
@@ -32,6 +32,8 @@
     "hide_completed": "Hide bought items"
   },
   "items": {
+    "deleted": "“{{name}}” deleted",
+    "add_or_search_product": "Add / search for a product",
     "what_to_buy": "What to buy?",
     "note": "Note...",
     "note_optional": "Note (optional)...",
@@ -43,7 +45,6 @@
     "add_more": "Add more",
     "no_items": "No products",
     "add_first_item": "Add your first product",
-    "quick_add": "Quick add to section",
     "more_options": "More options",
     "check_all": "Check all",
     "uncheck_all": "Uncheck all",
@@ -102,10 +103,14 @@
     "auto_create_section": "Auto-create section",
     "auto_create_section_desc": "If section doesn't exist, create a new one with the same name",
     "update_available": "New version available",
-    "delete_completed_count": "Deleted bought: {{count}}"
+    "delete_completed_count": "Deleted bought: {{count}}",
+    "move_sections_bottom": "Move sections to bottom when all items are purchased",
+    "move_sections_bottom_desc": "Completed sections are automatically moved to the bottom of the list",
+    "open_last_list": "Open last viewed list on startup",
+    "open_last_list_desc": "Automatically redirect to the last opened shopping list when opening the app"
   },
   "login": {
-    "title": "Login - Koffan",
+    "title": "Login - Yuzu",
     "subtitle": "Log in to continue",
     "password": "Password",
     "password_placeholder": "Enter password...",
@@ -193,6 +198,7 @@
     "persistence_hint": "Your changes stay saved when you reopen the app. Imports and history management require an internet connection."
   },
   "history": {
+    "section_title": "History",
     "title": "Product history",
     "description": "Products used for auto-suggestions. Remove items added by mistake or ones you no longer need.",
     "manage": "Manage history",
@@ -231,7 +237,7 @@
     "no_templates_hint": "Create a template to quickly add products"
   },
   "onboarding": {
-    "welcome": "Welcome to Koffan!",
+    "welcome": "Welcome to Yuzu!",
     "description": "Your personal shopping assistant. Create your first shopping list to get started.",
     "list_name": "List name",
     "list_placeholder": "e.g. Weekly groceries",

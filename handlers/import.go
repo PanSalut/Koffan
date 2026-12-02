@@ -121,10 +121,10 @@ func previewJSONImport(c *fiber.Ctx, data []byte) error {
 	}
 
 	// Validate structure
-	if exportData.App != "koffan" && exportData.App != "" {
+	if exportData.App != exportAppName && exportData.App != "koffan" && exportData.App != "" {
 		return c.Status(400).JSON(ImportPreviewResponse{
 			Valid: false,
-			Error: "This file was not exported from Koffan",
+			Error: "This file was not exported from Yuzu",
 		})
 	}
 
@@ -550,8 +550,7 @@ func importJSON(c *fiber.Ctx, data []byte, conflictResolution, copySuffix string
 		if usageCount < 1 {
 			usageCount = 1
 		}
-		sectionID := db.GetSectionIDByNameTx(tx, WorkspaceID(c), h.LastSection)
-		err := db.SaveItemHistoryWithCountTx(tx, WorkspaceID(c), h.Name, sectionID, usageCount)
+		err := db.SaveImportedItemHistoryTx(tx, WorkspaceID(c), h.Name, h.LastSection, usageCount)
 		if err == nil {
 			importedHistory++
 		}
@@ -561,6 +560,7 @@ func importJSON(c *fiber.Ctx, data []byte, conflictResolution, copySuffix string
 	if err := tx.Commit(); err != nil {
 		return c.Status(500).JSON(fiber.Map{"error": "Failed to commit import"})
 	}
+	BroadcastUpdate(c, "data_imported", nil)
 	NotifyPreparedItemWebhooks(webhook.EventItemDeleted, deletedWebhooks)
 	NotifyItemWebhooks(webhook.EventItemCreated, createdItems)
 
@@ -687,10 +687,7 @@ func importCSV(c *fiber.Ctx, data []byte, conflictResolution, copySuffix, delimi
 					}
 				}
 
-				// Find section ID by name
-				sectionID := db.GetSectionIDByNameTx(tx, WorkspaceID(c), lastSectionName)
-
-				err := db.SaveItemHistoryWithCountTx(tx, WorkspaceID(c), itemName, sectionID, usageCount)
+				err := db.SaveImportedItemHistoryTx(tx, WorkspaceID(c), itemName, lastSectionName, usageCount)
 				if err == nil {
 					importedHistory++
 				}
@@ -832,6 +829,7 @@ func importCSV(c *fiber.Ctx, data []byte, conflictResolution, copySuffix, delimi
 	if err := tx.Commit(); err != nil {
 		return c.Status(500).JSON(fiber.Map{"error": "Failed to commit import"})
 	}
+	BroadcastUpdate(c, "data_imported", nil)
 	NotifyPreparedItemWebhooks(webhook.EventItemDeleted, deletedWebhooks)
 	NotifyItemWebhooks(webhook.EventItemCreated, createdItems)
 

@@ -22,7 +22,7 @@
     "back_to_lists": "Retour aux listes"
   },
   "list": {
-    "title": "Koffan Liste de courses",
+    "title": "Yuzu – Liste de courses",
     "empty_list": "liste vide",
     "shopping_list": "Liste de courses",
     "completed": "terminé",
@@ -32,6 +32,8 @@
     "hide_completed": "Masquer les articles achetés"
   },
   "items": {
+    "deleted": "« {{name}} » supprimé",
+    "add_or_search_product": "Ajouter / Rechercher un produit",
     "what_to_buy": "Qu'acheter ?",
     "note": "Note...",
     "note_optional": "Note (facultatif)...",
@@ -43,7 +45,6 @@
     "add_more": "Ajouter plus",
     "no_items": "Aucun produit",
     "add_first_item": "Ajoutez votre premier produit",
-    "quick_add": "Ajout rapide au rayon",
     "more_options": "Plus d'options",
     "check_all": "Tout cocher",
     "uncheck_all": "Tout décocher",
@@ -102,10 +103,14 @@
     "auto_create_section": "Créer la section automatiquement",
     "auto_create_section_desc": "Si la section n'existe pas, en créer une nouvelle avec le même nom",
     "update_available": "Nouvelle version disponible",
-    "delete_completed_count": "Achetés supprimés : {{count}}"
+    "delete_completed_count": "Achetés supprimés : {{count}}",
+    "move_sections_bottom": "Déplacer les sections en bas quand tous les articles sont achetés",
+    "move_sections_bottom_desc": "Les sections complétées sont automatiquement déplacées en bas de la liste",
+    "open_last_list": "Ouvrir la dernière liste au démarrage",
+    "open_last_list_desc": "Accéder directement à la dernière liste consultée à l'ouverture"
   },
   "login": {
-    "title": "Connexion - Koffan",
+    "title": "Connexion - Yuzu",
     "subtitle": "Connectez-vous pour continuer",
     "password": "Mot de passe",
     "password_placeholder": "Entrez le mot de passe...",
@@ -193,6 +198,7 @@
     "persistence_hint": "Vos modifications restent enregistrées lorsque vous rouvrez l’application. Les importations et la gestion de l’historique nécessitent une connexion internet."
   },
   "history": {
+    "section_title": "Historique",
     "title": "Historique des produits",
     "description": "Produits utilisés pour les suggestions automatiques. Supprimez ceux ajoutés par erreur ou dont vous n'avez plus besoin.",
     "manage": "Gérer l'historique",
@@ -231,7 +237,7 @@
     "no_templates_hint": "Créez un modèle pour ajouter rapidement des produits"
   },
   "onboarding": {
-    "welcome": "Bienvenue sur Koffan !",
+    "welcome": "Bienvenue sur Yuzu !",
     "description": "Ton assistant personnel de courses. Crée ta première liste de courses pour commencer.",
     "list_name": "Nom de la liste",
     "list_placeholder": "ex. Courses hebdomadaires",

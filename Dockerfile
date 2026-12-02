@@ -39,13 +39,13 @@ RUN VERSION=$(cat VERSION | tr -d '\n') && \
 # Production stage
 FROM alpine:${ALPINE_VERSION}
 
-LABEL org.opencontainers.image.source=https://github.com/PanSalut/Koffan
+LABEL org.opencontainers.image.source=https://github.com/SouSouleBarbu/Yuzu
 LABEL org.opencontainers.image.description="Open source self-hosted groceries list for families and shared households"
 LABEL org.opencontainers.image.licenses=MIT
 
 WORKDIR /app
 
-# Install current runtime security updates and only the packages used by Koffan.
+# Install current runtime security updates and only the packages used by Yuzu.
 RUN apk upgrade --no-cache && \
     apk add --no-cache ca-certificates tzdata
 

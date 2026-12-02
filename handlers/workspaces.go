@@ -245,7 +245,7 @@ func SwitchWorkspace(c *fiber.Ctx) error {
 func switchingPage(c *fiber.Ctx, next string) error {
 	c.Set(fiber.HeaderCacheControl, "no-store")
 	c.Type("html")
-	return c.SendString(`<!doctype html><meta charset="utf-8"><title>Koffan</title>
+	return c.SendString(`<!doctype html><meta charset="utf-8"><title>Yuzu</title>
 <body style="font-family:system-ui;color:#78716c;text-align:center;padding-top:20vh">…
 <script>
 (async function () {
