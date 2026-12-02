@@ -52,7 +52,7 @@ The app works in any browser on both mobile and desktop. Just one password to lo
 - Organize products into sections (e.g., Dairy, Vegetables, Cleaning)
 - Mark products as purchased
 - Mark products as "uncertain" (can't find it in the store)
-- Real-time synchronization (WebSocket)
+- Real-time synchronization via WebSocket, with automatic HTTP refresh when the connection is unavailable
 - Responsive interface (mobile-first)
 - **Dark mode** - Automatic theme based on system preferences
 - Support for [18 languages](i18n/README.md#supported-languages), including all offline and synchronization messages

@@ -560,6 +560,7 @@ func importJSON(c *fiber.Ctx, data []byte, conflictResolution, copySuffix string
 	if err := tx.Commit(); err != nil {
 		return c.Status(500).JSON(fiber.Map{"error": "Failed to commit import"})
 	}
+	BroadcastUpdate(c, "data_imported", nil)
 	NotifyPreparedItemWebhooks(webhook.EventItemDeleted, deletedWebhooks)
 	NotifyItemWebhooks(webhook.EventItemCreated, createdItems)
 
@@ -828,6 +829,7 @@ func importCSV(c *fiber.Ctx, data []byte, conflictResolution, copySuffix, delimi
 	if err := tx.Commit(); err != nil {
 		return c.Status(500).JSON(fiber.Map{"error": "Failed to commit import"})
 	}
+	BroadcastUpdate(c, "data_imported", nil)
 	NotifyPreparedItemWebhooks(webhook.EventItemDeleted, deletedWebhooks)
 	NotifyItemWebhooks(webhook.EventItemCreated, createdItems)
 

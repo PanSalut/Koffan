@@ -3,6 +3,7 @@
     const clone = value => JSON.parse(JSON.stringify(value));
     const byOrder = (a, b) => a.sort_order - b.sort_order || a.id - b.id;
     const ITEM_DELETE_UNDO_MS = 3000;
+    const SYNC_RETRY_MS = 5000;
     const entityItems = (state, entity) => state[entity === 'list' ? 'lists' : entity === 'section' ? 'sections' : 'items'];
     // Pages embed the snapshot current when they were rendered. It is drawn
     // before IndexedDB opens only when it is at least as new as the stored model
@@ -55,8 +56,21 @@
                 this.offlineStorageReady = true;
                 this._pendingActionCount = this._crud.pendingCount;
                 this.renderCRUD();
-                this._crudOnline = () => { this.isOnline = true; this._syncNeedsLogin = false; if (!document.hidden) this._realtime?.reconnect(); this.fullRefresh(); };
-                this._crudOffline = () => { this.isOnline = false; this._realtime?.pause(); this.renderCRUD(); };
+                this._crudOnline = () => {
+                    this.isOnline = true;
+                    this._syncNeedsLogin = false;
+                    if (this.canSyncInForeground()) {
+                        this._realtime?.reconnect();
+                        this.requestRealtimeRefresh();
+                    } else {
+                        this.fullRefresh();
+                    }
+                };
+                this._crudOffline = () => {
+                    this.isOnline = false;
+                    this.pauseRealtime();
+                    this.renderCRUD();
+                };
                 window.addEventListener('online', this._crudOnline);
                 window.addEventListener('offline', this._crudOffline);
                 this.scheduleBackgroundSync();
@@ -91,24 +105,29 @@
             return this.fullRefresh();
         },
         async fullRefresh() {
-            if (!this._crudReady || !navigator.onLine || this._syncNeedsLogin || this._legacyMigrationBlocked) return;
+            if (this._destroyed || !this._crudReady || !navigator.onLine || this._syncNeedsLogin || this._legacyMigrationBlocked) return;
             if (this._crudRefresh) return this._crudRefresh;
             this._crudRefresh = (async () => {
                 try {
                     await this._crud.sync();
                     this.isOnline = true;
+                    this._crudRefreshFailed = false;
                     this._crudSyncedOnce = true;
                     this.crudError = '';
                     this._crudConflict = null;
                     this.renderCRUD();
                 } catch (error) {
+                    this._crudRefreshFailed = !error.status || error.status >= 500;
                     this.crudReportError(error);
                     this.renderCRUD();
                 }
             })().finally(() => {
                 this._crudRefresh = null;
-                if (this.hasPendingChanges() && !this._syncNeedsLogin) this.scheduleQueueRetry();
-                if (this._crudRefreshAgain && !this._syncNeedsLogin) { this._crudRefreshAgain = false; this.fullRefresh(); }
+                this.scheduleSyncRetry();
+                if (this._crudRefreshAgain) {
+                    this._crudRefreshAgain = false;
+                    if (this.canSyncInForeground()) this.fullRefresh();
+                }
             });
             return this._crudRefresh;
         },
@@ -120,12 +139,84 @@
                 if (this._crud.pendingCount) await registration.sync?.register(window.OfflineCRUD.backgroundSyncTag);
             } catch (_) { /* The page can still retry on reconnect or resume. */ }
         },
-        scheduleQueueRetry() {
-            if (this._queueRetryTimer || this._destroyed) return;
-            this._queueRetryTimer = setTimeout(() => {
-                this._queueRetryTimer = null;
-                if (document.visibilityState !== 'hidden') this.fullRefresh();
-            }, 5000);
+        canSyncInForeground() {
+            return !this._destroyed && !this._crudPageHidden && navigator.onLine && document.visibilityState !== 'hidden';
+        },
+        needsSyncRetry() {
+            return this.canSyncInForeground() && !this._syncNeedsLogin && !this._legacyMigrationBlocked &&
+                (this.hasPendingChanges() || this._crudRefreshFailed || (this._realtime && !this._realtime.connected));
+        },
+        scheduleSyncRetry() {
+            if (this._syncRetryTimer || !this.needsSyncRetry()) return;
+            this._syncRetryTimer = setTimeout(() => {
+                this._syncRetryTimer = null;
+                if (this.needsSyncRetry()) this.fullRefresh();
+            }, SYNC_RETRY_MS);
+        },
+        requestRealtimeRefresh() {
+            if (!this.canSyncInForeground() || this._syncNeedsLogin || this._legacyMigrationBlocked) return;
+            // An in-flight snapshot may have been read before the update arrived.
+            if (this._crudRefresh) this._crudRefreshAgain = true;
+            return this.fullRefresh();
+        },
+        handleMessage(raw) {
+            let type;
+            try { type = JSON.parse(raw)?.type; } catch (_) { return; }
+            if (typeof type === 'string' && type !== 'pong') this.requestRealtimeRefresh();
+        },
+        initWebSocket() {
+            if (this._destroyed || this._realtime) return;
+            this._realtime = new window.YuzuRealtime({
+                url: () => `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/ws`,
+                onConnected: () => this.requestRealtimeRefresh(),
+                onDisconnected: () => this.scheduleSyncRetry(),
+                onMessage: data => this.handleMessage(data)
+            });
+            this._crudVisibility = () => {
+                if (document.visibilityState === 'hidden') {
+                    this._pointerDown = false;
+                    this.pauseRealtime();
+                } else {
+                    this.resumeRealtime();
+                }
+            };
+            this._crudPageShow = event => {
+                this._crudPageHidden = false;
+                if (event.persisted) this.resumeRealtime();
+            };
+            this._crudPageHide = () => {
+                this._crudPageHidden = true;
+                this.pauseRealtime();
+            };
+            document.addEventListener('visibilitychange', this._crudVisibility);
+            window.addEventListener('pageshow', this._crudPageShow);
+            window.addEventListener('pagehide', this._crudPageHide);
+            if (this.canSyncInForeground()) {
+                this._realtime.start();
+                this.scheduleSyncRetry();
+            }
+        },
+        pauseRealtime() {
+            this._realtime?.pause();
+            clearTimeout(this._syncRetryTimer);
+            this._syncRetryTimer = null;
+        },
+        resumeRealtime() {
+            if (!this.canSyncInForeground()) return;
+            this._syncNeedsLogin = false;
+            this._realtime.start();
+            this.requestRealtimeRefresh();
+            this.scheduleSyncRetry();
+        },
+        destroyCRUD() {
+            this._destroyed = true;
+            this.pauseRealtime();
+            this._crud?.close?.();
+            document.removeEventListener('visibilitychange', this._crudVisibility);
+            window.removeEventListener('pageshow', this._crudPageShow);
+            window.removeEventListener('pagehide', this._crudPageHide);
+            window.removeEventListener('online', this._crudOnline);
+            window.removeEventListener('offline', this._crudOffline);
         },
         async crudMutate(entity, action, entity_id, values = {}, extras = {}) {
             return (await this.crudBatch([{ entity, action, entity_id, values, ...extras }]))[0];
@@ -149,7 +240,7 @@
             } finally {
                 this._queueWrites--;
                 this._crudLocalMutation = this._queueWrites > 0;
-                this.scheduleQueueRetry();
+                this.scheduleSyncRetry();
                 this.fullRefresh();
             }
         },
@@ -275,14 +366,9 @@
             refreshStats() { if (this._crudReady) this.renderCRUD(); },
             refreshSectionSelectsFromServer() { if (this._crudReady) this.renderCRUD(); },
             refreshManageSectionsModal() { if (this._crudReady) this.renderCRUD(); },
-            handleMessage(raw) {
-                try { if (JSON.parse(raw).type !== 'pong') { if (this._crudRefresh) this._crudRefreshAgain = true; this.fullRefresh(); } } catch (_) {}
-            },
             destroy() {
                 this._manageSectionsContainer?._sortableInstance?.destroy();
-                window.removeEventListener('online', this._crudOnline);
-                window.removeEventListener('offline', this._crudOffline);
-                this._crud?.close?.();
+                this.destroyCRUD();
                 destroy.call(this);
             },
             initManageSectionsSortable(container) {
@@ -716,16 +802,10 @@
                         }
                     }
                     await this.initCRUD();
-                    this._realtime = new window.YuzuRealtime({url:()=>`${location.protocol==='https:'?'wss:':'ws:'}//${location.host}/ws`,onConnected:()=>this.fullRefresh(),onMessage:()=>{ if (this._crudRefresh) this._crudRefreshAgain = true; this.fullRefresh(); }});
-                    this._realtime.start();
-                    this._crudVisibility = () => { if(document.hidden) this._realtime.pause(); else { this._realtime.reconnect(); this.fullRefresh(); } };
-                    document.addEventListener('visibilitychange',this._crudVisibility);
+                    this.initWebSocket();
                 },
                 destroy() {
-                    this._destroyed=true;
-                    this._realtime?.stop(); this._crud?.close?.(); clearTimeout(this._queueRetryTimer);
-                    window.removeEventListener('online',this._crudOnline); window.removeEventListener('offline',this._crudOffline);
-                    document.removeEventListener('visibilitychange',this._crudVisibility);
+                    this.destroyCRUD();
                 },
                 renderCRUD(state) {
                     if (!state && !this._crudReady) return;

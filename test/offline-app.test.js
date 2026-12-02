@@ -263,6 +263,99 @@ test('returning online resumes the socket paused by offline mode', async () => {
     assert.equal(socketRunning, true, 'data refresh alone does not resume a paused realtime connection');
 });
 
+function realtimeHarness(page) {
+    const { context, timers } = harness();
+    const app = context.window[page]();
+    context.window.YuzuRealtime = class {
+        constructor(options) { this.options = options; }
+        start() { this.running = true; }
+        pause() { this.running = false; this.connected = false; }
+    };
+    context.navigator.onLine = true;
+    app._crudReady = true;
+    app.renderCRUD = () => {};
+    return { app, context, timers };
+}
+
+for (const page of ['homePage', 'shoppingList']) {
+    test(`${page} refreshes over HTTP until the socket connects and responds to pushed changes`, async () => {
+        const { app, timers } = realtimeHarness(page);
+        let refreshes = 0;
+        app._crud = { pendingCount: 0, async sync() { refreshes++; } };
+        app.initWebSocket();
+
+        async function runRetry() {
+            const [id, timer] = [...timers.entries()][0];
+            assert.equal(timer.delay, 5000);
+            timers.delete(id);
+            timer.callback();
+            await app._crudRefresh;
+        }
+
+        await runRetry();
+        await runRetry();
+        assert.equal(refreshes, 2, 'a socket that never opens still gets periodic synchronization');
+
+        app._realtime.connected = true;
+        await app._realtime.options.onConnected();
+        await runRetry();
+        assert.equal(refreshes, 3, 'a healthy socket catches up once and stops polling');
+
+        app._realtime.options.onMessage('{"type":"offline_sync"}');
+        await app._crudRefresh;
+        assert.equal(refreshes, 4);
+        assert.equal(timers.size, 0);
+
+        app._realtime.connected = false;
+        app._realtime.options.onDisconnected();
+        await runRetry();
+        assert.equal(refreshes, 5, 'polling resumes after a working socket disconnects');
+        app.destroyCRUD();
+        assert.equal(timers.size, 0);
+    });
+}
+
+test('a failed snapshot is retried even when the socket stays connected and there are no pending edits', async () => {
+    const { app, timers } = realtimeHarness('shoppingList');
+    let attempts = 0;
+    app._crud = { pendingCount: 0, async sync() { if (++attempts === 1) throw Error('temporary outage'); } };
+    app.initWebSocket();
+    app._realtime.connected = true;
+    await app._realtime.options.onConnected();
+    const [id, timer] = [...timers.entries()][0];
+    timers.delete(id);
+    timer.callback();
+    await app._crudRefresh;
+    assert.equal(attempts, 2);
+    assert.equal(app.isOnline, true);
+    assert.equal(timers.size, 0);
+});
+
+test('the realtime connection and fallback pause in the background and catch up when the page returns', async () => {
+    const { app, context, timers } = realtimeHarness('homePage');
+    let refreshes = 0;
+    const first = deferred();
+    app._crud = { pendingCount: 0, async sync() { if (++refreshes === 1) await first.promise; } };
+    app.initWebSocket();
+    const refreshing = app.fullRefresh();
+
+    context.document.visibilityState = 'hidden';
+    app._crudVisibility();
+    assert.equal(app._realtime.running, false);
+    assert.equal(timers.size, 0);
+    app._crudPageHide();
+    context.document.visibilityState = 'visible';
+    app._crudVisibility();
+    assert.equal(app._realtime.running, false, 'a cached page waits for pageshow');
+
+    app._crudPageShow({ persisted: true });
+    assert.equal(app._realtime.running, true);
+    first.resolve();
+    await refreshing;
+    await app._crudRefresh;
+    assert.equal(refreshes, 2, 'a snapshot that predates the return cannot satisfy the catch-up');
+});
+
 test('opening a shared list URL does not redirect using an older local snapshot', () => {
     const { app, context } = harness();
     app.renderCRUD = context.window.shoppingList().renderCRUD;

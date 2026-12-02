@@ -206,6 +206,8 @@ func TestYuzuExportsAndLegacyImportPreview(t *testing.T) {
 
 func TestImportDataDoesNotDeadlockSingleConnectionPool(t *testing.T) {
 	initTestDatabase(t)
+	useFakeSockets(t)
+	observer := connectFakeSocket(db.DefaultWorkspaceID, 0, "", 0)
 	app := fiber.New()
 	app.Post("/import", ImportData)
 
@@ -230,6 +232,9 @@ func TestImportDataDoesNotDeadlockSingleConnectionPool(t *testing.T) {
 		body, _ := io.ReadAll(resp.Body)
 		t.Fatalf("JSON import status = %d, body = %s", resp.StatusCode, body)
 	}
+	if got := observer.next(time.Second); !strings.Contains(got, `"type":"data_imported"`) {
+		t.Fatalf("JSON import sent %q to the observer", got)
+	}
 
 	csvImport := "list_name,list_icon,section_name,item_name,item_description,item_completed,item_uncertain,item_quantity\n" +
 		"Weekend,shopping-cart,General,Eggs,,false,false,1\n"
@@ -238,6 +243,9 @@ func TestImportDataDoesNotDeadlockSingleConnectionPool(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(resp.Body)
 		t.Fatalf("CSV import status = %d, body = %s", resp.StatusCode, body)
+	}
+	if got := observer.next(time.Second); !strings.Contains(got, `"type":"data_imported"`) {
+		t.Fatalf("CSV import sent %q to the observer", got)
 	}
 
 	lists, err := db.GetAllLists(db.DefaultWorkspaceID)
