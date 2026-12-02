@@ -60,6 +60,28 @@ async function modelHarness() {
     return h;
 }
 
+test('checking an item offline registers background sync after the local write commits', async () => {
+    const { app, context } = await modelHarness();
+    const saved = deferred();
+    const registered = [];
+    const store = app._crud.storage;
+    const setMetadata = store.setMetadata;
+    store.setMetadata = async (...args) => { await saved.promise; await setMetadata(...args); };
+    context.window.OfflineCRUD = OfflineCRUD;
+    context.navigator.serviceWorker = {
+        ready: Promise.resolve({ sync: { async register(tag) {
+            const record = await store.getMetadata('offline_crud');
+            registered.push([tag, record.operations[0]?.values.completed]);
+        } } })
+    };
+    const tap = app.toggleItem(7);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(registered, []);
+    saved.resolve();
+    await tap;
+    assert.deepEqual(registered, [['koffan-outbox', true]]);
+});
+
 test('shopping UI completion, editing, moving, quantity and deletion use durable offline mutations', async () => {
     const { app } = await modelHarness();
     await app.toggleItem(7);

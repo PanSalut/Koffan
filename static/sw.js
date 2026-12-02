@@ -1,10 +1,13 @@
 // Yuzu Service Worker - Offline Support
 // __CACHE_VERSION__ and __ASSET_HASH__ are replaced at serve time by
 // handlers.ServeServiceWorker using the startup-computed asset hash.
+importScripts('/static/offline-storage.js?v=__ASSET_HASH__', '/static/offline-crud.js?v=__ASSET_HASH__');
+
 const CACHE_VERSION = 'koffan-__CACHE_VERSION__';
 const STATIC_CACHE = CACHE_VERSION + '-static';
 const DYNAMIC_CACHE = CACHE_VERSION + '-dynamic';
 const NAVIGATION_TIMEOUT_MS = 5000;
+const SYNC_TIMEOUT_MS = 8000;
 
 // Pattern for list pages
 const LIST_PAGE_PATTERN = /^\/lists\/\d+$/;
@@ -81,6 +84,31 @@ self.addEventListener('activate', (event) => {
             .then(() => self.clients.claim())
     );
 });
+
+self.addEventListener('sync', (event) => {
+    if (event.tag === OfflineCRUD.backgroundSyncTag) event.waitUntil(syncOfflineChanges());
+});
+
+async function syncOfflineChanges() {
+    // Let the page finish migrating the old queue before sending newer edits.
+    if (await offlineStorage.getQueueLength()) return;
+
+    const crud = new OfflineCRUD({
+        storage: offlineStorage,
+        request: (url, options) => fetch(url, {
+            ...options, credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(SYNC_TIMEOUT_MS)
+        })
+    });
+    try {
+        await crud.sync({ background: true });
+    } catch (error) {
+        // The page can surface these failures and let the user resolve them.
+        // Reject transient failures so the browser schedules another attempt.
+        if (![400, 401, 403, 409].includes(error.status)) throw error;
+    } finally {
+        crud.close();
+    }
+}
 
 // Fetch event - handle requests
 self.addEventListener('fetch', (event) => {

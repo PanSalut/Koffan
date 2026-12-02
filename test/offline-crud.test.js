@@ -455,9 +455,9 @@ test('a tab waiting for a lock that another tab never releases takes it over ins
 
 test('a writer that was overtaken by another tab retries on fresh data instead of erasing it', async () => {
     const inner = storageFixture();
-    const compareAndSet = async (key, expectedRevision, value) => {
+    const compareAndSet = async (key, previous, value) => {
         const current = inner.read();
-        if (current?.revision !== expectedRevision) return false;
+        if (current?.revision !== previous?.revision || current?.client_id !== previous?.client_id) return false;
         await inner.setMetadata(key, value);
         return true;
     };

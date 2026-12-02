@@ -212,11 +212,9 @@ class OfflineStorage {
         });
     }
 
-    // Stores `value` only while the record under `key` still has the revision
-    // the caller read (`expectedRevision`, undefined when there was none).
-    // Resolves to whether it was written. One transaction, so it is atomic
-    // across tabs.
-    async compareAndSetMetadata(key, expectedRevision, value) {
+    // Both the revision and the queue identity must survive until the write.
+    // The database can be deleted and recreated with revisions starting over.
+    async compareAndSetMetadata(key, previous, value) {
         if (!this.db) await this.init();
 
         return new Promise((resolve, reject) => {
@@ -226,7 +224,8 @@ class OfflineStorage {
 
             const request = store.get(key);
             request.onsuccess = () => {
-                if (request.result?.value?.revision === expectedRevision) {
+                const current = request.result?.value;
+                if (current?.revision === previous?.revision && current?.client_id === previous?.client_id) {
                     store.put({ key, value });
                     written = true;
                 }
@@ -450,4 +449,4 @@ class OfflineStorage {
 }
 
 // Create global instance
-window.offlineStorage = new OfflineStorage();
+(typeof window !== 'undefined' ? window : globalThis).offlineStorage = new OfflineStorage();

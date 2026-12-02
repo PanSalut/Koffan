@@ -30,30 +30,33 @@
         })();
     </script>
 
-    {{if .Workspace}}
-    <!-- Accounts: which user and workspace this page was rendered for -->
-    <meta name="koffan-user" content="{{.User.ID}}">
-    <meta name="koffan-workspace" content="{{.Workspace.ID}}">
+    <meta name="koffan-offline-owner" content="{{if .Workspace}}{{.User.ID}}:{{.Workspace.ID}}{{else if not .User}}shared{{end}}">
     <script>
         (function () {
-            var user = document.querySelector('meta[name="koffan-user"]').content;
-            var workspace = document.querySelector('meta[name="koffan-workspace"]').content;
-
-            // The offline copy (IndexedDB, cached pages) belongs to one account
-            // and workspace. When another account or workspace opens the app on
-            // this browser, drop it before anything reads it. The same account
-            // coming back keeps its copy, including changes not yet synced.
+            // Drop offline data on a change of account, workspace or account mode.
+            // Keep the existing shared queue when upgrading from a version that
+            // tracked an owner only in multi-user mode.
             try {
-                var owner = user + ':' + workspace;
+                var owner = document.querySelector('meta[name="koffan-offline-owner"]').content;
                 var previous = localStorage.getItem('koffan-owner');
-                if (previous !== null && previous !== owner) {
+                if (previous !== owner && (previous !== null || (owner && owner !== 'shared'))) {
                     indexedDB.deleteDatabase('koffan-offline');
+                    localStorage.removeItem('koffan-offline-model');
                     if (navigator.serviceWorker && navigator.serviceWorker.controller) {
                         navigator.serviceWorker.controller.postMessage({ type: 'CLEAR_CACHE' });
                     }
                 }
-                localStorage.setItem('koffan-owner', owner);
+                if (owner) localStorage.setItem('koffan-owner', owner);
+                else localStorage.removeItem('koffan-owner');
             } catch (e) {}
+        })();
+    </script>
+
+    {{if .Workspace}}
+    <meta name="koffan-workspace" content="{{.Workspace.ID}}">
+    <script>
+        (function () {
+            var workspace = document.querySelector('meta[name="koffan-workspace"]').content;
 
             // Tell the server which workspace this page belongs to. If the
             // session has moved on (switched in another tab), the server answers
@@ -81,21 +84,6 @@
                 if (xhr && xhr.status === 409 && xhr.getResponseHeader('X-Workspace-Mismatch')) location.reload();
             });
         })();
-    </script>
-    {{else if .User}}
-    <script>
-        // Accounts, but no workspace to show (the last one was left or taken
-        // away): nothing offline belongs to this page any more, so drop what
-        // an earlier workspace left in this browser.
-        try {
-            if (localStorage.getItem('koffan-owner') !== null) {
-                indexedDB.deleteDatabase('koffan-offline');
-                if (navigator.serviceWorker && navigator.serviceWorker.controller) {
-                    navigator.serviceWorker.controller.postMessage({ type: 'CLEAR_CACHE' });
-                }
-                localStorage.removeItem('koffan-owner');
-            }
-        } catch (e) {}
     </script>
     {{end}}
 

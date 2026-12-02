@@ -167,10 +167,11 @@
     }
 
     class OfflineCRUD {
-        constructor({ storage, request, onChange, onError, lockPatience }) {
+        constructor({ storage, request, owner, onChange, onError, lockPatience }) {
             if (!storage?.getMetadata || !storage?.setMetadata || typeof request !== 'function') throw error('Offline storage and a request function are required');
             this.storage = storage;
             this.request = request;
+            this.owner = owner;
             this.onChange = onChange;
             this.onError = onError;
             this._record = null;
@@ -181,12 +182,13 @@
             this._initPromise = null;
             this._closed = false;
             this._lockPatience = { store: 5000, sync: 30000, ...lockPatience };
-            // Node tests and non-browser consumers do not need a live channel.
-            if (typeof window !== 'undefined' && root.BroadcastChannel) {
+            if ((typeof window !== 'undefined' || typeof ServiceWorkerGlobalScope !== 'undefined') && root.BroadcastChannel) {
                 this._channel = new root.BroadcastChannel('koffan-offline-crud');
-                this._channel.onmessage = () => {
-                    this._transact(() => ({ save: false })).catch(cause => this._report(cause));
-                };
+                if (typeof window !== 'undefined') {
+                    this._channel.onmessage = () => {
+                        this._transact(() => ({ save: false })).catch(cause => this._report(cause));
+                    };
+                }
             }
         }
 
@@ -256,12 +258,17 @@
                     const stored = await this.storage.getMetadata(KEY);
                     const record = stored ? clone(stored) : this._newRecord();
                     if (record.version !== 1) throw error('Unsupported offline database version', 'storage');
+                    if (this.owner && record.owner && this.owner !== record.owner) {
+                        throw error('The offline data belongs to another account or workspace', 'conflict', 409);
+                    }
+                    const bindOwner = this.owner && !record.owner;
+                    if (bindOwner) record.owner = this.owner;
                     const result = await change(record) || {};
-                    const changed = !stored || result.save !== false;
+                    const changed = !stored || bindOwner || result.save !== false;
                     if (changed) {
                         record.revision++;
                         if (this.storage.compareAndSetMetadata) {
-                            if (!await this.storage.compareAndSetMetadata(KEY, stored?.revision, record)) continue;
+                            if (!await this.storage.compareAndSetMetadata(KEY, stored, record)) continue;
                         } else {
                             await this.storage.setMetadata(KEY, record);
                         }
@@ -384,24 +391,24 @@
             } catch (cause) { this._report(cause); throw cause; }
         }
 
-        // The callback gets the synchronization epoch. A tab that takes the lock
-        // over bumps it, so a holder that wakes up later can tell that its
-        // responses are obsolete (see _fenced) instead of applying them.
+        // A lock takeover or a database reset can supersede an in-flight sync.
         _networkWork(callback) {
             const work = this._network.then(() => this._lock('koffan-offline-crud-sync', async stolen => {
-                const epoch = await this._transact(record => {
+                const fence = await this._transact(record => {
                     if (stolen) record.sync_epoch = (record.sync_epoch || 0) + 1;
-                    return { save: stolen, value: record.sync_epoch || 0 };
+                    return { save: stolen, value: { clientId: record.client_id, epoch: record.sync_epoch || 0 } };
                 });
-                return callback(epoch);
+                return callback(fence);
             }, this._lockPatience.sync));
             this._network = work.catch(() => {});
             return work;
         }
 
-        _fenced(epoch, change) {
+        _fenced(fence, change) {
             return this._transact(record => {
-                if ((record.sync_epoch || 0) !== epoch) throw error('Synchronization was taken over by another tab', 'superseded');
+                if (record.client_id !== fence.clientId || (record.sync_epoch || 0) !== fence.epoch) {
+                    throw error('Synchronization was superseded', 'superseded');
+                }
                 return change(record);
             });
         }
@@ -419,9 +426,9 @@
             return response.json();
         }
 
-        async _refresh(epoch) {
+        async _refresh(fence) {
             const snapshot = normalizeSnapshot(await this._json('/api/offline/snapshot', { method: 'GET', cache: 'no-store' }));
-            await this._fenced(epoch, record => {
+            await this._fenced(fence, record => {
                 rebase(record, snapshot);
                 record.initialized = true;
             });
@@ -432,44 +439,52 @@
             await this.init();
             if (!this._refreshPromise) {
                 // Serialize snapshot requests with synchronization, but not mutations.
-                this._refreshPromise = this._networkWork(epoch => this._refresh(epoch))
+                this._refreshPromise = this._networkWork(fence => this._refresh(fence))
                     .catch(cause => { if (cause?.code === 'superseded') return this.getState(); this._report(cause); throw cause; })
                     .finally(() => { this._refreshPromise = null; });
             }
             return this._refreshPromise;
         }
 
-        async sync() {
+        async sync({ background = false } = {}) {
             await this.init();
             if (!this._syncPromise) {
-                this._syncPromise = this._networkWork(async epoch => {
+                this._syncPromise = this._networkWork(async fence => {
                     let synced = false;
                     while (!this._closed) {
-                        const batch = await this._transact(record => {
+                        const batch = await this._fenced(fence, record => {
+                            // Older records are bound to their owner by the page on startup.
+                            if (background && !record.owner) return { save: false, value: null };
                             // Hold undoable deletes locally while allowing other edits to sync.
                             const now = Date.now();
                             const operations = record.operations
                                 .filter(operation => !(record.undo_deadlines?.[operation.id] > now))
                                 .slice(0, 100);
-                            if (!operations.length) return { save: false, value: null };
+                            if (!operations.length) {
+                                // Reject the sync event so the browser retries after the undo window.
+                                if (background && record.operations.length) throw error('Undo window is still open', 'undo_pending');
+                                return { save: false, value: null };
+                            }
                             const sent = new Set(record.sent_ids);
                             for (const operation of operations) {
                                 sent.add(operation.id);
                                 if (record.undo_deadlines) delete record.undo_deadlines[operation.id];
                             }
                             record.sent_ids = [...sent];
-                            return { value: { client_id: record.client_id, operations: clone(operations) } };
+                            return { value: { owner: record.owner, body: { client_id: record.client_id, operations: clone(operations) } } };
                         });
                         if (!batch) {
-                            if (!synced) await this._refresh(epoch);
+                            if (!background && !synced) await this._refresh(fence);
                             break;
                         }
+                        const headers = { 'Content-Type': 'application/json' };
+                        if (batch.owner) headers['X-Koffan-Offline-Owner'] = batch.owner;
                         const reply = await this._json('/api/offline/sync', {
-                            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(batch)
+                            method: 'POST', headers, body: JSON.stringify(batch.body)
                         });
                         const snapshot = normalizeSnapshot(reply.snapshot);
                         if (!Array.isArray(reply.results) || !reply.results.length) throw error('Synchronization did not acknowledge any operations', 'protocol');
-                        const sent = new Map(batch.operations.map(operation => [operation.id, operation]));
+                        const sent = new Map(batch.body.operations.map(operation => [operation.id, operation]));
                         const acknowledgements = new Set();
                         for (const result of reply.results) {
                             const operation = sent.get(result.id);
@@ -478,7 +493,7 @@
                             }
                             acknowledgements.add(result.id);
                         }
-                        await this._fenced(epoch, record => {
+                        await this._fenced(fence, record => {
                             for (const result of reply.results) {
                                 if (result.entity_id < 0) record.aliases[result.entity][result.entity_id] = result.server_id;
                             }
@@ -494,7 +509,11 @@
                         synced = true;
                     }
                     return this.getState();
-                }).catch(cause => { if (cause?.code === 'superseded') return this.getState(); this._report(cause); throw cause; })
+                }).catch(cause => {
+                    if (!background && cause?.code === 'superseded') return this.getState();
+                    this._report(cause);
+                    throw cause;
+                })
                     .finally(() => { this._syncPromise = null; });
             }
             return this._syncPromise;
@@ -507,6 +526,7 @@
     }
 
     OfflineCRUD.normalizeSnapshot = normalizeSnapshot;
+    OfflineCRUD.backgroundSyncTag = 'koffan-outbox';
 
     if (typeof module !== 'undefined' && module.exports) module.exports = OfflineCRUD;
     root.OfflineCRUD = OfflineCRUD;

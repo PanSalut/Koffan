@@ -36,6 +36,7 @@
                 this._crud = new window.OfflineCRUD({
                     storage: window.offlineStorage,
                     request: (url, options) => this.request(url, options),
+                    owner: document.querySelector('meta[name="koffan-offline-owner"]')?.content,
                     onChange: () => {
                         this._pendingActionCount = this._crud.pendingCount;
                         rememberModel(this._crud);
@@ -58,6 +59,7 @@
                 this._crudOffline = () => { this.isOnline = false; this._realtime?.pause(); this.renderCRUD(); };
                 window.addEventListener('online', this._crudOnline);
                 window.addEventListener('offline', this._crudOffline);
+                this.scheduleBackgroundSync();
                 this.fullRefresh();
             })();
             return this._crudInit;
@@ -85,6 +87,7 @@
             }
             this._syncNeedsLogin = false;
             this.crudError = '';
+            this.scheduleBackgroundSync();
             return this.fullRefresh();
         },
         async fullRefresh() {
@@ -110,6 +113,13 @@
             return this._crudRefresh;
         },
         hasPendingChanges() { return !!this._crud?.pendingCount || this._queueWrites > 0; },
+        async scheduleBackgroundSync() {
+            if (this._legacyMigrationBlocked || !this._crud.pendingCount || !navigator.serviceWorker) return;
+            try {
+                const registration = await navigator.serviceWorker.ready;
+                if (this._crud.pendingCount) await registration.sync?.register(window.OfflineCRUD.backgroundSyncTag);
+            } catch (_) { /* The page can still retry on reconnect or resume. */ }
+        },
         scheduleQueueRetry() {
             if (this._queueRetryTimer || this._destroyed) return;
             this._queueRetryTimer = setTimeout(() => {
@@ -129,6 +139,7 @@
             this._crudLocalMutation = true;
             try {
                 const result = await write();
+                this.scheduleBackgroundSync();
                 this._mutationRevision = (this._mutationRevision || 0) + 1;
                 this.renderCRUD();
                 return result;

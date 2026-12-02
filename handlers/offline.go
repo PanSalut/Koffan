@@ -9,6 +9,7 @@ import (
 	"log"
 	"shopping-list/db"
 	"shopping-list/webhook"
+	"strconv"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
@@ -38,6 +39,18 @@ func GetOfflineSnapshot(c *fiber.Ctx) error {
 // SyncOffline acknowledges a batch only after its mutations and replay receipts
 // have committed. Authentication is provided by the regular API middleware.
 func SyncOffline(c *fiber.Ctx) error {
+	// The background worker uses the owner saved with the queue. Its session
+	// cookie may now belong to another account, even in the same workspace.
+	if claimed := c.Get("X-Koffan-Offline-Owner"); claimed != "" {
+		owner := "shared"
+		if user := CurrentUser(c); user != nil {
+			owner = strconv.FormatInt(user.ID, 10) + ":" + strconv.FormatInt(WorkspaceID(c), 10)
+		}
+		if claimed != owner {
+			return c.Status(fiber.StatusConflict).JSON(fiber.Map{"error": "Offline changes belong to another account or workspace"})
+		}
+	}
+
 	var request db.OfflineSyncRequest
 	decoder := json.NewDecoder(bytes.NewReader(c.Body()))
 	decoder.DisallowUnknownFields()

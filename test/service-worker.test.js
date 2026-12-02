@@ -2,6 +2,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
+const { webcrypto } = require('node:crypto');
+const OfflineCRUD = require('../static/offline-crud.js');
 
 function loadWorker(fetchImpl = async () => new Response('fresh'), options = {}) {
     const listeners = {};
@@ -16,13 +18,21 @@ function loadWorker(fetchImpl = async () => new Response('fresh'), options = {})
         }
     };
     const context = vm.createContext({
-        self: { location: { origin: 'http://localhost:3000' }, addEventListener(name, fn) { listeners[name] = fn; } },
+        location: { origin: 'http://localhost:3000' }, addEventListener(name, fn) { listeners[name] = fn; },
+        importScripts(...urls) {
+            for (const url of urls) {
+                const path = new URL(url, context.location.origin).pathname;
+                vm.runInContext(fs.readFileSync(require.resolve(`..${path}`), 'utf8'), context);
+            }
+        },
         caches: { open: async () => cache },
-        fetch: fetchImpl, URL, Response, AbortController, console,
+        fetch: fetchImpl, URL, Response, AbortController, AbortSignal, crypto: webcrypto, console,
         setTimeout: options.setTimeout || setTimeout,
         clearTimeout: options.clearTimeout || clearTimeout
     });
+    context.self = context;
     vm.runInContext(fs.readFileSync(require.resolve('../static/sw.js'), 'utf8'), context);
+    if (options.storage) Object.assign(context.offlineStorage, options.storage);
     const background = [];
     function dispatch(path, mode = 'cors') {
         let response;
@@ -30,8 +40,97 @@ function loadWorker(fetchImpl = async () => new Response('fresh'), options = {})
         listeners.fetch({ request, respondWith(value) { response = value; }, waitUntil(promise) { background.push(promise); } });
         return response;
     }
-    return { dispatch, entries, settled: () => Promise.all(background) };
+    function sync(tag = OfflineCRUD.backgroundSyncTag) {
+        let task;
+        listeners.sync({ tag, waitUntil(promise) { task = promise; } });
+        return task;
+    }
+    return { dispatch, entries, sync, settled: () => Promise.all(background) };
 }
+
+async function queuedCompletion(owner) {
+    const records = new Map();
+    const storage = {
+        async getQueueLength() { return 0; },
+        async getMetadata(key) { return structuredClone(records.get(key)); },
+        async setMetadata(key, value) { records.set(key, structuredClone(value)); },
+        async compareAndSetMetadata(key, previous, value) {
+            const current = records.get(key);
+            if (current?.revision !== previous?.revision || current?.client_id !== previous?.client_id) return false;
+            records.set(key, structuredClone(value));
+            return true;
+        }
+    };
+    const snapshot = {
+        lists: [{ id: 1, name: 'Shopping' }], sections: [{ id: 2, list_id: 1, name: 'Food' }],
+        items: [{ id: 3, section_id: 2, name: 'Milk', completed: false }]
+    };
+    const page = new OfflineCRUD({ storage, owner, request: () => assert.fail('The page is offline') });
+    await page.seed(snapshot);
+    await page.mutate({ entity: 'item', action: 'update', entity_id: 3, values: { completed: true } });
+    snapshot.items[0].completed = true;
+    return { storage, page, snapshot };
+}
+
+test('background sync drains the page queue with the same operation ID, scope and session', async () => {
+    const { storage, page, snapshot } = await queuedCompletion('14:5');
+    const requests = [];
+    const worker = loadWorker(async (url, options) => {
+        requests.push(options.body);
+        assert.equal(url, '/api/offline/sync');
+        assert.equal(options.method, 'POST');
+        assert.equal(options.credentials, 'same-origin');
+        assert.equal(options.headers['X-Koffan-Offline-Owner'], '14:5');
+        const body = JSON.parse(options.body);
+        assert.deepEqual(body, { client_id: page.clientId, operations: page.getPendingOperations() });
+        if (requests.length === 1) return new Response('unavailable', { status: 503 });
+        if (requests.length === 2) return new Response('workspace changed', { status: 409 });
+        const { id, entity, entity_id } = body.operations[0];
+        return Response.json({ snapshot, results: [{ id, entity, entity_id, server_id: entity_id }] });
+    }, { storage });
+
+    assert.equal(worker.sync('unrelated'), undefined);
+    await assert.rejects(worker.sync(), { status: 503 });
+    await worker.sync();
+    assert.equal((await storage.getMetadata('offline_crud')).operations.length, 1, 'a refused change remains queued');
+    await worker.sync();
+    await worker.sync();
+    assert.equal(requests.length, 3, 'an empty queue needs no network request');
+    assert.equal(new Set(requests).size, 1, 'retries use the original payload');
+    const stored = await storage.getMetadata('offline_crud');
+    assert.deepEqual(stored.operations, []);
+    assert.deepEqual(stored.snapshot, snapshot);
+});
+
+test('background sync waits for the page to bind legacy records and migrate legacy actions', async () => {
+    const { storage, page } = await queuedCompletion();
+    const worker = loadWorker(() => assert.fail('The unfinished queue cannot be sent'), { storage });
+    await worker.sync();
+    const currentPage = new OfflineCRUD({ storage, owner: 'shared', request: () => assert.fail('The page is offline') });
+    await currentPage.init();
+    assert.equal(currentPage.clientId, page.clientId);
+    assert.deepEqual(currentPage.getPendingOperations(), page.getPendingOperations());
+
+    const migrationWorker = loadWorker(() => assert.fail('Legacy actions still need migration'), {
+        storage: { ...storage, async getQueueLength() { return 1; } }
+    });
+    await migrationWorker.sync();
+    assert.equal((await storage.getMetadata('offline_crud')).operations.length, 1);
+});
+
+test('a late background response cannot update a queue created after switching accounts', async () => {
+    const { storage, snapshot } = await queuedCompletion('14:5');
+    const next = await queuedCompletion('15:5');
+    const replacement = await next.storage.getMetadata('offline_crud');
+    const worker = loadWorker(async (_url, options) => {
+        const { id, entity, entity_id } = JSON.parse(options.body).operations[0];
+        await storage.setMetadata('offline_crud', replacement);
+        return Response.json({ snapshot, results: [{ id, entity, entity_id, server_id: entity_id }] });
+    }, { storage });
+
+    await assert.rejects(worker.sync(), { code: 'superseded' });
+    assert.deepEqual(await storage.getMetadata('offline_crud'), replacement);
+});
 
 for (const path of ['/api/data', '/api/item/1/version', '/sections/1/items', '/stats', '/lists/1']) {
     test(`${path} background refresh cannot receive a stale successful fallback`, () => {
