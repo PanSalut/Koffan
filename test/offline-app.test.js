@@ -60,15 +60,17 @@ async function modelHarness() {
     return h;
 }
 
-test('checking an item offline registers background sync after the local write commits', async () => {
+test('checking an item offline starts both background sync paths after the local write commits', async () => {
     const { app, context } = await modelHarness();
     const saved = deferred();
     const registered = [];
+    const messages = [];
     const store = app._crud.storage;
     const setMetadata = store.setMetadata;
     store.setMetadata = async (...args) => { await saved.promise; await setMetadata(...args); };
     context.window.OfflineCRUD = OfflineCRUD;
     context.navigator.serviceWorker = {
+        controller: { postMessage(message) { messages.push(message.type); } },
         ready: Promise.resolve({ sync: { async register(tag) {
             const record = await store.getMetadata('offline_crud');
             registered.push([tag, record.operations[0]?.values.completed]);
@@ -77,9 +79,25 @@ test('checking an item offline registers background sync after the local write c
     const tap = app.toggleItem(7);
     await new Promise(resolve => setImmediate(resolve));
     assert.deepEqual(registered, []);
+    assert.deepEqual(messages, []);
     saved.resolve();
     await tap;
     assert.deepEqual(registered, [['koffan-outbox', true]]);
+    assert.deepEqual(messages, ['RETRY_OFFLINE_SYNC']);
+});
+
+test('an online edit in a visible page skips the bounded worker retry', async () => {
+    const { app, context } = await modelHarness();
+    context.navigator.onLine = true;
+    app.isOnline = true;
+    app.fullRefresh = async () => {};
+    const messages = [];
+    context.navigator.serviceWorker = { controller: { postMessage(message) { messages.push(message.type); } } };
+
+    await app.toggleItem(7);
+
+    assert.equal(app._crud.pendingCount, 1);
+    assert.deepEqual(messages, []);
 });
 
 test('shopping UI completion, editing, moving, quantity and deletion use durable offline mutations', async () => {
@@ -354,6 +372,26 @@ test('the realtime connection and fallback pause in the background and catch up 
     await refreshing;
     await app._crudRefresh;
     assert.equal(refreshes, 2, 'a snapshot that predates the return cannot satisfy the catch-up');
+});
+
+test('a page that becomes hidden hands pending changes to the worker even when the browser reports online', () => {
+    const { app, context } = realtimeHarness('shoppingList');
+    const messages = [];
+    context.navigator.serviceWorker = { controller: { postMessage(message) { messages.push(message.type); } } };
+    app._crud = { pendingCount: 0 };
+    app.initWebSocket();
+
+    app.requestWorkerSyncRetry();
+    assert.deepEqual(messages, []);
+
+    app._crud.pendingCount = 1;
+    context.document.visibilityState = 'hidden';
+    app._crudVisibility();
+    assert.deepEqual(messages, ['RETRY_OFFLINE_SYNC']);
+
+    app._legacyMigrationBlocked = true;
+    app.requestWorkerSyncRetry();
+    assert.equal(messages.length, 1);
 });
 
 test('opening a shared list URL does not redirect using an older local snapshot', () => {

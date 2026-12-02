@@ -26,7 +26,9 @@ function loadWorker(fetchImpl = async () => new Response('fresh'), options = {})
             }
         },
         caches: { open: async () => cache },
-        fetch: fetchImpl, URL, Response, AbortController, AbortSignal, crypto: webcrypto, console,
+        fetch: fetchImpl, URL, Response, AbortController, AbortSignal, DOMException, crypto: webcrypto, console,
+        Date: options.Date || Date,
+        navigator: { onLine: false },
         setTimeout: options.setTimeout || setTimeout,
         clearTimeout: options.clearTimeout || clearTimeout
     });
@@ -45,7 +47,12 @@ function loadWorker(fetchImpl = async () => new Response('fresh'), options = {})
         listeners.sync({ tag, waitUntil(promise) { task = promise; } });
         return task;
     }
-    return { dispatch, entries, sync, settled: () => Promise.all(background) };
+    function retry(origin = context.location.origin) {
+        let task;
+        listeners.message({ origin, data: { type: 'RETRY_OFFLINE_SYNC' }, waitUntil(promise) { task = promise; } });
+        return task;
+    }
+    return { dispatch, entries, sync, retry, settled: () => Promise.all(background) };
 }
 
 async function queuedCompletion(owner) {
@@ -130,6 +137,91 @@ test('a late background response cannot update a queue created after switching a
 
     await assert.rejects(worker.sync(), { code: 'superseded' });
     assert.deepEqual(await storage.getMetadata('offline_crud'), replacement);
+});
+
+function retryClock() {
+    let now = 0;
+    return {
+        Date: { now: () => now },
+        advance(ms) { now += ms; },
+        setTimeout(callback, ms) { return setImmediate(() => { now += ms; callback(); }); }
+    };
+}
+
+test('a page message retries a failed upload even when the worker still reports offline', async () => {
+    const { storage, page, snapshot } = await queuedCompletion('14:5');
+    const requests = [];
+    const clock = retryClock();
+    const worker = loadWorker(async (url, options) => {
+        assert.equal(url, '/api/offline/sync');
+        assert.equal(options.headers['X-Koffan-Offline-Owner'], '14:5');
+        requests.push(options.body);
+        if (requests.length === 1) throw new TypeError('Connection lost');
+        const { id, entity, entity_id } = JSON.parse(options.body).operations[0];
+        return Response.json({ snapshot, results: [{ id, entity, entity_id, server_id: entity_id }] });
+    }, { storage, ...clock });
+
+    assert.equal(worker.retry('https://example.com'), undefined);
+    const retry = worker.retry();
+    assert.equal(worker.retry(), retry, 'page messages share the same retry window');
+    await assert.rejects(worker.sync(), /Connection lost/, 'native sync can share the attempt and still receives the failure');
+    await retry;
+
+    assert.equal(clock.Date.now(), 5000);
+    assert.equal(requests.length, 2);
+    assert.equal(requests[0], JSON.stringify({ client_id: page.clientId, operations: page.getPendingOperations() }));
+    assert.equal(requests[1], requests[0]);
+    assert.deepEqual((await storage.getMetadata('offline_crud')).operations, []);
+});
+
+test('a long outage ends the retry window after ten minutes and keeps the unsent operation', async () => {
+    const clock = retryClock();
+    const { storage, page } = await queuedCompletion('shared');
+    const attempts = [];
+    const worker = loadWorker(async () => {
+        attempts.push(clock.Date.now());
+        if (clock.Date.now() === 595_000) worker.retry();
+        return new Response('unavailable', { status: 503 });
+    }, { storage, ...clock });
+
+    await worker.retry();
+    assert.deepEqual(attempts, Array.from({ length: 120 }, (_, i) => i * 5000));
+    assert.equal(clock.Date.now(), 600_000, 'a repeated message does not extend an existing window');
+    assert.deepEqual((await storage.getMetadata('offline_crud')).operations, page.getPendingOperations());
+});
+
+test('an attempt that reaches the queue after the retry window ends sends nothing', async () => {
+    const clock = retryClock();
+    const { storage, page } = await queuedCompletion('shared');
+    let attempts = 0;
+    const worker = loadWorker(async () => {
+        attempts++;
+        return new Response('unavailable', { status: 503 });
+    }, {
+        ...clock,
+        storage: { ...storage, async getQueueLength() { clock.advance(600_000); return 0; } }
+    });
+
+    await worker.retry();
+    assert.equal(attempts, 0);
+    assert.deepEqual((await storage.getMetadata('offline_crud')).operations, page.getPendingOperations());
+});
+
+test('a session or conflict error stops the short retry even with multiple page messages', async () => {
+    const clock = retryClock();
+    const { storage } = await queuedCompletion('shared');
+    let attempts = 0;
+    const worker = loadWorker(async () => {
+        attempts++;
+        return new Response('conflict', { status: 409 });
+    }, { storage, ...clock });
+
+    const retry = worker.retry();
+    worker.retry();
+    await retry;
+    assert.equal(attempts, 1);
+    assert.equal(clock.Date.now(), 0);
+    assert.equal((await storage.getMetadata('offline_crud')).operations.length, 1);
 });
 
 for (const path of ['/api/data', '/api/item/1/version', '/sections/1/items', '/stats', '/lists/1']) {

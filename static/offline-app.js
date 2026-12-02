@@ -139,6 +139,12 @@
                 if (this._crud.pendingCount) await registration.sync?.register(window.OfflineCRUD.backgroundSyncTag);
             } catch (_) { /* The page can still retry on reconnect or resume. */ }
         },
+        requestWorkerSyncRetry() {
+            if (this._legacyMigrationBlocked || this._syncNeedsLogin || !this._crud?.pendingCount) return;
+            try {
+                navigator.serviceWorker?.controller?.postMessage({ type: 'RETRY_OFFLINE_SYNC' });
+            } catch (_) { /* A worker update can interrupt delivery. Other sync triggers still apply. */ }
+        },
         canSyncInForeground() {
             return !this._destroyed && !this._crudPageHidden && navigator.onLine && document.visibilityState !== 'hidden';
         },
@@ -175,6 +181,7 @@
             this._crudVisibility = () => {
                 if (document.visibilityState === 'hidden') {
                     this._pointerDown = false;
+                    this.requestWorkerSyncRetry();
                     this.pauseRealtime();
                 } else {
                     this.resumeRealtime();
@@ -230,6 +237,9 @@
             this._crudLocalMutation = true;
             try {
                 const result = await write();
+                if (!navigator.onLine || this.isOnline === false || document.visibilityState === 'hidden') {
+                    this.requestWorkerSyncRetry();
+                }
                 this.scheduleBackgroundSync();
                 this._mutationRevision = (this._mutationRevision || 0) + 1;
                 this.renderCRUD();

@@ -72,7 +72,7 @@ Open Yuzu online and sign in once so the app and shopping data can be saved on y
 | Products | Add, edit names and notes, change quantities, check/uncheck, mark as uncertain, move (to another section or another list), reorder and delete |
 | Bulk actions | Check/uncheck an entire section, delete purchased products and delete selected sections |
 
-You can create a new list with new sections and products entirely offline. Changes are saved on the device before the view updates and remain available after a page reload or reopening the app. Yuzu sends pending changes when you reconnect or return to the app with a connection. Browsers with Background Sync, such as Chrome for Android, can also send them while the app is in the background. Retrying a request after a lost response does not duplicate the same operation.
+You can create a new list with new sections and products entirely offline. Changes are saved on the device before the view updates and remain available after a page reload or reopening the app. Yuzu sends pending changes when you reconnect or return to the app with a connection. The service worker tries to send pending changes for up to ten minutes while the browser keeps it running. Browsers with Background Sync, such as Chrome for Android, can also schedule background attempts. Retrying a request after a lost response does not duplicate the same operation.
 
 Other shoppers see your offline changes after they reach the server. Changes to different products are combined. For overlapping edits, the last value accepted by the server for each updated field wins. Saving product details sends its name, note and quantity together.
 

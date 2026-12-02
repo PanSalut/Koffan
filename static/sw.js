@@ -8,6 +8,11 @@ const STATIC_CACHE = CACHE_VERSION + '-static';
 const DYNAMIC_CACHE = CACHE_VERSION + '-dynamic';
 const NAVIGATION_TIMEOUT_MS = 5000;
 const SYNC_TIMEOUT_MS = 8000;
+const SYNC_RETRY_WINDOW_MS = 10 * 60 * 1000;
+const SYNC_RETRY_INTERVAL_MS = 5000;
+let offlineSyncAttempt;
+let offlineSyncRetry;
+let retryRequested = false;
 
 // Pattern for list pages
 const LIST_PAGE_PATTERN = /^\/lists\/\d+$/;
@@ -89,24 +94,61 @@ self.addEventListener('sync', (event) => {
     if (event.tag === OfflineCRUD.backgroundSyncTag) event.waitUntil(syncOfflineChanges());
 });
 
-async function syncOfflineChanges() {
+function syncOfflineChanges(deadline = Infinity) {
+    offlineSyncAttempt ||= sendOfflineChanges(deadline).finally(() => { offlineSyncAttempt = null; });
+    return offlineSyncAttempt;
+}
+
+async function sendOfflineChanges(deadline) {
     // Let the page finish migrating the old queue before sending newer edits.
-    if (await offlineStorage.getQueueLength()) return;
+    if (await offlineStorage.getQueueLength()) return false;
 
     const crud = new OfflineCRUD({
         storage: offlineStorage,
-        request: (url, options) => fetch(url, {
-            ...options, credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(SYNC_TIMEOUT_MS)
-        })
+        request: (url, options) => {
+            // A lock or a suspended worker may delay a batch past the retry window.
+            const timeout = Math.min(SYNC_TIMEOUT_MS, deadline - Date.now());
+            if (timeout <= 0) throw new DOMException('The sync retry window has expired', 'TimeoutError');
+            return fetch(url, {
+                ...options, credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(timeout)
+            });
+        }
     });
     try {
         await crud.sync({ background: true });
+        return true;
     } catch (error) {
         // The page can surface these failures and let the user resolve them.
         // Reject transient failures so the browser schedules another attempt.
         if (![400, 401, 403, 409].includes(error.status)) throw error;
+        return false;
     } finally {
         crud.close();
+    }
+}
+
+function requestOfflineSyncRetry() {
+    if (offlineSyncRetry) retryRequested = true;
+    else offlineSyncRetry = retryOfflineSync().finally(() => { offlineSyncRetry = null; });
+    return offlineSyncRetry;
+}
+
+async function retryOfflineSync() {
+    const deadline = Date.now() + SYNC_RETRY_WINDOW_MS;
+    while (Date.now() < deadline) {
+        const joinedAttempt = Boolean(offlineSyncAttempt);
+        retryRequested = false;
+        try {
+            // Check with the server even when the browser still reports offline.
+            if (!await syncOfflineChanges(deadline)) return;
+            // A new edit may arrive after an in-flight attempt read the last batch.
+            if (!joinedAttempt && !retryRequested) return;
+        } catch (error) {
+            if (error.code === 'superseded' || (error.status && error.status < 500 && error.status !== 408)) return;
+            const remaining = deadline - Date.now();
+            if (remaining <= 0) return;
+            await new Promise(resolve => setTimeout(resolve, Math.min(SYNC_RETRY_INTERVAL_MS, remaining)));
+        }
     }
 }
 
@@ -230,6 +272,10 @@ async function networkFirst(request, waitUntil) {
 
 // Listen for messages from the app
 self.addEventListener('message', (event) => {
+    if (event.origin === self.location.origin && event.data?.type === 'RETRY_OFFLINE_SYNC') {
+        event.waitUntil(requestOfflineSyncRetry());
+    }
+
     if (event.data && event.data.type === 'SKIP_WAITING') {
         self.skipWaiting();
     }
