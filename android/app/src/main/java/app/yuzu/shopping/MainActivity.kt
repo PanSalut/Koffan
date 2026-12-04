@@ -2,6 +2,7 @@ package app.yuzu.shopping
 
 import android.app.Activity
 import android.content.Intent
+import android.graphics.Insets
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -36,20 +37,26 @@ class MainActivity : Activity() {
         runOnUiThread { if (changed == origin) notifyPage() }
     }
 
+    @Suppress("DEPRECATION")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         root = FrameLayout(this)
         root.setOnApplyWindowInsetsListener { view, insets ->
             if (Build.VERSION.SDK_INT >= 30) {
-                val avoid = insets.getInsets(WindowInsets.Type.systemBars() or
-                    WindowInsets.Type.displayCutout() or WindowInsets.Type.ime())
+                val handled = WindowInsets.Type.systemBars() or
+                    WindowInsets.Type.displayCutout() or WindowInsets.Type.ime()
+                val avoid = insets.getInsets(handled)
                 view.setPadding(avoid.left, avoid.top, avoid.right, avoid.bottom)
+                // The native container already made room for these areas.
+                // Send zeroes so WebView still receives updates as the keyboard moves.
+                WindowInsets.Builder(insets).setDisplayCutout(null)
+                    .setInsets(handled, Insets.NONE).build()
             } else {
-                @Suppress("DEPRECATION")
                 view.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop,
                     insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
+                val remaining = insets.replaceSystemWindowInsets(0, 0, 0, 0)
+                if (Build.VERSION.SDK_INT >= 28) remaining.consumeDisplayCutout() else remaining
             }
-            insets
         }
         setContentView(root)
         val savedOrigin = getPreferences(MODE_PRIVATE).getString("server", null)
@@ -136,6 +143,11 @@ class MainActivity : Activity() {
         }
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, false)
         web.webChromeClient = WebChromeClient()
+        val compactLayout = assets.open("compact-layout.js").bufferedReader().use { it.readText() }
+        val layoutAtDocumentStart = WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
+        if (layoutAtDocumentStart) {
+            WebViewCompat.addDocumentStartJavaScript(web, compactLayout, setOf(server))
+        }
         WebViewCompat.addWebMessageListener(web, "YuzuAndroid", setOf(server)) { _, message, source, mainFrame, reply ->
             if (!mainFrame || normalizedOrigin(source.toString()) != server) return@addWebMessageListener
             val data = message.data ?: return@addWebMessageListener
@@ -164,6 +176,9 @@ class MainActivity : Activity() {
 
             override fun onPageFinished(view: WebView, url: String) {
                 QueueStore.io.execute { CookieManager.getInstance().flush() }
+                if (!layoutAtDocumentStart && originFromUrl(Uri.parse(url)) == server) {
+                    view.evaluateJavascript(compactLayout, null)
+                }
                 if (Uri.parse(url).path == "/login") view.clearHistory()
                 verifyProtocol(view, url, server)
                 notifyPage()

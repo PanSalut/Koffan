@@ -1,0 +1,12 @@
+<resources>
+    <color name="yuzu_launcher_background">#9AD3EF</color>
+    <color name="yuzu_window_background">#FAFAF9</color>
+
+    <style name="YuzuTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/yuzu_window_background</item>
+        <item name="android:statusBarColor">@color/yuzu_window_background</item>
+        <item name="android:navigationBarColor">@color/yuzu_window_background</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+</resources>
