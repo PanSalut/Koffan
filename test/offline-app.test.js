@@ -10,15 +10,18 @@ function deferred() {
     return { resolve, promise };
 }
 
-function harness() {
+function harness(nativeBridge) {
     const timers = new Map();
     const stored = new Map();
     let timerID = 0;
     const location = { pathname: '/lists/1', search: '', href: '', protocol: 'http:', host: 'localhost' };
+    const listeners = new Map();
     const window = {
+        YuzuAndroid: nativeBridge,
         shoppingList: () => ({ init() {}, destroy() {}, request() {} }),
         homePage: () => ({}),
-        addEventListener() {}, removeEventListener() {}
+        addEventListener(name, callback) { listeners.set(name, callback); },
+        removeEventListener(name) { listeners.delete(name); }
     };
     const document = {
         visibilityState: 'visible', querySelector: () => null,
@@ -39,8 +42,54 @@ function harness() {
     vm.runInContext(fs.readFileSync(require.resolve('../static/offline-app.js'), 'utf8'), context);
     const app = window.shoppingList();
     app.renderCRUD = () => {};
-    return { app, context, timers };
+    return { app, context, timers, listeners };
 }
+
+test('Android records offline mutations in its native queue and reloads a background receipt', async () => {
+    let record;
+    const nativeBridge = {
+        postMessage(raw) {
+            const { id, action, record: update, revision, clientId, owner } = JSON.parse(raw);
+            assert.equal(owner, 'shared');
+            let value = true;
+            if (action === 'read') value = record || null;
+            if (action === 'write') {
+                assert.equal(revision, record?.revision);
+                assert.equal(clientId, record?.client_id);
+                record = update;
+            }
+            this.onmessage({ data: JSON.stringify({ id, value }) });
+        }
+    };
+    const { app, context, listeners } = harness(nativeBridge);
+    context.window.OfflineCRUD = OfflineCRUD;
+    context.document.querySelector = selector => selector.includes('offline-owner') ? { content: 'shared' } : null;
+    context.window.offlineStorage = {
+        async init() {},
+        async getQueuedActions() { return []; }
+    };
+    context.window.offlineBootstrap = {
+        lists: [{ id: 1, name: 'Courses' }], sections: [{ id: 2, list_id: 1 }],
+        items: [{ id: 7, section_id: 2, name: 'Lait', completed: false }]
+    };
+    await app.initCRUD();
+    await app.toggleItem(7);
+    assert.equal(record.operations.length, 1);
+    assert.equal(record.operations[0].values.completed, true);
+
+    record = {
+        ...record, revision: record.revision + 1, operations: [], native_rebase: true,
+        snapshot: {
+            ...record.snapshot, generated_at: 20,
+            items: [{ ...record.snapshot.items[0], completed: true, name: 'Lait entier' }]
+        }
+    };
+    listeners.get('yuzu:native-queue')();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(app._pendingActionCount, 0);
+    assert.equal(app.crudFind('item', 7).name, 'Lait entier');
+    assert.equal(app.crudFind('item', 7).completed, true);
+});
 
 async function modelHarness() {
     const h = harness();

@@ -11,6 +11,45 @@
     // page restored from the offline cache) waits for the stored model instead.
     // Both times come from the server clock, so device clock skew does not matter.
     const MODEL_KEY = 'koffan-offline-model';
+    const nativeBridge = window.YuzuAndroid;
+    const nativeCalls = new Map();
+    let nativeCallID = 0;
+    function nativeCall(action, data = {}) {
+        return new Promise((resolve, reject) => {
+            const id = ++nativeCallID;
+            const timeout = setTimeout(() => {
+                nativeCalls.delete(id);
+                reject(new Error('Android storage did not respond'));
+            }, 10000);
+            nativeCalls.set(id, response => {
+                clearTimeout(timeout);
+                if (response.error) reject(new Error(response.error));
+                else resolve(response.value);
+            });
+            try { nativeBridge.postMessage(JSON.stringify({ id, action, ...data })); }
+            catch (error) {
+                nativeCalls.delete(id);
+                clearTimeout(timeout);
+                reject(error);
+            }
+        });
+    }
+    if (nativeBridge) {
+        window.YuzuAndroidProtocol = 1;
+        nativeBridge.onmessage = event => {
+            const response = JSON.parse(event.data);
+            const complete = nativeCalls.get(response.id);
+            nativeCalls.delete(response.id);
+            complete?.(response);
+        };
+    }
+    function nativeStorage(owner) {
+        const get = () => nativeCall('read', { owner });
+        const compareAndSet = (key, previous, record) => nativeCall('write', {
+            owner, revision: previous?.revision, clientId: previous?.client_id, record
+        });
+        return { getMetadata: get, compareAndSetMetadata: compareAndSet };
+    }
     function rememberModel(crud) {
         try {
             localStorage.setItem(MODEL_KEY, JSON.stringify({ pending: crud.pendingCount, snapshot_at: crud.snapshotTime }));
@@ -34,10 +73,17 @@
                 const early = bootstrapState();
                 if (early) this.renderCRUD(early);
                 await window.offlineStorage.init();
+                const owner = document.querySelector('meta[name="koffan-offline-owner"]')?.content;
+                this._nativeSync = Boolean(nativeBridge && owner);
+                if (this._nativeSync) {
+                    await nativeCall('open', { owner });
+                    this._nativeQueueChanged = () => this.reloadNativeQueue().catch(error => this.crudReportError(error));
+                    window.addEventListener('yuzu:native-queue', this._nativeQueueChanged);
+                }
                 this._crud = new window.OfflineCRUD({
-                    storage: window.offlineStorage,
+                    storage: this._nativeSync ? nativeStorage(owner) : window.offlineStorage,
                     request: (url, options) => this.request(url, options),
-                    owner: document.querySelector('meta[name="koffan-offline-owner"]')?.content,
+                    owner,
                     onChange: () => {
                         this._pendingActionCount = this._crud.pendingCount;
                         rememberModel(this._crud);
@@ -56,6 +102,7 @@
                 this.offlineStorageReady = true;
                 this._pendingActionCount = this._crud.pendingCount;
                 this.renderCRUD();
+                if (this._nativeSync) await this.reloadNativeQueue();
                 this._crudOnline = () => {
                     this.isOnline = true;
                     this._syncNeedsLogin = false;
@@ -78,6 +125,19 @@
             })();
             return this._crudInit;
         },
+        async reloadNativeQueue() {
+            if (!this._crudReady || this._destroyed) return;
+            await this._crud.reload();
+            const failure = this._crud.nativeError;
+            if (failure) {
+                this.crudReportError(failure);
+            } else {
+                this.crudError = '';
+                this._crudConflict = null;
+                this._syncNeedsLogin = false;
+            }
+            this.renderCRUD();
+        },
         crudReportError(error) {
             if (!error.status || error.status >= 500) {
                 this.isOnline = false;
@@ -93,6 +153,7 @@
             this.crudError = '';
             this._crudConflict = null;
             this._syncNeedsLogin = false;
+            if (this._nativeSync) await nativeCall('retry', { owner: this._crud.owner });
             this.fullRefresh();
         },
         async crudRetry() {
@@ -101,6 +162,7 @@
             }
             this._syncNeedsLogin = false;
             this.crudError = '';
+            if (this._nativeSync) await nativeCall('retry', { owner: this._crud.owner });
             this.scheduleBackgroundSync();
             return this.fullRefresh();
         },
@@ -109,7 +171,13 @@
             if (this._crudRefresh) return this._crudRefresh;
             this._crudRefresh = (async () => {
                 try {
-                    await this._crud.sync();
+                    if (this._nativeSync) {
+                        await this.reloadNativeQueue();
+                        if (this._crud.nativeError || this._crud.pendingCount) return;
+                        await this._crud.refresh();
+                    } else {
+                        await this._crud.sync();
+                    }
                     this.isOnline = true;
                     this._crudRefreshFailed = false;
                     this._crudSyncedOnce = true;
@@ -133,6 +201,7 @@
         },
         hasPendingChanges() { return !!this._crud?.pendingCount || this._queueWrites > 0; },
         async scheduleBackgroundSync() {
+            if (this._nativeSync) return; // A durable native write schedules its own upload.
             if (this._legacyMigrationBlocked || !this._crud.pendingCount || !navigator.serviceWorker) return;
             try {
                 const registration = await navigator.serviceWorker.ready;
@@ -140,6 +209,7 @@
             } catch (_) { /* The page can still retry on reconnect or resume. */ }
         },
         requestWorkerSyncRetry() {
+            if (this._nativeSync) return;
             if (this._legacyMigrationBlocked || this._syncNeedsLogin || !this._crud?.pendingCount) return;
             try {
                 navigator.serviceWorker?.controller?.postMessage({ type: 'RETRY_OFFLINE_SYNC' });
@@ -211,6 +281,7 @@
         resumeRealtime() {
             if (!this.canSyncInForeground()) return;
             this._syncNeedsLogin = false;
+            if (this._nativeSync) this._nativeQueueChanged();
             this._realtime.start();
             this.requestRealtimeRefresh();
             this.scheduleSyncRetry();
@@ -219,6 +290,7 @@
             this._destroyed = true;
             this.pauseRealtime();
             this._crud?.close?.();
+            if (this._nativeQueueChanged) window.removeEventListener('yuzu:native-queue', this._nativeQueueChanged);
             document.removeEventListener('visibilitychange', this._crudVisibility);
             window.removeEventListener('pageshow', this._crudPageShow);
             window.removeEventListener('pagehide', this._crudPageHide);

@@ -168,7 +168,7 @@
 
     class OfflineCRUD {
         constructor({ storage, request, owner, onChange, onError, lockPatience }) {
-            if (!storage?.getMetadata || !storage?.setMetadata || typeof request !== 'function') throw error('Offline storage and a request function are required');
+            if (!storage?.getMetadata || (!storage.setMetadata && !storage.compareAndSetMetadata) || typeof request !== 'function') throw error('Offline storage and a request function are required');
             this.storage = storage;
             this.request = request;
             this.owner = owner;
@@ -196,6 +196,7 @@
         get clientId() { return this._record?.client_id || null; }
         // Server generation time of the snapshot the model is based on (0 if unknown).
         get snapshotTime() { return this._record?.snapshot?.generated_at || 0; }
+        get nativeError() { return this._record?.native_error; }
         getState() { return clone(this._record?.state || emptyState()); }
         getPendingOperations() { return clone(this._record?.operations || []); }
         resolveID(entity, id) {
@@ -263,6 +264,10 @@
                     }
                     const bindOwner = this.owner && !record.owner;
                     if (bindOwner) record.owner = this.owner;
+                    if (record.native_rebase) {
+                        rebase(record);
+                        delete record.native_rebase;
+                    }
                     const result = await change(record) || {};
                     const changed = !stored || bindOwner || result.save !== false;
                     if (changed) {
@@ -295,6 +300,11 @@
             }
             await this._initPromise;
             return this;
+        }
+
+        async reload() {
+            await this.init();
+            return this._transact(() => ({ save: false }));
         }
 
         async seed(snapshot) {
@@ -429,6 +439,7 @@
         async _refresh(fence) {
             const snapshot = normalizeSnapshot(await this._json('/api/offline/snapshot', { method: 'GET', cache: 'no-store' }));
             await this._fenced(fence, record => {
+                if (snapshot.generated_at < (record.snapshot.generated_at || 0)) return { save: false };
                 rebase(record, snapshot);
                 record.initialized = true;
             });
