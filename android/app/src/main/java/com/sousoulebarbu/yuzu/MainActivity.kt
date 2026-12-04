@@ -1,4 +1,4 @@
-package app.yuzu.shopping
+package com.sousoulebarbu.yuzu
 
 import android.app.Activity
 import android.content.Intent
@@ -6,10 +6,11 @@ import android.graphics.Insets
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.view.WindowInsets
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
@@ -60,7 +61,9 @@ class MainActivity : Activity() {
         }
         setContentView(root)
         val savedOrigin = getPreferences(MODE_PRIVATE).getString("server", null)
-        if (savedOrigin == null) showSetup() else open(savedOrigin, savedInstanceState)
+        val serverDraft = savedInstanceState?.getString(SERVER_DRAFT)
+        if (serverDraft != null || savedOrigin == null) showSetup(serverDraft.orEmpty())
+        else open(savedOrigin, savedInstanceState)
     }
 
     override fun onStart() {
@@ -86,6 +89,11 @@ class MainActivity : Activity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         browser?.saveState(outState)
+        if (screen?.id == R.id.server_setup_screen) {
+            screen?.findViewById<EditText>(R.id.server_address)?.let {
+                outState.putString(SERVER_DRAFT, it.text.toString())
+            }
+        }
         super.onSaveInstanceState(outState)
     }
 
@@ -102,24 +110,36 @@ class MainActivity : Activity() {
 
     private fun showSetup(previous: String = "") {
         closeBrowser()
-        val address = EditText(this).apply {
-            hint = "https://yuzu.example.org"
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
-            setSingleLine()
-            setText(previous)
-        }
-        showScreen("Connecter Yuzu", "Saisissez l’adresse HTTPS de votre serveur Yuzu.") {
-            addView(address)
-            button("Ouvrir Yuzu") {
-                val server = normalizedOrigin(address.text.toString())
-                if (server == null) {
-                    address.error = "Saisissez une adresse HTTPS sans chemin."
-                } else {
-                    getPreferences(MODE_PRIVATE).edit().putString("server", server).apply()
-                    open(server)
-                }
+        val setup = layoutInflater.inflate(R.layout.server_setup, root, false)
+        val panel = setup.findViewById<View>(R.id.server_setup_panel)
+        val address = setup.findViewById<EditText>(R.id.server_address)
+        val openButton = setup.findViewById<Button>(R.id.open_yuzu)
+        val maxWidth = resources.getDimensionPixelSize(R.dimen.server_setup_max_width)
+        setup.addOnLayoutChangeListener { view, left, _, right, _, _, _, _, _ ->
+            val available = right - left - view.paddingLeft - view.paddingRight
+            val width = minOf(available, maxWidth)
+            if (width > 0 && panel.layoutParams.width != width) {
+                panel.layoutParams = panel.layoutParams.apply { this.width = width }
             }
         }
+        address.setText(previous)
+        openButton.setOnClickListener {
+            val server = normalizedOrigin(address.text.toString())
+            if (server == null) {
+                address.requestFocus()
+                address.error = getString(R.string.server_setup_invalid_address)
+                return@setOnClickListener
+            }
+            getSystemService(InputMethodManager::class.java)
+                ?.hideSoftInputFromWindow(address.windowToken, 0)
+            getPreferences(MODE_PRIVATE).edit().putString("server", server).apply()
+            open(server)
+        }
+        address.setOnEditorActionListener { _, action, _ ->
+            if (action == EditorInfo.IME_ACTION_GO) openButton.performClick() else false
+        }
+        showPanel(setup)
+        panel.requestFocus()
     }
 
     private fun open(server: String, savedState: Bundle? = null) {
@@ -270,7 +290,6 @@ class MainActivity : Activity() {
     }
 
     private fun showScreen(title: String, message: String, content: LinearLayout.() -> Unit) {
-        hideScreen()
         val padding = (24 * resources.displayMetrics.density).toInt()
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -288,6 +307,11 @@ class MainActivity : Activity() {
             })
             content()
         }
+        showPanel(panel)
+    }
+
+    private fun showPanel(panel: View) {
+        hideScreen()
         screen = panel
         root.addView(panel, FrameLayout.LayoutParams(-1, -1))
     }
@@ -300,6 +324,7 @@ class MainActivity : Activity() {
     }
 
     companion object {
+        private const val SERVER_DRAFT = "serverDraft"
         private val OWNER = Regex("[0-9]+:[0-9]+")
 
         private fun normalizedOrigin(value: String): String? {

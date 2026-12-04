@@ -1,0 +1,16 @@
+<resources>
+    <color name="yuzu_setup_wash">#F0F9FD</color>
+    <color name="yuzu_setup_ink">#102B39</color>
+    <color name="yuzu_setup_secondary">#57534E</color>
+    <color name="yuzu_setup_border">#E7E5E4</color>
+    <color name="yuzu_setup_focus">#28759B</color>
+    <color name="yuzu_setup_ripple">#29102B39</color>
+    <dimen name="server_setup_max_width">420dp</dimen>
+
+    <string name="server_setup_title">Connecter Yuzu</string>
+    <string name="server_setup_description">Renseignez l’adresse de votre serveur pour retrouver vos listes de courses.</string>
+    <string name="server_setup_address_label">Adresse du serveur</string>
+    <string name="server_setup_address_hint" translatable="false">https://yuzu.example.org</string>
+    <string name="server_setup_open">Ouvrir Yuzu</string>
+    <string name="server_setup_invalid_address">Saisissez une adresse HTTPS sans chemin.</string>
+</resources>

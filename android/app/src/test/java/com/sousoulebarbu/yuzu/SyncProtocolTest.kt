@@ -1,4 +1,4 @@
-package app.yuzu.shopping
+package com.sousoulebarbu.yuzu
 
 import org.json.JSONArray
 import org.json.JSONObject

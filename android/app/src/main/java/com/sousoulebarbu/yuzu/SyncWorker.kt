@@ -1,4 +1,4 @@
-package app.yuzu.shopping
+package com.sousoulebarbu.yuzu
 
 import android.content.Context
 import android.webkit.CookieManager
