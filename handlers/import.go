@@ -770,8 +770,9 @@ func importCSV(c *fiber.Ctx, data []byte, conflictResolution, copySuffix, delimi
 						deletedWebhooks = append(deletedWebhooks, replacementWebhooks[existingID]...)
 					}
 				case "copy":
+					// Rename only the created list. listKey stays the CSV
+					// name so later rows of the same list find this copy.
 					listName = findUniqueName(listName, copySuffix, existingNames)
-					listKey = strings.ToLower(listName)
 				}
 			}
 
