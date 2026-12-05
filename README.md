@@ -47,7 +47,6 @@ The app works in any browser on both mobile and desktop. Just one password to lo
 - **Multiple lists** - Create separate lists for different stores or purposes, with custom icons
 - **Accounts and workspaces (optional)** - Personal logins and separate lists for several households on one server ([details](#accounts-and-workspaces-optional))
 - **PWA** - Install on your phone like a native app
-- **Android** - [Build the Android app](android/README.md) to use the Yuzu web interface with native background synchronization
 - **Offline mode** - Create, edit and delete lists, sections and products without internet, with automatic synchronization when the connection returns
 - **Auto-completion** - Fuzzy search suggestions from your history, remembers sections
 - Organize products into sections (e.g., Dairy, Vegetables, Cleaning)

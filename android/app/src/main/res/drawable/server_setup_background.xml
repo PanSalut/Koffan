@@ -1,8 +1,0 @@
-<shape xmlns:android="http://schemas.android.com/apk/res/android">
-    <gradient
-        android:angle="270"
-        android:startColor="@color/yuzu_window_background"
-        android:centerColor="@color/yuzu_setup_wash"
-        android:centerY="0.35"
-        android:endColor="@color/yuzu_window_background" />
-</shape>
