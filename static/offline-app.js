@@ -167,7 +167,7 @@
             return this.fullRefresh();
         },
         async fullRefresh() {
-            if (this._destroyed || !this._crudReady || !navigator.onLine || this._syncNeedsLogin || this._legacyMigrationBlocked) return;
+            if (this._destroyed || this._crudPageHidden || !this._crudReady || !navigator.onLine || this._syncNeedsLogin || this._legacyMigrationBlocked) return;
             if (this._crudRefresh) return this._crudRefresh;
             this._crudRefresh = (async () => {
                 try {
@@ -254,14 +254,17 @@
                     this.requestWorkerSyncRetry();
                     this.pauseRealtime();
                 } else {
+                    this._crudPageHidden = false;
                     this.resumeRealtime();
                 }
             };
             this._crudPageShow = event => {
+                if (document.visibilityState === 'hidden') return;
                 this._crudPageHidden = false;
                 if (event.persisted) this.resumeRealtime();
             };
             this._crudPageHide = () => {
+                // Firefox can fire pagehide before it updates visibilityState.
                 this._crudPageHidden = true;
                 this.pauseRealtime();
             };
@@ -741,13 +744,19 @@
             },
             async crudAddItem(sectionId,name,description='',quantity=0) {
                 await this.initCRUD();
+                const parsedQuantity = Number(quantity);
+                const normalizedQuantity = Number.isSafeInteger(parsedQuantity) && parsedQuantity > 0 ? parsedQuantity : 0;
                 const state = this.crudState();
                 const existing = state.items.find(item => item.section_id === Number(sectionId) && item.name.replace(/[A-Z]/g,c=>c.toLowerCase()) === name.replace(/[A-Z]/g,c=>c.toLowerCase()));
                 if (existing) {
-                    if (existing.completed) await this.crudMutate('item','update',existing.id,{completed:false});
+                    if (existing.completed) {
+                        const values = { completed: false };
+                        if (normalizedQuantity > 0) values.quantity = normalizedQuantity;
+                        await this.crudMutate('item','update',existing.id,values);
+                    }
                     return;
                 }
-                return this.crudMutate('item','create',undefined,{section_id:Number(sectionId),name,description,quantity:Number(quantity)||0});
+                return this.crudMutate('item','create',undefined,{section_id:Number(sectionId),name,description,quantity:normalizedQuantity});
             },
             async submitAddItemForm(form) {
                 const values = Object.fromEntries(new FormData(form));

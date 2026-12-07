@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"log"
+	"math"
 	"net/url"
 	"os"
 	"shopping-list/db"
@@ -17,12 +18,55 @@ import (
 )
 
 const (
-	SessionCookieName = "session"
-	SessionDuration   = 7 * 24 * time.Hour // 7 days
+	SessionCookieName      = "session"
+	DefaultSessionDuration = 7 * 24 * time.Hour // 7 days
 )
 
 // DefaultPassword is used when APP_PASSWORD is unset (development only).
 const DefaultPassword = "shopping123"
+
+func getSessionDuration() time.Duration {
+	duration := os.Getenv("SESSION_DURATION")
+	if duration == "" {
+		return DefaultSessionDuration
+	}
+	d, err := parseSessionDuration(duration)
+	if err != nil {
+		log.Printf("Invalid SESSION_DURATION %q (%v), using the default of 7 days", duration, err)
+		return DefaultSessionDuration
+	}
+	return d
+}
+
+// parseSessionDuration accepts Go durations plus a whole-day "d" suffix.
+// Zero or negative values would expire every session at once, so they are rejected.
+func parseSessionDuration(value string) (time.Duration, error) {
+	var d time.Duration
+	if strings.HasSuffix(value, "d") {
+		days, err := strconv.Atoi(strings.TrimSuffix(value, "d"))
+		if err != nil {
+			return 0, err
+		}
+		// Checked before multiplying: a large negative count would wrap around
+		// into a positive lifetime of centuries.
+		if days <= 0 {
+			return 0, errors.New("must be greater than zero")
+		}
+		if days > int(math.MaxInt64/int64(24*time.Hour)) {
+			return 0, errors.New("too many days")
+		}
+		d = time.Duration(days) * 24 * time.Hour
+	} else {
+		var err error
+		if d, err = time.ParseDuration(value); err != nil {
+			return 0, err
+		}
+	}
+	if d <= 0 {
+		return 0, errors.New("must be greater than zero")
+	}
+	return d, nil
+}
 
 func getAppPassword() string {
 	pass := os.Getenv("APP_PASSWORD")
@@ -118,25 +162,25 @@ func Login(c *fiber.Ctx) error {
 
 	// Create session
 	sessionID := generateSessionID()
-	expiresAt := time.Now().Add(SessionDuration).Unix()
+	expiresAt := time.Now().Add(getSessionDuration())
 
 	var err error
 	if user != nil {
 		workspaceID, _ := db.ResolveSessionWorkspace(user.ID, 0)
-		err = db.CreateUserSession(sessionID, expiresAt, user.ID, workspaceID)
+		err = db.CreateUserSession(sessionID, expiresAt.Unix(), user.ID, workspaceID)
 	} else {
-		err = db.CreateSession(sessionID, expiresAt)
+		err = db.CreateSession(sessionID, expiresAt.Unix())
 	}
 	if err != nil {
 		return sendError(c, 500, "error.session_failed")
 	}
-	log.Printf("[AUTH] New session created: %s... (expires: %d)", sessionIDPrefix(sessionID), expiresAt)
+	log.Printf("[AUTH] New session created: %s... (expires: %d)", sessionIDPrefix(sessionID), expiresAt.Unix())
 
 	// Set cookie
 	c.Cookie(&fiber.Cookie{
 		Name:     SessionCookieName,
 		Value:    sessionID,
-		Expires:  time.Now().Add(SessionDuration),
+		Expires:  expiresAt,
 		HTTPOnly: true,
 		Secure:   isSecureConnection(c),
 		SameSite: "Lax",

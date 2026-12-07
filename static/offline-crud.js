@@ -317,7 +317,8 @@
                     // copy; pending operations are replayed on top, as after a refresh.
                     const empty = !record.initialized && !record.operations.length;
                     const newer = normalized.generated_at > (record.snapshot.generated_at || 0);
-                    if (!empty && !newer) return { save: false, value: false };
+                    // A fresh snapshot may already include a batch whose response was lost.
+                    if (record.sent_ids?.length || (!empty && !newer)) return { save: false, value: false };
                     rebase(record, normalized);
                     record.initialized = true;
                     return { value: true };
@@ -439,7 +440,7 @@
         async _refresh(fence) {
             const snapshot = normalizeSnapshot(await this._json('/api/offline/snapshot', { method: 'GET', cache: 'no-store' }));
             await this._fenced(fence, record => {
-                if (snapshot.generated_at < (record.snapshot.generated_at || 0)) return { save: false };
+                if (record.sent_ids?.length || snapshot.generated_at < (record.snapshot.generated_at || 0)) return { save: false };
                 rebase(record, snapshot);
                 record.initialized = true;
             });
@@ -477,12 +478,13 @@
                                 return { save: false, value: null };
                             }
                             const sent = new Set(record.sent_ids);
+                            const newlySent = new Set();
                             for (const operation of operations) {
-                                sent.add(operation.id);
+                                if (!sent.has(operation.id)) newlySent.add(operation.id);
                                 if (record.undo_deadlines) delete record.undo_deadlines[operation.id];
                             }
-                            record.sent_ids = [...sent];
-                            return { value: { owner: record.owner, body: { client_id: record.client_id, operations: clone(operations) } } };
+                            record.sent_ids = [...sent, ...newlySent];
+                            return { value: { owner: record.owner, newlySent, body: { client_id: record.client_id, operations: clone(operations) } } };
                         });
                         if (!batch) {
                             if (!background && !synced) await this._refresh(fence);
@@ -490,9 +492,20 @@
                         }
                         const headers = { 'Content-Type': 'application/json' };
                         if (batch.owner) headers['X-Koffan-Offline-Owner'] = batch.owner;
-                        const reply = await this._json('/api/offline/sync', {
-                            method: 'POST', headers, body: JSON.stringify(batch.body)
-                        });
+                        let reply;
+                        try {
+                            reply = await this._json('/api/offline/sync', {
+                                method: 'POST', headers, body: JSON.stringify(batch.body)
+                            });
+                        } catch (cause) {
+                            // A rejection settles this attempt only. Earlier sends may have committed.
+                            if (cause?.status >= 400 && cause.status < 500 && batch.newlySent.size) {
+                                await this._fenced(fence, record => {
+                                    record.sent_ids = record.sent_ids.filter(id => !batch.newlySent.has(id));
+                                });
+                            }
+                            throw cause;
+                        }
                         const snapshot = normalizeSnapshot(reply.snapshot);
                         if (!Array.isArray(reply.results) || !reply.results.length) throw error('Synchronization did not acknowledge any operations', 'protocol');
                         const sent = new Map(batch.body.operations.map(operation => [operation.id, operation]));

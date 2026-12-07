@@ -774,6 +774,7 @@ function shoppingList() {
         },
 
         async fullRefresh() {
+            if (this._pageHidden) return;
             if (this._fullRefreshPromise) return this._fullRefreshPromise;
             this._fullRefreshPromise = (async () => {
                 this._fullRefreshInProgress = true;
@@ -833,12 +834,21 @@ function shoppingList() {
                     this._realtime?.pause();
                     return;
                 }
+                this._pageHidden = false;
                 this._syncNeedsLogin = false;
                 this.connect();
                 this.fullRefresh();
             };
-            this._onPageShow = () => { this.connect(); this.fullRefresh(); };
-            this._onPageHide = () => this._realtime?.pause();
+            this._onPageShow = () => {
+                if (document.visibilityState === 'hidden') return;
+                this._pageHidden = false;
+                this.connect();
+                this.fullRefresh();
+            };
+            this._onPageHide = () => {
+                this._pageHidden = true;
+                this._realtime?.pause();
+            };
             document.addEventListener('visibilitychange', this._onVisibility);
             window.addEventListener('pageshow', this._onPageShow);
             window.addEventListener('pagehide', this._onPageHide);
@@ -846,7 +856,7 @@ function shoppingList() {
         },
 
         connect() {
-            if (!navigator.onLine || document.visibilityState === 'hidden') return;
+            if (!navigator.onLine || document.visibilityState === 'hidden' || this._pageHidden) return;
             if (!this._realtime) {
                 this._realtime = new window.YuzuRealtime({
                     url: () => `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}/ws`,
@@ -859,7 +869,7 @@ function shoppingList() {
                     },
                     onDisconnected: () => {
                         this.connected = false;
-                        if (!this._destroyed && navigator.onLine && document.visibilityState !== 'hidden') this.fullRefresh();
+                        if (!this._destroyed && this._realtime?.enabled && !this._pageHidden && navigator.onLine && document.visibilityState !== 'hidden') this.fullRefresh();
                     },
                     onMessage: data => this.handleMessage(data)
                 });

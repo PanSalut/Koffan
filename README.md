@@ -167,6 +167,7 @@ Yuzu listens on port `8080` inside both containers. `docker-compose.local.yaml` 
 | `APP_ENV` | `production` (Docker) / development mode (local) | `production` disables template reloading. The session cookie uses `Secure` on HTTPS requests, including when a reverse proxy sets `X-Forwarded-Proto: https`. |
 | `APP_PASSWORD` | `shopping123` | Shared login password; with `MULTI_USER`, the password of the first administrator |
 | `DISABLE_AUTH` | `false` | Set to `true` to disable authentication (for reverse proxy setups) |
+| `SESSION_DURATION` | `7d` | Lifetime of new login sessions, for example `30m`, `12h`, or `7d`. Invalid or non-positive values use the default. |
 | `PORT` | `8080` (Docker) / `3000` (local) | Server port |
 | `HTTP_READ_BUFFER_SIZE` | `16384` | Max size in bytes for request headers (raise if you see HTTP 431 behind an SSO proxy) |
 | `DB_PATH` | `/data/shopping.db` (Docker) / `./shopping.db` (local) | Database file path |

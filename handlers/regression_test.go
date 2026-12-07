@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"path/filepath"
 	"shopping-list/db"
+	"sort"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -383,5 +384,63 @@ func TestConcurrentWebSocketBroadcastsUseSingleWriter(t *testing.T) {
 
 	if detector.concurrent.Load() {
 		t.Fatal("websocket writes overlapped")
+	}
+}
+
+func TestCSVImportCopyKeepsRowsOfOneListTogether(t *testing.T) {
+	initTestDatabase(t)
+	if _, err := db.CreateList(db.DefaultWorkspaceID, "Weekly", "cart"); err != nil {
+		t.Fatalf("create existing list: %v", err)
+	}
+	app := fiber.New()
+	app.Post("/import", ImportData)
+
+	csvImport := "list_name,list_icon,section_name,item_name,item_description,item_completed,item_uncertain,item_quantity\n" +
+		"Weekly,cart,General,Milk,,false,false,1\n" +
+		"Weekly (copy),cart,General,Eggs,,false,false,1\n" +
+		"Weekly,cart,General,Bread,,false,false,1\n"
+	resp := postImportFileWithResolution(t, app, "copy.csv", csvImport, "copy")
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(resp.Body)
+		t.Fatalf("CSV import status = %d, body = %s", resp.StatusCode, body)
+	}
+
+	lists, err := db.GetAllLists(db.DefaultWorkspaceID)
+	if err != nil {
+		t.Fatalf("read lists after import: %v", err)
+	}
+	itemsByList := map[string][]string{}
+	for _, list := range lists {
+		sections, err := db.GetSectionsByList(list.ID)
+		if err != nil {
+			t.Fatalf("read sections of %q: %v", list.Name, err)
+		}
+		names := []string{}
+		for _, section := range sections {
+			for _, item := range section.Items {
+				names = append(names, item.Name)
+			}
+		}
+		itemsByList[list.Name] = names
+	}
+
+	want := map[string]string{
+		"Weekly":               "",
+		"Weekly (copy)":        "Bread,Milk",
+		"Weekly (copy) (copy)": "Eggs",
+	}
+	if len(itemsByList) != len(want) {
+		t.Fatalf("lists after import = %v, want %v", itemsByList, want)
+	}
+	for name, wantItems := range want {
+		got, ok := itemsByList[name]
+		if !ok {
+			t.Fatalf("missing list %q, lists = %v", name, itemsByList)
+		}
+		sort.Strings(got)
+		if strings.Join(got, ",") != wantItems {
+			t.Fatalf("items of %q = %v, want %s", name, got, wantItems)
+		}
 	}
 }

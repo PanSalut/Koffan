@@ -60,6 +60,35 @@ function loadApp({ elements = {}, actions = [], sections = [], querySelector = (
     return { app, queued, cleared, timers, context, listeners };
 }
 
+test('the fallback page stays paused when Firefox restores it in the background', async () => {
+    const { app, context, listeners } = loadApp();
+    let syncs = 0;
+    app.processOfflineQueue = async () => { syncs++; };
+    app.hasPendingChanges = () => true;
+    context.window.YuzuRealtime = class {
+        constructor(options) { this.options = options; }
+        start() { this.enabled = true; }
+        reconnect() { this.enabled = true; }
+        pause() { this.enabled = false; this.options.onDisconnected(); }
+    };
+    app.initWebSocket();
+    app._onPageHide();
+    assert.equal(syncs, 0, 'pausing while still visible must not start a sync');
+    await app.fullRefresh();
+    assert.equal(syncs, 0);
+
+    context.document.visibilityState = 'hidden';
+    app._onPageShow();
+    assert.equal(app._realtime.enabled, false);
+    assert.equal(syncs, 0);
+
+    context.document.visibilityState = 'visible';
+    listeners.get('visibilitychange')();
+    await app._fullRefreshPromise;
+    assert.equal(app._realtime.enabled, true);
+    assert.equal(syncs, 1);
+});
+
 test('startup opens the last list by default and respects a saved opt-out', async () => {
     const { context } = loadApp();
     const preferences = new Map([['lastOpenedListId', '7']]);

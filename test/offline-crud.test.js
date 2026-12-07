@@ -181,20 +181,45 @@ test('item moves, quantity, uncertainty and section sort edits persist through r
 test('lost acknowledgement retries the same client, UUIDs and exact operation payload after reload', async () => {
     const requests = [];
     const storage = storageFixture();
+    const updated = { ...base(), generated_at: 2000 };
+    updated.items.push({ id: 8, section_id: 2, name: 'Bread' });
     const request = async (_url, options) => {
-        const body = JSON.parse(options.body);
-        requests.push(body);
+        if (options.method === 'GET') return ok(updated);
+        requests.push(options.body);
         if (requests.length === 1) throw new TypeError('Response lost after server commit');
-        return ack(body, base(), { '-1': 8 });
+        return ack(JSON.parse(options.body), updated, { '-1': 8 });
     };
-    const { client } = await model({ storage, request });
+    const { client } = await model({ storage, request, snapshot: { ...base(), generated_at: 1000 } });
     await client.mutate({ entity: 'item', action: 'create', values: { name: 'Bread', section_id: 2 } });
     await assert.rejects(client.sync(), /Response lost/);
     const reloaded = new OfflineCRUD({ storage, request });
     await reloaded.init();
+    const breadIDs = () => reloaded.getState().items.filter(item => item.name === 'Bread').map(item => item.id);
+    assert.equal(await reloaded.seed(updated), false);
+    assert.deepEqual(breadIDs(), [-1]);
+    await reloaded.refresh();
+    assert.deepEqual(breadIDs(), [-1]);
     await reloaded.sync();
-    assert.deepEqual(requests[1], requests[0]);
+    assert.equal(requests[1], requests[0]);
+    assert.deepEqual(breadIDs(), [8]);
     assert.equal(reloaded.pendingCount, 0);
+});
+
+test('a rejected batch clears only the send markers added for that attempt', async () => {
+    let attempts = 0;
+    const { client, storage } = await model({ request: async () => {
+        if (++attempts === 1) throw new TypeError('Connection lost');
+        return { ok: false, status: 409, json: async () => ({ error: 'Conflict' }) };
+    } });
+    await client.mutate({ entity: 'item', action: 'update', entity_id: 3, values: { quantity: 2 } });
+    await assert.rejects(client.sync(), /Connection lost/);
+    const [previouslySent] = storage.read().sent_ids;
+    assert.ok(previouslySent);
+    await client.mutate({ entity: 'item', action: 'create', values: { name: 'Bread', section_id: 2 } });
+    const pending = client.getPendingOperations();
+    await assert.rejects(client.sync(), { status: 409 });
+    assert.deepEqual(storage.read().sent_ids, [previouslySent]);
+    assert.deepEqual(client.getPendingOperations(), pending);
 });
 
 test('a tap can persist during a blocked network request and is replayed after its acknowledgement', async () => {

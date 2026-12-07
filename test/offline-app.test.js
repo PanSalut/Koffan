@@ -109,6 +109,17 @@ async function modelHarness() {
     return h;
 }
 
+test('adding a completed item reactivates it with a positive quantity or retains its quantity', async () => {
+    const { app } = await modelHarness();
+    for (const [quantity, expected] of [['4', 4], ['0', 4], [undefined, 4]]) {
+        await app.crudMutate('item', 'update', 7, { completed: true });
+        await app.crudAddItem(2, 'Milk', '', quantity);
+        assert.equal(app.crudState().items.length, 1);
+        assert.equal(app.crudFind('item', 7).completed, false);
+        assert.equal(app.crudFind('item', 7).quantity, expected);
+    }
+});
+
 test('checking an item offline starts both background sync paths after the local write commits', async () => {
     const { app, context } = await modelHarness();
     const saved = deferred();
@@ -406,16 +417,19 @@ test('the realtime connection and fallback pause in the background and catch up 
     app.initWebSocket();
     const refreshing = app.fullRefresh();
 
+    app._crudPageHide();
+    assert.equal(context.document.visibilityState, 'visible');
+    assert.equal(await app.fullRefresh(), undefined, 'pagehide blocks refresh before visibility changes');
     context.document.visibilityState = 'hidden';
     app._crudVisibility();
     assert.equal(app._realtime.running, false);
     assert.equal(timers.size, 0);
-    app._crudPageHide();
+    app._crudPageShow({ persisted: true });
+    assert.equal(app._realtime.running, false, 'a page restored in the background stays paused');
+    assert.equal(await app.fullRefresh(), undefined);
+
     context.document.visibilityState = 'visible';
     app._crudVisibility();
-    assert.equal(app._realtime.running, false, 'a cached page waits for pageshow');
-
-    app._crudPageShow({ persisted: true });
     assert.equal(app._realtime.running, true);
     first.resolve();
     await refreshing;
