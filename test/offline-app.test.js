@@ -109,6 +109,32 @@ async function modelHarness() {
     return h;
 }
 
+test('new items use the placement saved for this workspace, including offline', async () => {
+    const { app, context } = await modelHarness();
+    let owner = '1:2';
+    context.document.querySelector = selector => selector.includes('offline-owner') ? { content: owner } : null;
+
+    assert.equal(app.getNewItemPosition(), 'bottom');
+    await app.crudAddItem(2, 'Bread');
+    app.setNewItemPosition('top');
+    assert.equal(context.window.homePage().getNewItemPosition(), 'top');
+    await app.crudAddItem(2, 'Eggs');
+
+    const names = app.crudState().items.sort((a, b) => a.sort_order - b.sort_order).map(item => item.name);
+    assert.deepEqual(names, ['Eggs', 'Milk', 'Bread']);
+    const [bottom, top] = app._crud.getPendingOperations();
+    assert.equal(bottom.prepend, undefined);
+    assert.equal(top.prepend, true);
+    assert.equal(bottom.values.sort_order, undefined);
+    assert.equal(top.values.sort_order, undefined);
+
+    owner = '1:3';
+    assert.equal(app.getNewItemPosition(), 'bottom');
+    app.setNewItemPosition('bottom');
+    owner = '1:2';
+    assert.equal(app.getNewItemPosition(), 'top');
+});
+
 test('adding a completed item reactivates it with a positive quantity or retains its quantity', async () => {
     const { app } = await modelHarness();
     for (const [quantity, expected] of [['4', 4], ['0', 4], [undefined, 4]]) {

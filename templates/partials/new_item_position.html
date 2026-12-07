@@ -1,0 +1,17 @@
+{{define "partials/new_item_position"}}
+<fieldset class="mb-6" x-data="{ position: getNewItemPosition() }">
+    <legend class="block text-sm font-medium text-stone-600 dark:text-stone-400 mb-2" x-text="t('settings.new_item_position')"></legend>
+    <div class="grid grid-cols-2 gap-2">
+        <template x-for="option in ['top', 'bottom']" :key="option">
+            <button
+                type="button"
+                @click="setNewItemPosition(option); position = option"
+                :aria-pressed="position === option"
+                :class="position === option ? 'bg-yuzu-100 dark:bg-yuzu-900/50 border-yuzu-400 text-yuzu-600 dark:text-yuzu-400' : 'bg-stone-50 dark:bg-stone-700 border-stone-200 dark:border-stone-600 text-stone-600 dark:text-stone-300 hover:border-yuzu-300'"
+                class="px-2 py-3 rounded-lg border-2 text-sm font-medium transition-colors flex items-center justify-center"
+                x-text="t('settings.position_' + option)"
+            ></button>
+        </template>
+    </div>
+</fieldset>
+{{end}}

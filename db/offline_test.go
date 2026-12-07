@@ -44,6 +44,50 @@ func requireOfflineError(t *testing.T, err error, conflict bool, operationID str
 	}
 }
 
+func TestOfflineCreateItemAtTopOrBottom(t *testing.T) {
+	initOfflineDatabase(t)
+	seed, err := ApplyOfflineSync(DefaultWorkspaceID, OfflineSyncRequest{
+		ClientID: uuid.NewString(), Operations: offlineCreateTree(),
+	}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sectionID := seed.Snapshot.Sections[0].ID
+	itemFields := func(name string) map[string]interface{} {
+		return map[string]interface{}{"name": name, "section_id": sectionID}
+	}
+	// An addition arrives from another device while the local creates are queued.
+	if _, err := ApplyOfflineSync(DefaultWorkspaceID, OfflineSyncRequest{
+		ClientID: uuid.NewString(), Operations: []OfflineOperation{offlineOperation("item", "create", -1, itemFields("Cheese"))},
+	}, nil); err != nil {
+		t.Fatal(err)
+	}
+	top := offlineOperation("item", "create", -1, itemFields("Eggs"))
+	top.Prepend = true
+	bottom := offlineOperation("item", "create", -2, itemFields("Bread"))
+	request := OfflineSyncRequest{ClientID: uuid.NewString(), Operations: []OfflineOperation{top, bottom}}
+	first, err := ApplyOfflineSync(DefaultWorkspaceID, request, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"Eggs", "Milk", "Cheese", "Bread"}
+	if len(first.Snapshot.Items) != len(want) {
+		t.Fatalf("items = %#v", first.Snapshot.Items)
+	}
+	for i, item := range first.Snapshot.Items {
+		if item.Name != want[i] || item.SortOrder != i {
+			t.Errorf("item %d = %#v, want %q at order %d", i, item, want[i], i)
+		}
+	}
+	retry, err := ApplyOfflineSync(DefaultWorkspaceID, request, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if retry.Changed || !reflect.DeepEqual(retry.Snapshot.Items, first.Snapshot.Items) {
+		t.Fatalf("retry changed the placement: %#v", retry.Snapshot.Items)
+	}
+}
+
 func TestOfflineAtomicCRUDAndLostAcknowledgement(t *testing.T) {
 	initOfflineDatabase(t)
 	operations := offlineCreateTree()

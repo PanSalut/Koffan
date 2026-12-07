@@ -127,6 +127,20 @@
             if (strict) throw error('The destination section no longer exists', 'conflict', 409);
             return;
         }
+        if (entity === 'item' && action === 'create' && !existing) {
+            if (next.sort_order > Number.MAX_SAFE_INTEGER) {
+                if (strict) throw error('Cannot insert beyond the maximum sort_order', 'conflict', 409);
+                return;
+            }
+            if (operation.prepend) {
+                next.sort_order = 0;
+                for (const sibling of state.items) {
+                    if (sibling.section_id !== next.section_id) continue;
+                    next.sort_order = Math.min(next.sort_order, sibling.sort_order);
+                    sibling.sort_order++;
+                }
+            }
+        }
         if (entity === 'list' && next.is_active) state.lists.forEach(list => { list.is_active = false; });
         if (existing) Object.assign(existing, next);
         else state[collection].push(next);
@@ -356,7 +370,14 @@
                             }
                             if (!find(record.state, entity, operation.entity_id)) return null;
                         }
-                        if (action === 'create') operation.values = defaults(record.state, entity, operation.values);
+                        if (action === 'create') {
+                            operation.values = defaults(record.state, entity, operation.values);
+                            if (entity === 'item' && (input.prepend === true || values.sort_order === undefined)) {
+                                // Resolve placement against the current section when replaying this create.
+                                delete operation.values.sort_order;
+                                if (input.prepend === true) operation.prepend = true;
+                            }
+                        }
                         apply(record.state, operation);
                         record.operations.push(operation);
                         if (legacyID !== null) record.importedLegacyIds[legacyID] = clone(operation);

@@ -25,6 +25,7 @@ type OfflineOperation struct {
 	Action   string                     `json:"action"`
 	EntityID int64                      `json:"entity_id"`
 	Values   map[string]json.RawMessage `json:"values"`
+	Prepend  bool                       `json:"prepend,omitempty"`
 }
 
 type OfflineSyncRequest struct {
@@ -145,6 +146,9 @@ func applyOfflineOperation(tx *sql.Tx, workspaceID int64, clientID string, opera
 	if operation.Action == "create" && operation.EntityID >= 0 {
 		return result, false, offlineInvalid("Creates require a negative temporary entity_id")
 	}
+	if operation.Prepend && (operation.Entity != "item" || operation.Action != "create") {
+		return result, false, offlineInvalid("Only new items can be added at the top")
+	}
 	encoded, err := json.Marshal(operation)
 	if err != nil {
 		return result, false, offlineInvalid("Invalid operation values")
@@ -239,7 +243,20 @@ func applyOfflineOperation(tx *sql.Tx, workspaceID int64, clientID string, opera
 		if err != sql.ErrNoRows {
 			return result, false, err
 		}
-		if _, supplied := values["sort_order"]; !supplied {
+		if operation.Prepend {
+			sectionID := values["section_id"]
+			var first, last int64
+			if err := tx.QueryRow("SELECT MIN(0, COALESCE(MIN(sort_order), 0)), COALESCE(MAX(sort_order), 0) FROM items WHERE section_id = ?", sectionID).Scan(&first, &last); err != nil {
+				return result, false, err
+			}
+			if last >= maxOfflineInteger {
+				return result, false, offlineConflict("Cannot shift the maximum sort_order")
+			}
+			if _, err := tx.Exec("UPDATE items SET sort_order = sort_order + 1 WHERE section_id = ?", sectionID); err != nil {
+				return result, false, err
+			}
+			values["sort_order"] = first
+		} else if _, supplied := values["sort_order"]; !supplied {
 			query := "SELECT COALESCE(MAX(sort_order), -1) + 1 FROM " + table
 			var args []interface{}
 			if operation.Entity == "list" {

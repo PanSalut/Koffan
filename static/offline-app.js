@@ -62,11 +62,21 @@
         if (!model || model.pending !== 0 || !Number.isFinite(snapshot?.generated_at) || snapshot.generated_at < model.snapshot_at) return null;
         try { return window.OfflineCRUD.normalizeSnapshot(snapshot); } catch (_) { return null; }
     }
+    function newItemPositionKey() {
+        const owner = document.querySelector('meta[name="koffan-offline-owner"]')?.content || 'shared';
+        return `newItemPosition:${owner}`;
+    }
     const common = {
         crudError: '',
         _crudReady: false,
         _crudShown: false,
         _crudConflict: null,
+        getNewItemPosition() {
+            return localStorage.getItem(newItemPositionKey()) === 'top' ? 'top' : 'bottom';
+        },
+        setNewItemPosition(position) {
+            localStorage.setItem(newItemPositionKey(), position);
+        },
         async initCRUD() {
             if (this._crudInit) return this._crudInit;
             this._crudInit = (async () => {
@@ -756,7 +766,9 @@
                     }
                     return;
                 }
-                return this.crudMutate('item','create',undefined,{section_id:Number(sectionId),name,description,quantity:normalizedQuantity});
+                return this.crudMutate('item', 'create', undefined, {
+                    section_id: Number(sectionId), name, description, quantity: normalizedQuantity
+                }, { prepend: this.getNewItemPosition() === 'top' });
             },
             async submitAddItemForm(form) {
                 const values = Object.fromEntries(new FormData(form));
