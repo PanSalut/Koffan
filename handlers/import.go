@@ -81,16 +81,19 @@ func PreviewImport(c *fiber.Ctx) error {
 	// Detect format
 	format := detectFormat(file.Filename, data)
 
-	if format == "json" {
+	switch format {
+	case "json":
 		return previewJSONImport(c, data)
-	} else if format == "csv" {
+	case "markdown":
+		return previewMarkdownImport(c, file.Filename, data)
+	case "csv":
 		delimiter := c.Query("delimiter", ",")
 		return previewCSVImport(c, data, delimiter)
 	}
 
 	return c.Status(400).JSON(ImportPreviewResponse{
 		Valid: false,
-		Error: "Unsupported file format. Use JSON or CSV.",
+		Error: "Unsupported file format. Use JSON, CSV or Markdown.",
 	})
 }
 
@@ -100,6 +103,9 @@ func detectFormat(filename string, data []byte) string {
 	}
 	if strings.HasSuffix(strings.ToLower(filename), ".csv") {
 		return "csv"
+	}
+	if isMarkdownFilename(filename) {
+		return "markdown"
 	}
 
 	// Try to detect by content
@@ -128,6 +134,32 @@ func previewJSONImport(c *fiber.Ctx, data []byte) error {
 		})
 	}
 
+	return previewExportData(c, exportData, "json")
+}
+
+// markdownExportData parses a Markdown upload into the structure of a JSON
+// export. Section and list names that the document leaves out come from the
+// user's language.
+func markdownExportData(lang, filename string, data []byte) *ExportData {
+	listName := markdownListName(filename, i18n.Get(lang, "import.pasted_list_name"))
+	lists := parseMarkdownLists(data, listName, i18n.Get(lang, "sections.default"))
+	return &ExportData{App: "koffan", Data: ExportBody{Lists: lists}}
+}
+
+func previewMarkdownImport(c *fiber.Ctx, filename string, data []byte) error {
+	exportData := markdownExportData(getLang(c), filename, data)
+	if len(exportData.Data.Lists) == 0 {
+		return c.Status(400).JSON(ImportPreviewResponse{
+			Valid: false,
+			Error: i18n.Get(getLang(c), "import.error_markdown_empty"),
+		})
+	}
+	return previewExportData(c, exportData, "markdown")
+}
+
+// previewExportData validates parsed import data and reports what an import
+// would create and which lists already exist.
+func previewExportData(c *fiber.Ctx, exportData *ExportData, format string) error {
 	// Get existing lists for conflict detection
 	existingLists, _ := db.GetAllLists(WorkspaceID(c))
 	existingNames := make(map[string]bool)
@@ -137,7 +169,7 @@ func previewJSONImport(c *fiber.Ctx, data []byte) error {
 
 	preview := ImportPreviewResponse{
 		Valid:            true,
-		Format:           "json",
+		Format:           format,
 		ListsCount:       len(exportData.Data.Lists),
 		TemplatesCount:   len(exportData.Data.Templates),
 		HistoryCount:     len(exportData.Data.History),
@@ -377,9 +409,16 @@ func ImportData(c *fiber.Ctx) error {
 
 	format := detectFormat(file.Filename, data)
 
-	if format == "json" {
+	switch format {
+	case "json":
 		return importJSON(c, data, conflictResolution, copySuffix)
-	} else if format == "csv" {
+	case "markdown":
+		exportData := markdownExportData(getLang(c), file.Filename, data)
+		if len(exportData.Data.Lists) == 0 {
+			return c.Status(400).JSON(fiber.Map{"error": i18n.Get(getLang(c), "import.error_markdown_empty")})
+		}
+		return importExportData(c, exportData, conflictResolution, copySuffix)
+	case "csv":
 		return importCSV(c, data, conflictResolution, copySuffix, delimiter)
 	}
 
@@ -391,7 +430,12 @@ func importJSON(c *fiber.Ctx, data []byte, conflictResolution, copySuffix string
 	if err != nil {
 		return c.Status(400).JSON(fiber.Map{"error": "Invalid JSON format"})
 	}
+	return importExportData(c, exportData, conflictResolution, copySuffix)
+}
 
+// importExportData writes parsed import data (lists, templates and history)
+// in one transaction, resolving list name conflicts as requested.
+func importExportData(c *fiber.Ctx, exportData *ExportData, conflictResolution, copySuffix string) error {
 	// Read conflict data before opening a transaction. The SQLite pool is
 	// intentionally limited to one connection, so querying through db.DB while
 	// a transaction owns that connection would deadlock the whole application.
@@ -468,6 +512,13 @@ func importJSON(c *fiber.Ctx, data []byte, conflictResolution, copySuffix string
 		list, err := db.CreateListTx(tx, WorkspaceID(c), exportList.Name, exportList.Icon)
 		if err != nil {
 			continue
+		}
+		// With Copy, a later list of this import must not get a name taken
+		// by one created earlier in it, e.g. "Weekly (copy)" then "Weekly".
+		if conflictResolution == "copy" {
+			if _, taken := existingNames[strings.ToLower(list.Name)]; !taken {
+				existingNames[strings.ToLower(list.Name)] = -1
+			}
 		}
 
 		// Set is_active if it was active in export
@@ -848,6 +899,10 @@ func importCSV(c *fiber.Ctx, data []byte, conflictResolution, copySuffix, delimi
 // findUniqueName finds a unique list name by adding suffix with incrementing number
 // It also updates existingNames map to prevent collisions within the same import
 func findUniqueName(baseName, suffix string, existingNames map[string]int64) string {
+	// Shorten the base so the name with its suffix and counter stays within
+	// the list name limit.
+	baseName = truncateRunes(baseName, MaxListNameLength-len(fmt.Sprintf(" (%s %d)", suffix, 100)))
+
 	// First try with just the suffix
 	candidateName := fmt.Sprintf("%s (%s)", baseName, suffix)
 	candidateKey := strings.ToLower(candidateName)

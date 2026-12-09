@@ -46,3 +46,17 @@
         background-color: theme('colors.pink.400');
     }
 }
+
+/* Item actions fade in on hover. Touch screens never hover, and tablets are
+   wide enough to get the inline actions instead of the "more" button, so the
+   actions stayed invisible there (#167). Keep them visible on every device
+   that hoverOnlyWhenSupported excludes from group-hover: this query is the
+   exact complement of its (hover: hover) and (pointer: fine). Kept outside
+   @layer so it comes after, and overrides, the opacity-0 utility. */
+@media not all and (hover: hover) and (pointer: fine) {
+    .item-active-actions,
+    .item-completed-delete { opacity: 1; }
+}
+/* Show the actions to keyboard users who tab into them. */
+.item-active-actions:focus-within,
+.item-completed-delete:focus-visible { opacity: 1; }

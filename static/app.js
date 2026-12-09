@@ -2166,6 +2166,13 @@ function shoppingList() {
             if (!this.showSuggestions || this.suggestions.length === 0) {
                 return;
             }
+            // The dropdowns scroll, so keep the highlighted row visible.
+            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                this.$nextTick(() => {
+                    const rows = event.target.parentElement?.querySelectorAll('[x-show] button');
+                    rows?.[this.selectedSuggestionIndex]?.scrollIntoView({ block: 'nearest' });
+                });
+            }
 
             switch (event.key) {
                 case 'ArrowDown':

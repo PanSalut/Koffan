@@ -53,6 +53,7 @@ I built the first version in **Next.js**, but it turned out to be very resource-
 - **PWA** - Install on your phone like a native app
 - **Offline mode** - Create, edit and delete lists, sections and products without internet, with automatic synchronization when the connection returns
 - **Auto-completion** - Fuzzy search suggestions from your history, remembers sections
+- **Import and export** - JSON and CSV backups, plus lists written in Markdown, from a file or pasted ([format](#importing-markdown))
 - Organize products into sections (e.g., Dairy, Vegetables, Cleaning)
 - **New item position** - Choose in settings whether new products appear at the top or the bottom of a section
 - Mark products as purchased
@@ -84,6 +85,28 @@ Other shoppers see your offline changes after they reach the server. Changes to 
 If a change cannot be applied, for example because another shopper deleted the edited product, it stays pending and the app offers retry and discard controls. Discarding a failed change can also remove local changes that depend on it.
 
 Initial setup and login, imports, history management and switching workspaces require a connection. Clearing site data removes unsynchronized changes, and browser or operating-system storage cleanup can also remove offline data. With [accounts](#accounts-and-workspaces-optional), the offline copy belongs to one account and workspace: switching to another workspace, or signing in with another account in the same browser, removes it, including changes that have not been synchronized yet. Let pending changes synchronize (or retry or discard failed ones) before you switch.
+
+## Importing Markdown
+
+Lists written in Markdown (for example in Joplin or Obsidian) can be imported in *Settings → Import Data*: choose a `.md` file or use *Paste Markdown*. The preview and the handling of lists that already exist work like a JSON or CSV import.
+
+```markdown
+# Weekly groceries
+
+## Produce
+- Onions
+- Carrots (10)
+- Garlic (1 head)
+
+## Dairy
+- [x] Milk
+```
+
+- `#` starts a list. Without one, the list is named after the file (or "Pasted list").
+- `##` (or deeper) starts a section. Items before the first section go to the default section.
+- Items are lines starting with `-`, `*`, `+` or `1.`. `[x]` or ~~strikethrough~~ marks an item as bought.
+- A whole number from 1 to 999 in brackets at the end is the quantity; any other text in brackets becomes the note.
+- Other text, code blocks and empty sections are ignored. Sections and lists with the same name are merged.
 
 ## Tech Stack
 
@@ -294,6 +317,7 @@ Data is stored in `/data/shopping.db`. The volume ensures your data persists acr
 ## Documentation
 
 - [Offline behavior](#shopping-offline) - Capabilities, synchronization and limitations
+- [Importing Markdown](#importing-markdown) - Format of Markdown lists for import
 - [Accounts and workspaces](#accounts-and-workspaces-optional) - Personal logins and separate lists for several households
 - [Translation guide](i18n/README.md) - Supported languages and updating translations
 

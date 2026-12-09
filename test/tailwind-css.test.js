@@ -16,3 +16,13 @@ test('static/app.css matches the templates', { skip: !fs.existsSync(cli) && 'run
     assert.ok(fs.readFileSync(output, 'utf8') === fs.readFileSync(path.join(root, 'static', 'app.css'), 'utf8'),
         'static/app.css is out of date; run `npm run build:css`');
 });
+
+// Item actions are hidden with opacity-0 and revealed by group-hover, which
+// hoverOnlyWhenSupported limits to (hover: hover) and (pointer: fine). Touch
+// devices, tablets included, must still see them (#167).
+test('item actions stay visible on devices without hover', () => {
+    const css = fs.readFileSync(path.join(root, 'static', 'app.css'), 'utf8');
+    const touch = css.indexOf('@media not all and (hover:hover) and (pointer:fine){.item-active-actions,.item-completed-delete{opacity:1}}');
+    assert.ok(touch !== -1, 'missing the no-hover rule for item actions');
+    assert.ok(touch > css.indexOf('.opacity-0{'), 'the no-hover rule must come after opacity-0 to override it');
+});

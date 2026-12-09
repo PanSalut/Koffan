@@ -370,12 +370,18 @@
                         @focus="$event.target.value.length >= 2 && fetchSuggestions($event.target.value)"
                         autocomplete="off"
                         class="w-full border border-stone-200 dark:border-stone-600 rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-pink-400 bg-white dark:bg-stone-700 text-stone-800 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500">
-                    <!-- Suggestions dropdown -->
+                    <!-- Suggestions open upwards, over the title and section select:
+                         below the field they land in the strip above the keyboard,
+                         where iOS Safari's floating toolbar takes the taps (#133).
+                         The height fits the space above the field when the sheet is
+                         scrolled to its top, so scroll it there while the list is open
+                         to keep the sheet's own scrolling from cutting the list off. -->
                     <div x-show="showSuggestions && suggestions.length > 0" x-cloak
+                         x-effect="if (showSuggestions && suggestions.length > 0) { const sheet = $el.closest('.mobile-sheet-scroll'); if (sheet) sheet.scrollTop = 0 }"
                          x-transition:enter="transition ease-out duration-100"
-                         x-transition:enter-start="opacity-0 -translate-y-1"
+                         x-transition:enter-start="opacity-0 translate-y-1"
                          x-transition:enter-end="opacity-100 translate-y-0"
-                         class="absolute top-full left-0 right-0 mt-1 bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-lg shadow-lg z-50 max-h-48 overflow-y-auto">
+                         class="absolute bottom-full left-0 right-0 mb-1 bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-lg shadow-lg z-50 max-h-[7.5rem] overflow-y-auto">
                         <template x-for="(suggestion, index) in suggestions" :key="suggestion.name">
                             <button type="button"
                                 @mousedown.prevent="selectSuggestion(suggestion, $refs.itemNameInput, $refs.mobileSectionSelect)"

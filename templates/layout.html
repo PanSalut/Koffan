@@ -336,9 +336,12 @@
             overscroll-behavior-y: none;
         }
 
-        /* Prevent zoom on touch devices */
+        /* Prevent zoom on touch devices. "manipulation" only stops double-tap
+           zoom and still allows pinch zoom, which Chrome on Android performs
+           even with user-scalable=no when the user forces zoom (#132). Panning
+           only stops both; the UI size setting replaces zooming. */
         * {
-            touch-action: manipulation;
+            touch-action: pan-x pan-y;
         }
 
         /* Prevent iOS zoom on input focus (requires 16px minimum), while still
