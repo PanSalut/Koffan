@@ -331,6 +331,7 @@ I'm incredibly grateful to these amazing people for supporting Koffan:
 - [@van-nutno](https://github.com/van-nutno)
 - [@kazoob](https://github.com/kazoob)
 - [@monkyOfTheSCC](https://github.com/monkyOfTheSCC)
+- [@njmike73](https://github.com/njmike73)
 
 ## License
 
