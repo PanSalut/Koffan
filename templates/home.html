@@ -513,7 +513,17 @@
                             </svg>
                             <span x-text="t('export.download_csv')"></span>
                         </a>
+                        <!-- Export Markdown: lists only, in the format the Markdown import reads -->
+                        <a href="/export?format=markdown"
+                           download
+                           class="w-full flex items-center justify-center gap-2 p-3 rounded-xl bg-stone-50 dark:bg-stone-700 text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-600 border border-stone-200 dark:border-stone-600 transition-colors">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                            </svg>
+                            <span x-text="t('export.download_markdown')"></span>
+                        </a>
                     </div>
+                    <p class="mt-2 text-xs text-stone-400 dark:text-stone-500" x-text="t('export.markdown_hint')"></p>
                 </div>
 
                 <!-- Import Section -->

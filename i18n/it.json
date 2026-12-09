@@ -247,6 +247,8 @@
     "title": "Esporta dati",
     "download_json": "Scarica come JSON",
     "download_csv": "Scarica come CSV",
+    "download_markdown": "Scarica come Markdown",
+    "markdown_hint": "Il Markdown contiene solo liste, sezioni e articoli. Usa JSON per un backup completo.",
     "include_templates": "Includi modelli"
   },
   "import": {

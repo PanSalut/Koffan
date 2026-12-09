@@ -53,7 +53,7 @@ I built the first version in **Next.js**, but it turned out to be very resource-
 - **PWA** - Install on your phone like a native app
 - **Offline mode** - Create, edit and delete lists, sections and products without internet, with automatic synchronization when the connection returns
 - **Auto-completion** - Fuzzy search suggestions from your history, remembers sections
-- **Import and export** - JSON and CSV backups, plus lists written in Markdown, from a file or pasted ([format](#importing-markdown))
+- **Import and export** - JSON and CSV backups, plus lists in Markdown: import from a file or pasted text, export to a `.md` file ([format](#importing-markdown))
 - Organize products into sections (e.g., Dairy, Vegetables, Cleaning)
 - **New item position** - Choose in settings whether new products appear at the top or the bottom of a section
 - Mark products as purchased
@@ -97,6 +97,7 @@ Lists written in Markdown (for example in Joplin or Obsidian) can be imported in
 - Onions
 - Carrots (10)
 - Garlic (1 head)
+- Eggs (large) (12)
 
 ## Dairy
 - [x] Milk
@@ -105,8 +106,14 @@ Lists written in Markdown (for example in Joplin or Obsidian) can be imported in
 - `#` starts a list. Without one, the list is named after the file (or "Pasted list").
 - `##` (or deeper) starts a section. Items before the first section go to the default section.
 - Items are lines starting with `-`, `*`, `+` or `1.`. `[x]` or ~~strikethrough~~ marks an item as bought.
-- A whole number from 1 to 999 in brackets at the end is the quantity; any other text in brackets becomes the note.
+- A whole number from 1 to 999 in brackets at the end is the quantity; any other text in brackets becomes the note. A note can also come right before the quantity: `Eggs (large) (12)`.
+- A backslash keeps a character as text, for example `Cola \(Zero\)` for a name with brackets, or `Yogurt (\7)` for a note that is only a number.
+- In a note, `<br>` starts a new line: `Rice (brown<br>1 kg)`.
 - Other text, code blocks and empty sections are ignored. Sections and lists with the same name are merged.
+
+### Exporting to Markdown
+
+*Settings → Export Data → Download as Markdown* saves all lists of the workspace in this format (`/export/list/<id>?format=markdown` exports one list), so the file can be read anywhere and imported back. Unbought items are written as `- [ ]`, and characters that would be read as Markdown are escaped with a backslash. List icons, the "uncertain" mark, templates and item history are not included, and empty sections are not restored on import: use the JSON export for a full backup.
 
 ## Tech Stack
 
@@ -317,7 +324,7 @@ Data is stored in `/data/shopping.db`. The volume ensures your data persists acr
 ## Documentation
 
 - [Offline behavior](#shopping-offline) - Capabilities, synchronization and limitations
-- [Importing Markdown](#importing-markdown) - Format of Markdown lists for import
+- [Importing Markdown](#importing-markdown) - Format of Markdown lists for import and export
 - [Accounts and workspaces](#accounts-and-workspaces-optional) - Personal logins and separate lists for several households
 - [Translation guide](i18n/README.md) - Supported languages and updating translations
 

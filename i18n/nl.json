@@ -247,6 +247,8 @@
     "title": "Date exporteren",
     "download_json": "Als JSON downloaden",
     "download_csv": "Als CSV downloaden",
+    "download_markdown": "Als Markdown downloaden",
+    "markdown_hint": "Markdown bevat alleen lijsten, secties en artikelen. Gebruik JSON voor een volledige back-up.",
     "include_templates": "Sjablonen opnemen"
   },
   "import": {

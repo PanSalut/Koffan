@@ -247,6 +247,8 @@
     "title": "导出数据",
     "download_json": "下载为 JSON",
     "download_csv": "下载为 CSV",
+    "download_markdown": "下载为 Markdown",
+    "markdown_hint": "Markdown 只包含清单、分区和商品。完整备份请使用 JSON。",
     "include_templates": "包含模板"
   },
   "import": {

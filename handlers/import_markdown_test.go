@@ -57,12 +57,12 @@ func TestParseMarkdownLists(t *testing.T) {
 			}}},
 		},
 		{
-			name: "only whole numbers from 1 to 999 are quantities",
+			name: "only whole numbers from 1 to 999 are quantities, a note may come before one",
 			in:   "- Rolls (2025)\n- Flour (0)\n- Rice (1.5 kg)\n- Milk (2%) (3)\n- (10)\n",
 			want: []ExportList{{Name: "groceries", Sections: []ExportSection{
 				{Name: "General", Items: []ExportItem{
 					{Name: "Rolls", Description: "2025"}, {Name: "Flour", Description: "0"}, {Name: "Rice", Description: "1.5 kg"},
-					{Name: "Milk (2%)", Quantity: 3}, {Name: "(10)"},
+					{Name: "Milk", Description: "2%", Quantity: 3}, {Name: "(10)"},
 				}},
 			}}},
 		},

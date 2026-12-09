@@ -247,6 +247,8 @@
     "title": "Eksport danych",
     "download_json": "Pobierz jako JSON",
     "download_csv": "Pobierz jako CSV",
+    "download_markdown": "Pobierz jako Markdown",
+    "markdown_hint": "Markdown zawiera tylko listy, sekcje i produkty. Pełną kopię zapasową zrób w JSON.",
     "include_templates": "Dołącz szablony"
   },
   "import": {

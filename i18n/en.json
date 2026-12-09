@@ -247,6 +247,8 @@
     "title": "Export Data",
     "download_json": "Download as JSON",
     "download_csv": "Download as CSV",
+    "download_markdown": "Download as Markdown",
+    "markdown_hint": "Markdown has only lists, sections and items. Use JSON for a full backup.",
     "include_templates": "Include templates"
   },
   "import": {

@@ -82,8 +82,11 @@ func ExportAllData(c *fiber.Ctx) error {
 		return c.Status(500).JSON(fiber.Map{"error": "Failed to fetch lists"})
 	}
 
-	if format == "csv" {
+	switch format {
+	case "csv":
 		return exportAllAsCSV(c, lists)
+	case "markdown", "md":
+		return exportAllAsMarkdown(c, lists)
 	}
 
 	return exportAllAsJSON(c, lists, includeTemplates, includeHistory)
@@ -108,8 +111,11 @@ func ExportSingleList(c *fiber.Ctx) error {
 		return c.Status(500).JSON(fiber.Map{"error": "Failed to fetch sections"})
 	}
 
-	if format == "csv" {
+	switch format {
+	case "csv":
 		return exportListAsCSV(c, list, sections)
+	case "markdown", "md":
+		return exportListAsMarkdown(c, list, sections)
 	}
 
 	return exportListAsJSON(c, list, sections)
@@ -125,40 +131,12 @@ func exportAllAsJSON(c *fiber.Ctx, lists []db.List, includeTemplates, includeHis
 		},
 	}
 
-	for _, list := range lists {
-		sections, err := db.GetSectionsByList(list.ID)
+	for i := range lists {
+		sections, err := db.GetSectionsByList(lists[i].ID)
 		if err != nil {
 			continue
 		}
-
-		exportList := ExportList{
-			Name:          list.Name,
-			Icon:          list.Icon,
-			IsActive:      list.IsActive,
-			ShowCompleted: &list.ShowCompleted,
-			Sections:      make([]ExportSection, 0, len(sections)),
-		}
-
-		for _, section := range sections {
-			exportSection := ExportSection{
-				Name:  section.Name,
-				Items: make([]ExportItem, 0, len(section.Items)),
-			}
-
-			for _, item := range section.Items {
-				exportSection.Items = append(exportSection.Items, ExportItem{
-					Name:        item.Name,
-					Description: item.Description,
-					Completed:   item.Completed,
-					Uncertain:   item.Uncertain,
-					Quantity:    item.Quantity,
-				})
-			}
-
-			exportList.Sections = append(exportList.Sections, exportSection)
-		}
-
-		exportData.Data.Lists = append(exportData.Data.Lists, exportList)
+		exportData.Data.Lists = append(exportData.Data.Lists, exportListFromDB(&lists[i], sections))
 	}
 
 	// Include templates if requested
@@ -221,34 +199,7 @@ func exportListAsJSON(c *fiber.Ctx, list *db.List, sections []db.Section) error 
 		},
 	}
 
-	exportList := ExportList{
-		Name:          list.Name,
-		Icon:          list.Icon,
-		IsActive:      list.IsActive,
-		ShowCompleted: &list.ShowCompleted,
-		Sections:      make([]ExportSection, 0, len(sections)),
-	}
-
-	for _, section := range sections {
-		exportSection := ExportSection{
-			Name:  section.Name,
-			Items: make([]ExportItem, 0, len(section.Items)),
-		}
-
-		for _, item := range section.Items {
-			exportSection.Items = append(exportSection.Items, ExportItem{
-				Name:        item.Name,
-				Description: item.Description,
-				Completed:   item.Completed,
-				Uncertain:   item.Uncertain,
-				Quantity:    item.Quantity,
-			})
-		}
-
-		exportList.Sections = append(exportList.Sections, exportSection)
-	}
-
-	exportData.Data.Lists = append(exportData.Data.Lists, exportList)
+	exportData.Data.Lists = append(exportData.Data.Lists, exportListFromDB(list, sections))
 
 	filename := fmt.Sprintf("koffan-%s-%s.json", sanitizeFilename(list.Name), time.Now().Format("2006-01-02"))
 	c.Set("Content-Disposition", fmt.Sprintf("attachment; filename=\"%s\"", filename))

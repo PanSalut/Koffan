@@ -247,6 +247,8 @@
     "title": "Export dat",
     "download_json": "Stáhnout jako JSON",
     "download_csv": "Stáhnout jako CSV",
+    "download_markdown": "Stáhnout jako Markdown",
+    "markdown_hint": "Markdown obsahuje jen seznamy, sekce a položky. Pro úplnou zálohu použijte JSON.",
     "include_templates": "Zahrnout šablony"
   },
   "import": {

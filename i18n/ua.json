@@ -247,6 +247,8 @@
     "title": "Експорт даних",
     "download_json": "Завантажити як JSON",
     "download_csv": "Завантажити як CSV",
+    "download_markdown": "Завантажити як Markdown",
+    "markdown_hint": "Markdown містить лише списки, розділи та товари. Для повної резервної копії використовуйте JSON.",
     "include_templates": "Включити шаблони"
   },
   "import": {

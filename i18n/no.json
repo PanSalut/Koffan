@@ -247,6 +247,8 @@
     "title": "Eksporter data",
     "download_json": "Last ned som JSON",
     "download_csv": "Last ned som CSV",
+    "download_markdown": "Last ned som Markdown",
+    "markdown_hint": "Markdown inneholder bare lister, seksjoner og varer. Bruk JSON for en fullstendig sikkerhetskopi.",
     "include_templates": "Inkluder maler"
   },
   "import": {

@@ -17,7 +17,12 @@ import (
 //	- Carrots (10)          -> item with quantity 10
 //	- Garlic (1 head)       -> item with the note "1 head"
 //	- [x] Milk              -> item already bought
+//	- Garlic (1 head) (2)   -> item with a note and a quantity
+//	- Rice (brown<br>1 kg)  -> note of two lines
 //
+// A backslash escapes formatting characters as in CommonMark ("Cola \(Zero\)"
+// keeps the brackets in the name), which is how the Markdown export writes
+// names that would otherwise be read as formatting, a note or a quantity.
 // Items before the first section go to the default section, and a document
 // without a "#" heading becomes one list named after the file.
 
@@ -35,6 +40,8 @@ var (
 	markdownStrike      = regexp.MustCompile(`^~~(.+)~~$`)
 	markdownTrailingTag = regexp.MustCompile(`^(.*?)[ \t]*\(([^()]*)\)$`)
 	markdownQuantity    = regexp.MustCompile(`^\d{1,3}$`)
+	markdownNumericNote = regexp.MustCompile(`^\\(\d+)$`)
+	markdownLineBreak   = regexp.MustCompile(`(?i)[ \t]*<br[ \t]*/?>[ \t]*`)
 )
 
 // isMarkdownFilename reports whether an uploaded file is a Markdown file.
@@ -126,7 +133,7 @@ func parseMarkdownLists(data []byte, listName, defaultSection string) []ExportLi
 		}
 
 		if m := markdownHeading.FindStringSubmatch(line); m != nil {
-			name := truncateRunes(cleanMarkdownInline(m[2]), MaxSectionNameLength)
+			name := truncateRunes(restoreMarkdownEscapes(cleanMarkdownInline(protectMarkdownEscapes(m[2]))), MaxSectionNameLength)
 			if name == "" {
 				continue
 			}
@@ -191,10 +198,11 @@ func skipMarkdownFrontMatter(lines []string) []string {
 
 // parseMarkdownItem reads the text of one list item: an optional task box,
 // the name and an optional trailing "(...)", which is the quantity when it is
-// a whole number from 1 to MaxMarkdownQuantity and the note otherwise.
+// a whole number from 1 to MaxMarkdownQuantity and the note otherwise. After a
+// quantity, one more trailing "(...)" is the note ("Garlic (1 head) (2)").
 func parseMarkdownItem(text string) (ExportItem, bool) {
 	var item ExportItem
-	text = strings.TrimSpace(text)
+	text = protectMarkdownEscapes(strings.TrimSpace(text))
 	if m := markdownTask.FindStringSubmatch(text); m != nil {
 		item.Completed = m[1] != " "
 		text = m[2]
@@ -214,11 +222,15 @@ func parseMarkdownItem(text string) (ExportItem, bool) {
 		if markdownQuantity.MatchString(tag) {
 			if n, _ := strconv.Atoi(tag); n >= 1 && n <= MaxMarkdownQuantity {
 				item.Quantity = n
+				if m := markdownTrailingTag.FindStringSubmatch(name); m != nil && strings.TrimSpace(m[1]) != "" {
+					item.Description = markdownNote(m[2])
+					name = strings.TrimSpace(m[1])
+				}
 			} else {
 				item.Description = tag
 			}
 		} else {
-			item.Description = tag
+			item.Description = markdownNote(tag)
 		}
 	}
 
@@ -227,9 +239,23 @@ func parseMarkdownItem(text string) (ExportItem, bool) {
 		name = strings.TrimSpace(m[1])
 	}
 
-	item.Name = truncateRunes(name, MaxItemNameLength)
-	item.Description = truncateRunes(item.Description, MaxDescriptionLength)
+	item.Name = truncateRunes(restoreMarkdownEscapes(name), MaxItemNameLength)
+	// "<br>" in a note is a line break, which is how the export writes notes
+	// of several lines.
+	item.Description = markdownLineBreak.ReplaceAllString(item.Description, "\n")
+	item.Description = truncateRunes(restoreMarkdownEscapes(item.Description), MaxDescriptionLength)
 	return item, item.Name != ""
+}
+
+// markdownNote returns the note in a trailing "(...)". A backslash before a
+// bare number ("Yogurt (\\7)") keeps it a note instead of the quantity, which
+// is how the Markdown export writes notes that are only a number.
+func markdownNote(tag string) string {
+	tag = strings.TrimSpace(tag)
+	if m := markdownNumericNote.FindStringSubmatch(tag); m != nil {
+		return m[1]
+	}
+	return tag
 }
 
 // cleanMarkdownInline drops the inline Markdown people commonly use in
@@ -239,6 +265,46 @@ func cleanMarkdownInline(text string) string {
 	text = markdownStrong.ReplaceAllString(text, "$2")
 	text = strings.ReplaceAll(text, "`", "")
 	return strings.Join(strings.Fields(text), " ")
+}
+
+// markdownEscapeBase is where protectMarkdownEscapes maps escaped ASCII
+// punctuation: a private-use plane no list text uses, so the placeholders
+// pass through the inline patterns untouched.
+const markdownEscapeBase = 0xF0000
+
+// protectMarkdownEscapes replaces each backslash-escaped ASCII punctuation
+// character with a placeholder, so the patterns that read formatting, task
+// boxes, notes and quantities do not see it. A backslash before any other
+// character stays as it is.
+func protectMarkdownEscapes(text string) string {
+	if !strings.Contains(text, "\\") {
+		return text
+	}
+	var b strings.Builder
+	b.Grow(len(text))
+	for i := 0; i < len(text); i++ {
+		if text[i] == '\\' && i+1 < len(text) && isASCIIPunct(text[i+1]) {
+			b.WriteRune(rune(markdownEscapeBase + int(text[i+1])))
+			i++
+			continue
+		}
+		b.WriteByte(text[i])
+	}
+	return b.String()
+}
+
+// restoreMarkdownEscapes turns the placeholders back into the characters.
+func restoreMarkdownEscapes(text string) string {
+	return strings.Map(func(r rune) rune {
+		if r >= markdownEscapeBase && r < markdownEscapeBase+128 && isASCIIPunct(byte(r-markdownEscapeBase)) {
+			return r - markdownEscapeBase
+		}
+		return r
+	}, text)
+}
+
+func isASCIIPunct(c byte) bool {
+	return (c >= '!' && c <= '/') || (c >= ':' && c <= '@') || (c >= '[' && c <= '`') || (c >= '{' && c <= '~')
 }
 
 // truncateRunes cuts s to at most limit bytes without splitting a character.

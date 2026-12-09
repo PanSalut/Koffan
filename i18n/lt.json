@@ -247,6 +247,8 @@
 		"title": "Eksportuoti duomenis",
 		"download_json": "Atsisiųsti kaip JSON",
 		"download_csv": "Atsisiųsti kaip CSV",
+		"download_markdown": "Atsisiųsti kaip Markdown",
+		"markdown_hint": "Markdown faile yra tik sąrašai, skyriai ir prekės. Pilnai atsarginei kopijai naudokite JSON.",
 		"include_templates": "Įtraukti šablonus"
 	},
 	"import": {

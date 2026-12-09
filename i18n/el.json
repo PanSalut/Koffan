@@ -247,6 +247,8 @@
     "title": "Εξαγωγή δεδομένων",
     "download_json": "Λήψη ως JSON",
     "download_csv": "Λήψη ως CSV",
+    "download_markdown": "Λήψη ως Markdown",
+    "markdown_hint": "Το Markdown περιέχει μόνο λίστες, ενότητες και είδη. Για πλήρες αντίγραφο ασφαλείας χρησιμοποιήστε JSON.",
     "include_templates": "Συμπερίληψη προτύπων"
   },
   "import": {

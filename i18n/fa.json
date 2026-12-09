@@ -247,6 +247,8 @@
     "title": "استخراج داده",
     "download_json": "دانلود JSON",
     "download_csv": "دانلود CSV",
+    "download_markdown": "دانلود Markdown",
+    "markdown_hint": "Markdown فقط شامل فهرست‌ها، بخش‌ها و اقلام است. برای پشتیبان کامل از JSON استفاده کنید.",
     "include_templates": "قالب ها هم شامل شوند."
   },
   "import": {
