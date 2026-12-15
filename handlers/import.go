@@ -491,11 +491,23 @@ func importJSON(c *fiber.Ctx, data []byte, conflictResolution, copySuffix string
 				sectionName = sectionName[:MaxSectionNameLength]
 			}
 
-			section, err := db.CreateSectionForListTx(tx, list.ID, sectionName, sectionOrder)
-			if err != nil {
-				continue
+			var sectionID int64
+			if exportSection.IsTemporary {
+				if len(exportSection.Items) == 0 {
+					continue
+				}
+				sectionID, err = db.GetOrCreateTemporarySectionTx(tx, list.ID)
+				if err != nil {
+					return c.Status(500).JSON(fiber.Map{"error": "Failed to restore unassigned items"})
+				}
+			} else {
+				section, err := db.CreateSectionForListTx(tx, list.ID, sectionName, sectionOrder)
+				if err != nil {
+					continue
+				}
+				sectionID = section.ID
+				sectionOrder++
 			}
-			sectionOrder++
 
 			itemOrder := 0
 			for _, exportItem := range exportSection.Items {
@@ -509,8 +521,11 @@ func importJSON(c *fiber.Ctx, data []byte, conflictResolution, copySuffix string
 					itemDesc = itemDesc[:MaxDescriptionLength]
 				}
 
-				item, err := db.CreateItemTx(tx, section.ID, itemName, itemDesc, exportItem.Quantity, itemOrder)
+				item, err := db.CreateItemTx(tx, sectionID, itemName, itemDesc, exportItem.Quantity, itemOrder)
 				if err != nil {
+					if exportSection.IsTemporary {
+						return c.Status(500).JSON(fiber.Map{"error": "Failed to restore unassigned items"})
+					}
 					continue
 				}
 				itemOrder++
@@ -654,6 +669,8 @@ func importCSV(c *fiber.Ctx, data []byte, conflictResolution, copySuffix, delimi
 		defaultSectionName = "General"
 	}
 
+	// Legacy seven/eight-column files keep their normal default section.
+	hasTemporaryFlag := len(records[0]) > 8 && records[0][8] == "section_is_temporary"
 	// Skip header row
 	for _, row := range records[1:] {
 		if len(row) < 4 {
@@ -785,6 +802,9 @@ func importCSV(c *fiber.Ctx, data []byte, conflictResolution, copySuffix, delimi
 		}
 
 		// Get or create section
+		if sectionName == "" && itemName == "" {
+			continue // An exported empty list has no section.
+		}
 		if sectionName == "" {
 			sectionName = defaultSectionName
 		}
@@ -792,15 +812,29 @@ func importCSV(c *fiber.Ctx, data []byte, conflictResolution, copySuffix, delimi
 			sectionName = sectionName[:MaxSectionNameLength]
 		}
 		sectionKey := strings.ToLower(sectionName)
-		section, exists := createdSections[listKey][sectionKey]
-		if !exists {
-			newSection, err := db.CreateSectionForListTx(tx, list.ID, sectionName, sectionOrders[listKey])
-			if err != nil {
+		temporary := hasTemporaryFlag && len(row) > 8 && strings.EqualFold(strings.TrimSpace(row[8]), "true")
+		if temporary {
+			if itemName == "" {
 				continue
 			}
-			section = newSection
+			sectionKey = "" // Distinct even when a real section has the same name.
+		}
+		section, exists := createdSections[listKey][sectionKey]
+		if !exists {
+			if temporary {
+				sectionID, err := db.GetOrCreateTemporarySectionTx(tx, list.ID)
+				if err != nil {
+					return c.Status(500).JSON(fiber.Map{"error": "Failed to restore unassigned items"})
+				}
+				section = &db.Section{ID: sectionID}
+			} else {
+				section, err = db.CreateSectionForListTx(tx, list.ID, sectionName, sectionOrders[listKey])
+				if err != nil {
+					continue
+				}
+				sectionOrders[listKey]++
+			}
 			createdSections[listKey][sectionKey] = section
-			sectionOrders[listKey]++
 			itemOrders[section.ID] = 0
 		}
 
@@ -808,6 +842,9 @@ func importCSV(c *fiber.Ctx, data []byte, conflictResolution, copySuffix, delimi
 		if itemName != "" {
 			item, err := db.CreateItemTx(tx, section.ID, itemName, itemDescription, itemQuantity, itemOrders[section.ID])
 			if err != nil {
+				if temporary {
+					return c.Status(500).JSON(fiber.Map{"error": "Failed to restore unassigned items"})
+				}
 				continue
 			}
 			itemOrders[section.ID]++

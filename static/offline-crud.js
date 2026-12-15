@@ -7,7 +7,7 @@
     const FIELDS = {
         list: ['name', 'icon', 'sort_order', 'is_active', 'show_completed'],
         section: ['name', 'list_id', 'sort_order', 'sort_mode'],
-        item: ['name', 'description', 'section_id', 'quantity', 'completed', 'uncertain', 'sort_order']
+        item: ['name', 'description', 'section_id', 'list_id', 'quantity', 'completed', 'uncertain', 'sort_order']
     };
     const clone = value => JSON.parse(JSON.stringify(value));
     const emptyState = () => ({ lists: [], sections: [], items: [] });
@@ -86,6 +86,14 @@
         }
         if (action === 'create' && !result.name) throw error('Name is required');
         if (action === 'delete' && Object.keys(result).length) throw error('Delete operations cannot update fields');
+        if (entity === 'item') {
+            const hasList = result.list_id !== undefined;
+            const hasSection = result.section_id !== undefined;
+            if (action === 'create' && hasList === hasSection) {
+                throw error('An item needs exactly one destination: list_id or section_id');
+            }
+            if (action !== 'create' && hasList) throw error('list_id is only valid when creating an item');
+        }
         return result;
     }
 
@@ -99,10 +107,28 @@
         return { ...common, description: '', quantity: 0, completed: false, uncertain: false, ...values };
     }
 
+    function temporarySection(state, listID) {
+        return state.sections.find(section => section.list_id === listID && section.is_temporary);
+    }
+
+    function removeEmptyTemporarySection(state, sectionID) {
+        const section = find(state, 'section', sectionID);
+        if (section?.is_temporary && !state.items.some(item => item.section_id === sectionID)) {
+            state.sections = state.sections.filter(row => row.id !== sectionID);
+        }
+    }
+
     function apply(state, operation, strict = true) {
-        const { entity, action, entity_id: id, values } = operation;
+        const { entity, action, entity_id: id } = operation;
+        let { values } = operation;
         const collection = COLLECTION[entity];
         const existing = find(state, entity, id);
+        if (strict && entity === 'section' && existing?.is_temporary) {
+            throw error('A temporary section cannot be edited directly');
+        }
+        if (strict && entity === 'section' && action === 'delete' && id < 0 && !existing) {
+            throw error('The local section no longer exists', 'conflict', 409);
+        }
         if (action === 'delete') {
             if (entity === 'list') {
                 const sectionIDs = new Set(state.sections.filter(section => section.list_id === id).map(section => section.id));
@@ -112,20 +138,43 @@
                 state.items = state.items.filter(item => item.section_id !== id);
             }
             state[collection] = state[collection].filter(value => value.id !== id);
+            if (entity === 'item' && existing) removeEmptyTemporarySection(state, existing.section_id);
             return;
         }
         if (action === 'update' && !existing) {
             if (strict) throw error('The edited entity no longer exists', 'conflict', 409);
             return;
         }
+        if (entity === 'item' && values.list_id !== undefined) {
+            const { list_id, ...itemValues } = values;
+            const list = find(state, 'list', list_id);
+            if (!list) {
+                if (strict) throw error('The destination list no longer exists', 'conflict', 409);
+                return;
+            }
+            let section = temporarySection(state, list_id);
+            if (!section) {
+                // All creates share one negative ID sequence, so the first item's ID
+                // cannot collide with a local section. Only list_id enters the outbox.
+                section = { id, list_id, name: list.name, is_temporary: true, sort_order: -1, sort_mode: 'manual' };
+                state.sections.push(section);
+            }
+            values = { ...itemValues, section_id: section.id };
+        }
         const next = { ...(existing || defaults(state, entity, values)), ...values, id };
         if (entity === 'section' && !find(state, 'list', next.list_id)) {
             if (strict) throw error('The destination list no longer exists', 'conflict', 409);
             return;
         }
-        if (entity === 'item' && !find(state, 'section', next.section_id)) {
-            if (strict) throw error('The destination section no longer exists', 'conflict', 409);
-            return;
+        if (entity === 'item') {
+            const section = find(state, 'section', next.section_id);
+            if (!section) {
+                if (strict) throw error('The destination section no longer exists', 'conflict', 409);
+                return;
+            }
+            if (strict && operation.values.section_id !== undefined && section.is_temporary) {
+                throw error('A temporary section is not a destination');
+            }
         }
         if (entity === 'item' && action === 'create' && !existing) {
             if (next.sort_order > Number.MAX_SAFE_INTEGER) {
@@ -141,9 +190,17 @@
                 }
             }
         }
-        if (entity === 'list' && next.is_active) state.lists.forEach(list => { list.is_active = false; });
+        if (entity === 'list') {
+            if (next.is_active) state.lists.forEach(list => { list.is_active = false; });
+            const section = temporarySection(state, id);
+            if (section) section.name = next.name;
+        }
+        const previousSection = existing?.section_id;
         if (existing) Object.assign(existing, next);
         else state[collection].push(next);
+        if (entity === 'item' && existing && previousSection !== next.section_id) {
+            removeEmptyTemporarySection(state, previousSection);
+        }
     }
 
     function rebase(record, snapshot = record.snapshot) {
@@ -153,25 +210,31 @@
         // Keep a pending edit visible when a remote deletion creates a conflict.
         // The server will reject it with 409; the durable operation remains intact.
         function restore(entity, id) {
-            if (find(state, entity, id)) return;
+            if (find(state, entity, id)) return id;
             const old = previous[COLLECTION[entity]].find(value => resolveID(record.aliases, entity, value.id) === id);
-            if (!old) return;
+            if (!old) return id;
             const copy = clone(old);
             copy.id = id;
             if (entity === 'section') {
                 copy.list_id = resolveID(record.aliases, 'list', copy.list_id);
                 restore('list', copy.list_id);
+                if (copy.is_temporary) {
+                    // Another device may already have emptied and recreated the group.
+                    const current = temporarySection(state, copy.list_id);
+                    if (current) return current.id;
+                    copy.name = find(state, 'list', copy.list_id)?.name ?? copy.name;
+                }
             } else if (entity === 'item') {
-                copy.section_id = resolveID(record.aliases, 'section', copy.section_id);
-                restore('section', copy.section_id);
+                copy.section_id = restore('section', resolveID(record.aliases, 'section', copy.section_id));
             }
             state[COLLECTION[entity]].push(copy);
+            return id;
         }
         for (const pending of record.operations) {
             const operation = remapOperation(pending, record.aliases);
             if (operation.action === 'update') restore(operation.entity, operation.entity_id);
             if (operation.action !== 'delete') {
-                if (operation.entity === 'section' && operation.values.list_id !== undefined) restore('list', operation.values.list_id);
+                if (operation.values.list_id !== undefined) restore('list', operation.values.list_id);
                 if (operation.entity === 'item' && operation.values.section_id !== undefined) restore('section', operation.values.section_id);
             }
             apply(state, operation, false);

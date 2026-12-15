@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"shopping-list/db"
 	"shopping-list/webhook"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -200,7 +201,11 @@ func UpdateSectionSortMode(c *fiber.Ctx) error {
 // Helper to get sections for dropdown
 func getSectionsForDropdown(c *fiber.Ctx) []db.Section {
 	sections, _ := db.GetAllSections(WorkspaceID(c))
-	return sections
+	return selectableSections(sections)
+}
+
+func selectableSections(sections []db.Section) []db.Section {
+	return slices.DeleteFunc(sections, func(s db.Section) bool { return s.IsTemporary })
 }
 
 // BatchDeleteSections deletes multiple sections
@@ -272,9 +277,11 @@ func getSectionsForList(c *fiber.Ctx) ([]db.Section, error) {
 		if !OwnsList(c, listID) {
 			return nil, ErrListNotFound
 		}
-		return db.GetSectionsByList(listID)
+		sections, err := db.GetSectionsByList(listID)
+		return selectableSections(sections), err
 	}
-	return db.GetAllSections(WorkspaceID(c))
+	sections, err := db.GetAllSections(WorkspaceID(c))
+	return selectableSections(sections), err
 }
 
 // Helper to return sections for modal

@@ -1,0 +1,13 @@
+{{define "partials/create_section_button"}}
+<button type="button" x-show="!hasUserSections" x-cloak @click="openSectionManager()"
+    class="flex flex-1 md:flex-none items-center justify-center gap-2 min-w-0 px-2 md:px-4 py-2.5 rounded-lg border border-yuzu-400 dark:border-yuzu-600 text-yuzu-700 dark:text-yuzu-300 hover:bg-yuzu-50 dark:hover:bg-yuzu-900/30 text-sm font-medium">
+    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path>
+    </svg>
+    <span x-text="t('sections.create')"></span>
+</button>
+{{end}}
+
+{{define "partials/no_section_hint"}}
+<p x-show="!hasUserSections && stats.total === 0" x-cloak class="mt-2 text-xs text-stone-500 dark:text-stone-400" x-text="t('items.without_section')"></p>
+{{end}}

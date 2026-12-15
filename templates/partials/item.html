@@ -101,7 +101,7 @@
                 class="absolute right-0 mt-1 w-40 bg-white dark:bg-stone-800 rounded-lg shadow-xl border border-stone-200 dark:border-stone-700 z-50 py-1"
             >
                 {{range .Sections}}
-                {{if ne .ID $.Item.SectionID}}
+                {{if and (not .IsTemporary) (ne .ID $.Item.SectionID)}}
                 <button
                     @click="open = false; $data.moveItemDesktop({{$.Item.ID}}, {{$.Item.SectionID}}, {{.ID}})"
                     class="block w-full text-left px-3 py-1.5 text-sm text-stone-600 dark:text-stone-300 hover:bg-stone-50 dark:hover:bg-stone-700"

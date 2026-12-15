@@ -195,6 +195,21 @@ func applyOfflineOperation(tx *sql.Tx, workspaceID int64, clientID string, opera
 			values[field] = parentID
 		}
 	}
+	if operation.Entity == "item" {
+		// Resolve list_id after the parent ownership check. Do not change the
+		// original operation: its exact payload identifies a replay.
+		if listID, ok := values["list_id"]; ok {
+			sectionID, err := GetOrCreateTemporarySectionTx(tx, listID.(int64))
+			if err == sql.ErrNoRows {
+				return result, false, offlineConflict("The destination list no longer exists")
+			}
+			if err != nil {
+				return result, false, err
+			}
+			delete(values, "list_id")
+			values["section_id"] = sectionID
+		}
+	}
 	if operation.Entity == "list" {
 		if name, supplied := values["name"]; supplied {
 			var count int
@@ -301,8 +316,7 @@ func applyOfflineOperation(tx *sql.Tx, workspaceID int64, clientID string, opera
 		}
 		changed = true
 		if operation.Entity == "item" {
-			if _, err := tx.Exec(`INSERT INTO item_history (workspace_id, name, last_section_id, usage_count) VALUES (?, ?, ?, 1)
-				ON CONFLICT(workspace_id, name COLLATE NOCASE) DO UPDATE SET usage_count = usage_count + 1, last_section_id = excluded.last_section_id, last_used_at = strftime('%s', 'now')`, workspaceID, values["name"], values["section_id"]); err != nil {
+			if _, err := tx.Exec(saveItemHistorySQL, workspaceID, values["name"], values["section_id"]); err != nil {
 				return result, false, err
 			}
 		}
@@ -313,6 +327,15 @@ func applyOfflineOperation(tx *sql.Tx, workspaceID int64, clientID string, opera
 		}
 		if !exists {
 			return result, false, offlineConflict("The " + operation.Entity + " was deleted by another shopper")
+		}
+		if operation.Entity == "section" && (values["name"] != nil || values["list_id"] != nil) {
+			var temporary bool
+			if err := tx.QueryRow("SELECT is_temporary FROM sections WHERE id = ?", result.ServerID).Scan(&temporary); err != nil {
+				return result, false, err
+			}
+			if temporary {
+				return result, false, offlineConflict("A temporary section follows its list")
+			}
 		}
 		if operation.Entity == "item" && values["completed"] == true {
 			var wasCompleted bool
@@ -428,7 +451,7 @@ func validateOfflineValues(operation OfflineOperation) (map[string]interface{}, 
 	allowed := map[string]map[string]bool{
 		"list":    {"name": true, "icon": true, "show_completed": true, "sort_order": true, "is_active": true},
 		"section": {"name": true, "list_id": true, "sort_mode": true, "sort_order": true},
-		"item":    {"name": true, "description": true, "quantity": true, "completed": true, "uncertain": true, "section_id": true, "sort_order": true},
+		"item":    {"name": true, "description": true, "quantity": true, "completed": true, "uncertain": true, "section_id": true, "list_id": operation.Action == "create", "sort_order": true},
 	}[operation.Entity]
 	values := make(map[string]interface{}, len(operation.Values))
 	if operation.Action == "delete" && len(operation.Values) > 0 {
@@ -495,8 +518,8 @@ func validateOfflineValues(operation OfflineOperation) (map[string]interface{}, 
 		if operation.Entity == "section" {
 			required = append(required, "list_id")
 		}
-		if operation.Entity == "item" {
-			required = append(required, "section_id")
+		if operation.Entity == "item" && (values["section_id"] == nil) == (values["list_id"] == nil) {
+			return nil, offlineInvalid("An item requires exactly one of section_id or list_id")
 		}
 		for _, field := range required {
 			if _, exists := values[field]; !exists {
@@ -539,7 +562,7 @@ func offlineSnapshotTx(tx *sql.Tx, workspaceID int64) (OfflineSnapshot, error) {
 	if err != nil {
 		return snapshot, err
 	}
-	rows, err = tx.Query(`SELECT s.id, s.list_id, s.name, s.sort_order, COALESCE(s.sort_mode, 'manual'), s.created_at, COALESCE(s.updated_at, 0)
+	rows, err = tx.Query(`SELECT s.id, s.list_id, s.name, s.sort_order, COALESCE(s.sort_mode, 'manual'), s.created_at, COALESCE(s.updated_at, 0), s.is_temporary
 		FROM sections s JOIN lists l ON l.id = s.list_id
 		WHERE l.workspace_id = ? AND l.name != '[HISTORY]' AND s.name != '[HISTORY]' ORDER BY s.list_id, s.sort_order, s.id`, workspaceID)
 	if err != nil {

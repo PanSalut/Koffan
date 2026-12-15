@@ -33,6 +33,7 @@
   },
   "items": {
     "deleted": "已删除“{{name}}”",
+    "without_section": "你可以直接添加此商品，无需创建分类。",
     "add_or_search_product": "添加 / 搜索商品",
     "what_to_buy": "想买什么？",
     "note": "备注...",
@@ -63,6 +64,7 @@
     "select": "选择",
     "no_sections": "暂无分类",
     "add_first_section": "添加第一个分类以开始",
+    "create": "创建分类",
     "add_section_btn": "添加第一个分类",
     "default": "常规"
   },

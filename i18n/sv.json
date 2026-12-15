@@ -33,6 +33,7 @@
   },
   "items": {
     "deleted": "”{{name}}” har tagits bort",
+    "without_section": "Du kan lägga till den här varan utan avdelning.",
     "add_or_search_product": "Lägg till / sök efter en produkt",
     "what_to_buy": "Vad skall köpas?",
     "note": "Notis...",
@@ -63,6 +64,7 @@
     "select": "Välj",
     "no_sections": "Inga avdelningar",
     "add_first_section": "Lägg till din första avdelning för att komma igång",
+    "create": "Skapa avdelning",
     "add_section_btn": "Lägg till första avdelningen",
     "default": "Allmänt"
   },

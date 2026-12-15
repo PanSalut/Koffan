@@ -373,7 +373,7 @@
         async crudMoveEntity(entity, id, direction) {
             await this.initCRUD();
             const row = this.crudFind(entity, id);
-            const rows = entityItems(this.crudState(), entity).filter(other => entity !== 'section' || other.list_id === row.list_id).sort(byOrder);
+            const rows = entityItems(this.crudState(), entity).filter(other => entity !== 'section' || (other.list_id === row.list_id && !other.is_temporary)).sort(byOrder);
             const index = rows.findIndex(other => other.id === row.id);
             const otherIndex = index + (direction === 'up' ? -1 : 1);
             if (otherIndex < 0 || otherIndex >= rows.length) return;
@@ -438,6 +438,12 @@
         const destroy = original.destroy;
         return Object.assign(original, common, {
             addingHistorySuggestion: false,
+            hasUserSections: false,
+            userSectionIds: [],
+            openSectionManager() {
+                this.showManageSections = true;
+                this.$nextTick(() => this.$refs.newSectionName?.focus());
+            },
 
             async init() {
                 if (this._crudStarted) return;
@@ -507,7 +513,7 @@
             async crudReorderSections(ids) {
                 await this.initCRUD();
                 const listId = this.currentListId();
-                const sections = new Set(this.crudState().sections.filter(section => section.list_id === listId).map(section => section.id));
+                const sections = new Set(this.crudState().sections.filter(section => section.list_id === listId && !section.is_temporary).map(section => section.id));
                 const order = ids.map(id => this._crud.resolveID('section', id));
                 if (new Set(order).size !== sections.size || order.length !== sections.size || order.some(id => !sections.has(id))) return;
                 return this.crudSaveOrder('section', order);
@@ -539,6 +545,12 @@
 
                 this.showCompleted = list.show_completed;
                 const rawSections = state.sections.filter(section => section.list_id === listId).sort(byOrder);
+                // A temporary section groups existing items only. It never becomes a
+                // selectable destination, even when it shares a name with a real one.
+                const userSections = rawSections.filter(section => !section.is_temporary);
+                this.hasUserSections = userSections.length > 0;
+                this.userSectionIds = userSections.map(section => section.id);
+                if (!this._crudHasRendered && !this.hasUserSections) this.addItemQuantity = 1;
                 const sectionIds = new Set(rawSections.map(section => section.id));
                 const items = state.items.filter(item => sectionIds.has(item.section_id));
                 this._currentProductNames = new Set(items.map(item => normalizeForExactMatch(item.name)));
@@ -553,7 +565,7 @@
                     : rawSections;
 
                 const destinations = state.lists.filter(row => row.id !== listId).sort(byOrder)
-                    .map(row => ({ id: row.id, name: row.name, icon: row.icon, sections: state.sections.filter(section => section.list_id === row.id).sort(byOrder).map(section => ({ id: section.id, name: section.name })) }))
+                    .map(row => ({ id: row.id, name: row.name, icon: row.icon, sections: state.sections.filter(section => section.list_id === row.id && !section.is_temporary).sort(byOrder).map(section => ({ id: section.id, name: section.name })) }))
                     .filter(destination => destination.sections.length);
                 const stats = { total: items.length, completed: items.filter(item => item.completed).length, percentage: items.length ? Math.round(items.filter(item => item.completed).length / items.length * 100) : 0 };
                 const container = document.getElementById('sections-list');
@@ -567,7 +579,7 @@
                     let el = document.getElementById(`section-${section.id}`);
                     const signature = JSON.stringify([section.name,section.sort_mode,list.show_completed]);
                     if (!el || el.dataset.crudSignature !== signature) {
-                        const html = window.OfflineView.section(section, [], sections);
+                        const html = window.OfflineView.section(section, [], userSections);
                         if (el) { el.insertAdjacentHTML('afterend',html); Alpine.destroyTree(el); el.remove(); }
                         else container.insertAdjacentHTML('beforeend',html);
                         el = document.getElementById(`section-${section.id}`);
@@ -588,7 +600,7 @@
                         if (row && before && withoutCompletion(before) === withoutCompletion(item)) {
                             if (before.completed !== item.completed) this._applyOfflineToggle(item.id,section.id,item.completed,false);
                         } else {
-                            const html = window.OfflineView.item(item,sections,destinations);
+                            const html = window.OfflineView.item(item,userSections,destinations);
                             if (row) { row.insertAdjacentHTML('afterend',html); Alpine.destroyTree(row); row.remove(); }
                             else target.insertAdjacentHTML('beforeend',html);
                             row = document.getElementById(`item-${item.id}`);
@@ -616,17 +628,18 @@
                     if ((previous ? previous.nextElementSibling : container.firstElementChild) !== el) container.insertBefore(el,previous ? previous.nextElementSibling : container.firstElementChild);
                     previous = el;
                 }
-                const selectSignature = JSON.stringify(sections.map(section => [section.id,section.name]));
+                const selectable = sections.filter(section => !section.is_temporary);
+                const selectSignature = JSON.stringify(selectable.map(section => [section.id,section.name]));
                 if (this._crudSectionsSignature !== selectSignature) {
-                    this.updateSectionSelects(sections);
-                    this.refreshAllMoveMenus(sections);
+                    this.updateSectionSelects(selectable);
+                    this.refreshAllMoveMenus(selectable);
                     this._crudSectionsSignature = selectSignature;
                 }
                 const manage = document.getElementById('manage-sections-list');
                 if (manage && !this._draggingManageSections) {
-                    const signature = JSON.stringify(rawSections.map(section => [section.id, section.name, section.sort_order]));
+                    const signature = JSON.stringify(userSections.map(section => [section.id, section.name, section.sort_order]));
                     if (manage.dataset.signature !== signature) {
-                        manage.innerHTML = window.OfflineView.manageSections(rawSections);
+                        manage.innerHTML = window.OfflineView.manageSections(userSections);
                         manage.dataset.signature = signature;
                     }
                 }
@@ -720,10 +733,6 @@
                 try {
                     await this.initCRUD();
                     const sectionId = await this.resolveHistorySection(suggestion, desktopSectionSelect ?? mobileQuickAddSectionSelect);
-                    if (!sectionId) {
-                        window.Toast?.show(t('sections.add_first_section'), 'warning');
-                        return;
-                    }
                     await this.crudAddItem(sectionId, suggestion.name);
                 } finally {
                     this.addingHistorySuggestion = false;
@@ -731,7 +740,9 @@
             },
             async resolveHistorySection(suggestion, sectionSelect) {
                 const listId = this.currentListId();
-                const sections = this.crudState().sections.filter(section => section.list_id === listId);
+                const sections = this.crudState().sections.filter(section => section.list_id === listId && !section.is_temporary);
+                // A suggestion must not silently create the list's first real section.
+                if (!sections.length) return;
                 const sectionName = normalizeForExactMatch(suggestion.last_section_name);
                 const section = sections.find(row => row.id === suggestion.last_section_id)
                     || (sectionName && sections.find(row => normalizeForExactMatch(row.name) === sectionName));
@@ -757,7 +768,12 @@
                 const parsedQuantity = Number(quantity);
                 const normalizedQuantity = Number.isSafeInteger(parsedQuantity) && parsedQuantity > 0 ? parsedQuantity : 0;
                 const state = this.crudState();
-                const existing = state.items.find(item => item.section_id === Number(sectionId) && item.name.replace(/[A-Z]/g,c=>c.toLowerCase()) === name.replace(/[A-Z]/g,c=>c.toLowerCase()));
+                const listId = this.currentListId();
+                const sections = state.sections.filter(section => section.list_id === listId);
+                const destination = sectionId ? this.crudFind('section', sectionId)
+                    : sections.find(section => !section.is_temporary) || sections.find(section => section.is_temporary);
+                if (sectionId && (!destination || destination.is_temporary)) throw new Error('The destination section no longer exists');
+                const existing = state.items.find(item => item.section_id === destination?.id && item.name.replace(/[A-Z]/g,c=>c.toLowerCase()) === name.replace(/[A-Z]/g,c=>c.toLowerCase()));
                 if (existing) {
                     if (existing.completed) {
                         const values = { completed: false };
@@ -766,15 +782,20 @@
                     }
                     return;
                 }
+                const parent = destination && !destination.is_temporary ? { section_id: destination.id } : { list_id: listId };
                 return this.crudMutate('item', 'create', undefined, {
-                    section_id: Number(sectionId), name, description, quantity: normalizedQuantity
+                    ...parent, name, description, quantity: normalizedQuantity
                 }, { prepend: this.getNewItemPosition() === 'top' });
             },
             async submitAddItemForm(form) {
                 const values = Object.fromEntries(new FormData(form));
                 if (!values.name?.trim()) return;
+                const searchQuery = this.searchQuery;
                 await this.crudAddItem(values.section_id,values.name.trim(),values.description?.trim()||'',values.quantity);
+                if (this.searchQuery !== searchQuery) return;
                 this._resetDesktopAddForm(form);
+                if (!this.hasUserSections) this.addItemQuantity = 1;
+                this.clearSearch();
             },
             async submitAddItemFormMobile(form) {
                 const values = Object.fromEntries(new FormData(form));
@@ -782,6 +803,7 @@
                 const searchQuery = this.searchQuery;
                 await this.crudAddItem(values.section_id,values.name.trim(),values.description?.trim()||'',values.quantity);
                 this._resetMobileAddForm(form);
+                if (!this.hasUserSections) this.addItemQuantity = 1;
                 if (this.searchQuery === searchQuery) this.clearSearch();
             },
             async deleteItemDirect(id) {

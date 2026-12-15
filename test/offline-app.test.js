@@ -246,7 +246,7 @@ test('the mobile add button preserves the product name for submission', async ()
     context.FormData = class { constructor(form) { return Object.entries(form); } };
     const template = fs.readFileSync(require.resolve('../templates/list.html'), 'utf8');
     const start = template.indexOf('// Clear product name input in the add bar');
-    const end = template.indexOf('// Clear the desktop search on form submission.', start);
+    const end = template.indexOf('</script>', start);
     vm.runInContext(template.slice(start, end), context);
 
     // Both buttons share a positioned ancestor containing the search input.
@@ -283,6 +283,49 @@ test('a failed mobile add keeps the search and form open for correction', async 
     await assert.rejects(app.submitAddItemFormMobile({name: 'Pears', section_id: '99'}), /destination section/);
     assert.equal(app.searchQuery, 'Pears');
     assert.equal(app._crud.pendingCount, 0);
+});
+
+test('both quick-add forms save directly to a list without sections, including an offline list', async () => {
+    const { app, context } = await modelHarness();
+    const list = await app.crudMutate('list', 'create', undefined, {name: 'Course du soir'});
+    context.location.pathname = '/offline/list';
+    context.location.search = '?list_id=' + list.entity_id;
+    context.FormData = class { constructor(form) { return Object.entries(form); } };
+    app._resetDesktopAddForm = app._resetMobileAddForm = () => {};
+    app.clearSearch = () => { app.searchQuery = ''; };
+    app.searchQuery = 'Lait';
+    await app.submitAddItemForm({name: 'Lait', description: 'Entier', quantity: '2'});
+    assert.equal(app.searchQuery, '');
+    app.searchQuery = 'Riz';
+    await app.submitAddItemFormMobile({name: 'Riz', quantity: '1'});
+    const group = app.crudState().sections.find(s => s.list_id === list.entity_id);
+    assert.equal(group.name, 'Course du soir');
+    assert.equal(group.is_temporary, true);
+    const items = app.crudState().items.filter(item => item.section_id === group.id);
+    assert.deepEqual(items.map(item => [item.name, item.description, item.quantity]), [['Lait', 'Entier', 2], ['Riz', '', 1]]);
+    await app.toggleItem(items[0].id);
+    await app.crudAddItem(undefined, 'Lait');
+    assert.equal(app.crudFind('item', items[0].id).completed, false);
+    assert.equal(app.crudState().items.filter(i => i.section_id === group.id).length, 2);
+});
+
+test('history leaves section setup optional and the temporary group stays out of real section order', async () => {
+    const { app, context } = await modelHarness();
+    const list = await app.crudMutate('list', 'create', undefined, {name: 'Weekend'});
+    context.location.pathname = '/lists/' + list.entity_id;
+    app.$refs = {};
+    app.isOnline = true;
+    app.historySectionMode = 'auto_create_section';
+    await app.addHistorySuggestion({name: 'Pommes', last_section_name: 'Fruits'});
+    const localSections = () => app.crudState().sections.filter(s => s.list_id === list.entity_id);
+    assert.deepEqual(localSections().map(s => s.is_temporary), [true]);
+    const real = await app.crudMutate('section', 'create', undefined, {name: 'Weekend', list_id: list.entity_id});
+    const other = await app.crudMutate('section', 'create', undefined, {name: 'Fruits', list_id: list.entity_id});
+    await app.crudReorderSections([other.entity_id, real.entity_id]);
+    assert.equal(app.crudFind('section', other.entity_id).sort_order, 0);
+    assert.equal(await app.resolveHistorySection({last_section_name: 'Weekend'}), real.entity_id);
+    await app.crudAddItem(real.entity_id, 'Poires');
+    assert.equal(app.crudState().items.find(i => i.name === 'Poires').section_id, real.entity_id);
 });
 
 test('mobile deletion closes the action sheet and the toast restores the same product offline', async () => {

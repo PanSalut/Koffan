@@ -140,12 +140,13 @@ func migrateHistorySectionNames() {
 					SELECT workspace_id FROM lists WHERE id = NEW.list_id
 				);
 			END`,
-		`CREATE TRIGGER IF NOT EXISTS history_section_on_item_move AFTER UPDATE OF section_id ON items
+		`DROP TRIGGER IF EXISTS history_section_on_item_move`,
+		`CREATE TRIGGER IF NOT EXISTS history_section_on_move_to_real AFTER UPDATE OF section_id ON items
 			WHEN NEW.section_id IS NOT OLD.section_id
 			BEGIN
 				UPDATE item_history SET last_section_id = NEW.section_id
 				WHERE name = NEW.name AND workspace_id = (
-					SELECT l.workspace_id FROM sections s JOIN lists l ON l.id = s.list_id WHERE s.id = NEW.section_id
+					SELECT l.workspace_id FROM sections s JOIN lists l ON l.id = s.list_id WHERE s.id = NEW.section_id AND NOT s.is_temporary
 				);
 			END`,
 	} {
@@ -187,6 +188,7 @@ func migrateHistoryWorkspace() {
 	for _, stmt := range []string{
 		`DROP TRIGGER IF EXISTS history_section_on_rename`,
 		`DROP TRIGGER IF EXISTS history_section_on_item_move`,
+		`DROP TRIGGER IF EXISTS history_section_on_move_to_real`,
 		`CREATE TABLE item_history_new (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			workspace_id INTEGER NOT NULL DEFAULT 1,

@@ -86,6 +86,128 @@ test('new parent and child chains remain usable offline and map to real IDs afte
     assert.equal(client.pendingCount, 0);
 });
 
+test('items created without a section share one local group and send only a list reference', async () => {
+    const snapshot = {
+        lists: [{ id: 10, name: 'Weekend' }],
+        sections: [{ id: 20, list_id: 10, name: 'Weekend', is_temporary: true, sort_order: -1 }],
+        items: [{ id: 31, section_id: 20, name: 'Bread' }, { id: 30, section_id: 20, name: 'Milk' }]
+    };
+    const { client, storage } = await model({ snapshot: blank() });
+    const list = await client.mutate({ entity: 'list', action: 'create', values: { name: 'Weekend' } });
+    const add = name => ({ entity: 'item', action: 'create', values: { list_id: list.entity_id, name } });
+    await client.mutateMany([add('Milk'), { ...add('Bread'), prepend: true }]);
+    const { sections, items } = client.getState();
+    assert.equal(sections.length, 1);
+    assert.ok(sections[0].id < 0 && sections[0].is_temporary);
+    assert.equal(sections[0].name, 'Weekend');
+    assert.equal(sections[0].sort_order, -1);
+    assert.ok(items.every(item => item.section_id === sections[0].id && !('list_id' in item)));
+    assert.deepEqual(items.sort((a, b) => a.sort_order - b.sort_order).map(item => item.name), ['Bread', 'Milk']);
+    let transmitted;
+    const reloaded = new OfflineCRUD({ storage, request: async (_url, options) => {
+        transmitted = JSON.parse(options.body);
+        return ack(transmitted, snapshot, { '-1': 10, '-2': 30, '-3': 31 });
+    } });
+    await reloaded.init();
+    assert.deepEqual(reloaded.getState().sections, sections);
+    await reloaded.sync();
+    assert.deepEqual(transmitted.operations.map(op => op.entity), ['list', 'item', 'item']);
+    assert.ok(transmitted.operations.slice(1).every(op => op.values.list_id === list.entity_id && !('section_id' in op.values)));
+    assert.deepEqual(reloaded.getState(), snapshot);
+});
+
+test('the list group follows renames and survives purchases but vanishes on the last move or deletion', async () => {
+    const { client } = await model({ snapshot: { ...blank(), lists: [{ id: 1, name: 'Weekend' }] } });
+    const first = await client.mutate({ entity: 'item', action: 'create', values: { list_id: 1, name: 'Milk' } });
+    const second = await client.mutate({ entity: 'item', action: 'create', values: { list_id: 1, name: 'Bread' } });
+    const [group] = client.getState().sections;
+    const real = await client.mutate({ entity: 'section', action: 'create', values: { list_id: 1, name: 'Weekend' } });
+    await client.mutate({ entity: 'list', action: 'update', entity_id: 1, values: { name: 'Picnic' } });
+    await client.mutate({ entity: 'item', action: 'update', entity_id: first.entity_id, values: { completed: true } });
+    await client.mutate({ entity: 'item', action: 'delete', entity_id: second.entity_id });
+    assert.deepEqual(client.getState().sections.map(s => [s.id, s.name]), [[group.id, 'Picnic'], [real.entity_id, 'Weekend']]);
+    const deletion = await client.mutate({ entity: 'item', action: 'delete', entity_id: first.entity_id, undo_ms: 3000 });
+    assert.deepEqual(client.getState().sections.map(s => s.id), [real.entity_id]);
+    await client.discardOperation(deletion.id, { undoDeletion: true });
+    assert.equal(client.getState().items[0].section_id, group.id);
+    assert.equal(client.getState().sections[0].name, 'Picnic');
+    await client.mutate({ entity: 'item', action: 'update', entity_id: first.entity_id, values: { section_id: real.entity_id } });
+    assert.deepEqual(client.getState().sections.map(s => s.id), [real.entity_id]);
+    assert.equal(client.getState().items[0].section_id, real.entity_id);
+});
+
+test('a remote group absorbs pending additions even if a real section appeared on another device', async () => {
+    const remote = base();
+    remote.sections.push({ id: 7, list_id: 1, name: 'Shopping', is_temporary: true, sort_order: -1 });
+    remote.items.push({ id: 8, section_id: 7, name: 'Rice', sort_order: 0 });
+    const { client } = await model({ snapshot: { ...blank(), lists: remote.lists }, request: async () => ok(remote) });
+    const pending = await client.mutate({ entity: 'item', action: 'create', values: { list_id: 1, name: 'Bread' } });
+    await client.refresh();
+    const state = client.getState();
+    assert.deepEqual(state.sections, remote.sections);
+    assert.equal(state.items.find(item => item.id === pending.entity_id).section_id, 7);
+    assert.equal(state.items.find(item => item.id === pending.entity_id).sort_order, 1);
+    assert.deepEqual(client.getPendingOperations(), [pending]);
+});
+
+test('a list acknowledgement remaps pending unsectioned items without changing the local group', async () => {
+    const { client, storage } = await model({ snapshot: blank() });
+    const list = await client.mutate({ entity: 'list', action: 'create', values: { name: 'Picnic' } });
+    await client.mutate({ entity: 'item', action: 'create', values: { list_id: list.entity_id, name: 'Bread' } });
+    const id = client.getState().sections[0].id;
+    const record = storage.read();
+    record.aliases.list[list.entity_id] = 9;
+    record.operations.shift();
+    record.snapshot = { ...blank(), lists: [{ id: 9, name: 'Picnic' }] };
+    record.native_rebase = true;
+    record.revision++;
+    await storage.setMetadata('offline_crud', record);
+    await client.reload();
+    const state = client.getState();
+    assert.equal(state.sections.length, 1);
+    assert.equal(state.sections[0].list_id, 9);
+    assert.equal(state.sections[0].id, id);
+    assert.equal(state.items[0].section_id, id);
+});
+
+test('a pending edit stays visible in the replacement group after a remote deletion', async () => {
+    const snapshot = base();
+    snapshot.sections[0] = { id: 2, name: 'Shopping', list_id: 1, is_temporary: true };
+    const remote = {
+        lists: [{ id: 1, name: 'Trip' }],
+        sections: [{ id: 4, name: 'Trip', list_id: 1, is_temporary: true }],
+        items: [{ id: 5, name: 'Bread', section_id: 4 }]
+    };
+    const { client } = await model({ snapshot, request: async () => ok(remote) });
+    const edit = await client.mutate({ entity: 'item', action: 'update', entity_id: 3, values: { name: 'Oat milk' } });
+    await client.refresh();
+    assert.deepEqual(client.getState().sections, remote.sections);
+    assert.equal(client.getState().items.find(item => item.name === 'Oat milk').section_id, 4);
+    await client.discardOperation(edit.id);
+    assert.deepEqual(client.getState(), remote);
+});
+
+test('invalid destinations and temporary section references never enter the queue', async () => {
+    const { client, storage } = await model({ snapshot: { ...blank(), lists: [{ id: 1, name: 'Weekend' }] } });
+    const item = await client.mutate({ entity: 'item', action: 'create', values: { list_id: 1, name: 'Milk' } });
+    const [group] = client.getState().sections;
+    const before = storage.read();
+    for (const input of [
+        { entity: 'item', action: 'create', values: { name: 'Bread' } },
+        { entity: 'item', action: 'create', values: { name: 'Bread', list_id: 999 } },
+        { entity: 'item', action: 'create', values: { name: 'Bread', list_id: 1, section_id: 2 } },
+        { entity: 'item', action: 'create', values: { name: 'Bread', section_id: group.id } },
+        { entity: 'item', action: 'update', entity_id: item.entity_id, values: { list_id: 1 } },
+        { entity: 'item', action: 'update', entity_id: item.entity_id, values: { section_id: group.id } },
+        { entity: 'section', action: 'update', entity_id: group.id, values: { name: 'Real' } },
+        { entity: 'section', action: 'delete', entity_id: group.id }
+    ]) await assert.rejects(client.mutate(input));
+    assert.deepEqual(storage.read(), before);
+    await client.mutate({ entity: 'item', action: 'delete', entity_id: item.entity_id });
+    await assert.rejects(client.mutate({ entity: 'section', action: 'delete', entity_id: group.id }));
+    assert.ok(client.getPendingOperations().every(operation => operation.entity === 'item'));
+});
+
 test('creating, editing and deleting an item offline replays each intent in order', async () => {
     let transmitted;
     const { client } = await model({ request: async (_url, options) => {

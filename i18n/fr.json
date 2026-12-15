@@ -33,6 +33,7 @@
   },
   "items": {
     "deleted": "« {{name}} » supprimé",
+    "without_section": "Vous pouvez ajouter ce produit sans rayon.",
     "add_or_search_product": "Ajouter / Rechercher un produit",
     "what_to_buy": "Qu'acheter ?",
     "note": "Note...",
@@ -63,6 +64,7 @@
     "select": "Sélectionner",
     "no_sections": "Aucun rayon",
     "add_first_section": "Ajoutez votre premier rayon pour commencer",
+    "create": "Créer un rayon",
     "add_section_btn": "Ajouter premier rayon",
     "default": "Général"
   },

@@ -33,6 +33,7 @@
   },
   "items": {
     "deleted": "«{{name}}» eliminado",
+    "without_section": "Pode adicionar este produto sem secção.",
     "add_or_search_product": "Adicionar / procurar um produto",
     "what_to_buy": "O que comprar?",
     "note": "Nota...",
@@ -63,6 +64,7 @@
     "select": "Selecionar",
     "no_sections": "Sem secções",
     "add_first_section": "Adicione a sua primeira secção para começar",
+    "create": "Criar secção",
     "add_section_btn": "Adicionar primeira secção",
     "default": "Geral"
   },

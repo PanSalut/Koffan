@@ -198,6 +198,7 @@
         [data-sort-mode="alphabetical_desc"] .drag-handle { display: none; }
         /* "Move" only targets other sections, so hide it when the list has just one. */
         body:not(:has(#sections-list > [data-section-id] ~ [data-section-id])) .item-move { display: none; }
+        .item-move:has(> [x-show="open"]:empty) { display: none; }
         .shopping-item[data-completed="true"] {
             gap: 0.75rem;
         }
@@ -431,6 +432,9 @@
                 overscroll-behavior-y: contain;
             }
 
+            .shopping-list-content > #sections-list:has(> #empty-no-products:not([hidden])) {
+                margin-block: auto;
+            }
             .shopping-list-content > #sections-list {
                 flex: none;
                 margin-top: auto;
@@ -558,7 +562,7 @@
 
         /* Desktop : la ligne d'ajout n'apparaît que lorsque la recherche
            contient au moins 2 caractères (classe search-active). Le
-           display:none inline posé quand il n'y a aucune section reste prioritaire. */
+           bouton de création remplace le sélecteur quand la liste n'a pas de rayon. */
         @media (min-width: 768px) {
             #desktop-add-form { display: none; }
             .search-active #desktop-add-form { display: block; }

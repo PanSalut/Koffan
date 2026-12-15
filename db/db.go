@@ -208,8 +208,43 @@ func runMigrations() {
 	// Migration: Add show_completed to lists
 	migrateListShowCompleted()
 
+	migrateTemporarySections()
+
 	// Migration: users, workspaces and per-workspace data
 	migrateWorkspaces()
+}
+
+// An item always has a section, including when its author hasn't set up any
+// aisles. Never infer this flag from names: a real section can share the name
+// of its list. Keep the invariant for all writers, including the REST API.
+func migrateTemporarySections() {
+	addColumn("sections", "is_temporary", "BOOLEAN NOT NULL DEFAULT FALSE")
+	_, err := DB.Exec(`
+		CREATE UNIQUE INDEX IF NOT EXISTS idx_sections_temporary ON sections(list_id) WHERE is_temporary;
+
+		CREATE TRIGGER IF NOT EXISTS temporary_section_rename AFTER UPDATE OF name ON lists
+		WHEN NEW.name IS NOT OLD.name
+		BEGIN
+			UPDATE sections SET name = NEW.name, updated_at = strftime('%s', 'now')
+			WHERE list_id = NEW.id AND is_temporary;
+		END;
+
+		CREATE TRIGGER IF NOT EXISTS temporary_section_after_delete AFTER DELETE ON items
+		BEGIN
+			DELETE FROM sections WHERE id = OLD.section_id AND is_temporary
+				AND NOT EXISTS (SELECT 1 FROM items WHERE section_id = OLD.section_id);
+		END;
+
+		CREATE TRIGGER IF NOT EXISTS temporary_section_after_move AFTER UPDATE OF section_id ON items
+		WHEN NEW.section_id IS NOT OLD.section_id
+		BEGIN
+			DELETE FROM sections WHERE id = OLD.section_id AND is_temporary
+				AND NOT EXISTS (SELECT 1 FROM items WHERE section_id = OLD.section_id);
+		END;
+	`)
+	if err != nil {
+		log.Fatal("Temporary section migration failed:", err)
+	}
 }
 
 func migrateToMultipleLists() {

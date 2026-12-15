@@ -34,6 +34,16 @@ test('new local items retain the existing row contracts and all item controls', 
     assert.doesNotMatch(html, /pending-sync|offline-sync-badge|status\.syncing|bg-yuzu-50/);
 });
 
+test('temporary sections show the list name and check-all but never offer editing or moves into them', () => {
+    const group = { id: -10, list_id: 1, name: 'Marché & maison', is_temporary: true };
+    const html = view.section(group);
+    assert.match(html, /data-temporary/);
+    assert.match(html, /Marché &amp; maison/);
+    assert.match(html, /toggleAllItems\(-10\)/);
+    assert.doesNotMatch(html, /crudUpdateSection|cycleSortMode|@dblclick/);
+    assert.doesNotMatch(view.item(base, [group, ...sections]), /moveItemDesktop\(-7,-2,-10\)/);
+});
+
 test('completed and uncertain items share row layout while exposing their semantic states', () => {
     const html = view.item({ ...base, completed: true, uncertain: true }, sections);
     assert.match(html, /data-completed="true"/);

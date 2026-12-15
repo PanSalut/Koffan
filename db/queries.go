@@ -10,14 +10,15 @@ import (
 
 // Section represents a shopping list section
 type Section struct {
-	ID        int64     `json:"id"`
-	ListID    int64     `json:"list_id"`
-	Name      string    `json:"name"`
-	SortOrder int       `json:"sort_order"`
-	SortMode  string    `json:"sort_mode"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt int64     `json:"updated_at"`
-	Items     []Item    `json:"items"`
+	ID          int64     `json:"id"`
+	ListID      int64     `json:"list_id"`
+	Name        string    `json:"name"`
+	IsTemporary bool      `json:"is_temporary,omitempty"`
+	SortOrder   int       `json:"sort_order"`
+	SortMode    string    `json:"sort_mode"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   int64     `json:"updated_at"`
+	Items       []Item    `json:"items"`
 }
 
 // Item represents a shopping list item
@@ -375,7 +376,7 @@ func scanSectionRows(rows *sql.Rows) ([]Section, error) {
 	var sections []Section
 	for rows.Next() {
 		var s Section
-		if err := rows.Scan(&s.ID, &s.ListID, &s.Name, &s.SortOrder, &s.SortMode, &s.CreatedAt, &s.UpdatedAt); err != nil {
+		if err := rows.Scan(&s.ID, &s.ListID, &s.Name, &s.SortOrder, &s.SortMode, &s.CreatedAt, &s.UpdatedAt, &s.IsTemporary); err != nil {
 			return nil, err
 		}
 		sections = append(sections, s)
@@ -389,7 +390,7 @@ func scanSectionRows(rows *sql.Rows) ([]Section, error) {
 // GetSectionsByList returns all sections for a specific list along with their items.
 func GetSectionsByList(listID int64) ([]Section, error) {
 	rows, err := DB.Query(`
-		SELECT id, list_id, name, sort_order, COALESCE(sort_mode, 'manual'), created_at, COALESCE(updated_at, 0)
+		SELECT id, list_id, name, sort_order, COALESCE(sort_mode, 'manual'), created_at, COALESCE(updated_at, 0), is_temporary
 		FROM sections
 		WHERE list_id = ?
 		ORDER BY sort_order ASC
@@ -416,7 +417,7 @@ func GetSectionsByList(listID int64) ([]Section, error) {
 // getAllSectionsInWorkspace returns all sections of a workspace (fallback when it has no active list).
 func getAllSectionsInWorkspace(workspaceID int64) ([]Section, error) {
 	rows, err := DB.Query(`
-		SELECT s.id, s.list_id, s.name, s.sort_order, COALESCE(s.sort_mode, 'manual'), s.created_at, COALESCE(s.updated_at, 0)
+		SELECT s.id, s.list_id, s.name, s.sort_order, COALESCE(s.sort_mode, 'manual'), s.created_at, COALESCE(s.updated_at, 0), s.is_temporary
 		FROM sections s JOIN lists l ON l.id = s.list_id
 		WHERE l.workspace_id = ?
 		ORDER BY s.sort_order ASC
@@ -442,9 +443,9 @@ func getAllSectionsInWorkspace(workspaceID int64) ([]Section, error) {
 func GetSectionByID(id int64) (*Section, error) {
 	var s Section
 	err := DB.QueryRow(`
-		SELECT id, list_id, name, sort_order, COALESCE(sort_mode, 'manual'), created_at, COALESCE(updated_at, 0)
+		SELECT id, list_id, name, sort_order, COALESCE(sort_mode, 'manual'), created_at, COALESCE(updated_at, 0), is_temporary
 		FROM sections WHERE id = ?
-	`, id).Scan(&s.ID, &s.ListID, &s.Name, &s.SortOrder, &s.SortMode, &s.CreatedAt, &s.UpdatedAt)
+	`, id).Scan(&s.ID, &s.ListID, &s.Name, &s.SortOrder, &s.SortMode, &s.CreatedAt, &s.UpdatedAt, &s.IsTemporary)
 	if err != nil {
 		return nil, err
 	}
@@ -481,7 +482,7 @@ func CreateSectionForList(listID int64, name string) (*Section, error) {
 }
 
 func UpdateSection(id int64, name string) (*Section, error) {
-	_, err := DB.Exec(`UPDATE sections SET name = ?, updated_at = strftime('%s', 'now') WHERE id = ?`, name, id)
+	_, err := DB.Exec(`UPDATE sections SET name = ?, updated_at = strftime('%s', 'now') WHERE id = ? AND NOT is_temporary`, name, id)
 	if err != nil {
 		return nil, err
 	}
@@ -1232,16 +1233,19 @@ type ItemSuggestion struct {
 	UsageCount      int    `json:"usage_count"`
 }
 
+// Unassigned products count towards suggestions but their list name must
+// never be learned as a section to create on another list.
+const saveItemHistorySQL = `
+	INSERT INTO item_history (workspace_id, name, last_section_id, usage_count)
+	VALUES (?, ?, (SELECT id FROM sections WHERE id = ? AND NOT is_temporary), 1)
+	ON CONFLICT(workspace_id, name COLLATE NOCASE) DO UPDATE SET
+		last_section_id = COALESCE(excluded.last_section_id, item_history.last_section_id),
+		usage_count = usage_count + 1,
+		last_used_at = strftime('%s', 'now')`
+
 // SaveItemHistory saves or updates item name in history for auto-completion
 func SaveItemHistory(workspaceID int64, name string, sectionID int64) error {
-	_, err := DB.Exec(`
-		INSERT INTO item_history (workspace_id, name, last_section_id, usage_count, last_used_at)
-		VALUES (?, ?, ?, 1, strftime('%s', 'now'))
-		ON CONFLICT(workspace_id, name COLLATE NOCASE) DO UPDATE SET
-			last_section_id = excluded.last_section_id,
-			usage_count = usage_count + 1,
-			last_used_at = strftime('%s', 'now')
-	`, workspaceID, name, sectionID)
+	_, err := DB.Exec(saveItemHistorySQL, workspaceID, name, sectionID)
 	return err
 }
 
@@ -1725,7 +1729,7 @@ func ApplyTemplateToList(templateID, listID int64) error {
 		// Find or create section in target list
 		var sectionID int64
 		err := tx.QueryRow(`
-			SELECT id FROM sections WHERE list_id = ? AND name = ? COLLATE NOCASE
+			SELECT id FROM sections WHERE list_id = ? AND name = ? COLLATE NOCASE AND NOT is_temporary
 		`, listID, sectionName).Scan(&sectionID)
 
 		if err != nil {
@@ -1935,6 +1939,22 @@ func CreateListTx(tx *sql.Tx, workspaceID int64, name, icon string) (*List, erro
 	return &l, nil
 }
 
+// GetOrCreateTemporarySectionTx resolves an unassigned item in the same
+// transaction that inserts it. The caller has already checked list ownership.
+// A queued offline add still belongs here if somebody has since set up aisles.
+func GetOrCreateTemporarySectionTx(tx *sql.Tx, listID int64) (int64, error) {
+	var id int64
+	err := tx.QueryRow("SELECT id FROM sections WHERE list_id = ? AND is_temporary", listID).Scan(&id)
+	if err == sql.ErrNoRows {
+		err = tx.QueryRow(`
+			INSERT INTO sections (list_id, name, sort_order, is_temporary)
+			SELECT id, name, -1, TRUE FROM lists WHERE id = ? AND name != '[HISTORY]'
+			RETURNING id
+		`, listID).Scan(&id)
+	}
+	return id, err
+}
+
 // CreateSectionForListTx creates a section within a transaction
 func CreateSectionForListTx(tx *sql.Tx, listID int64, name string, sortOrder int) (*Section, error) {
 	result, err := tx.Exec(`
@@ -1982,13 +2002,7 @@ func CreateItemTx(tx *sql.Tx, sectionID int64, name, description string, quantit
 
 // SaveItemHistoryTx saves item name to history within a transaction
 func SaveItemHistoryTx(tx *sql.Tx, workspaceID int64, name string, sectionID int64) {
-	tx.Exec(`
-		INSERT INTO item_history (workspace_id, name, last_section_id, usage_count)
-		VALUES (?, ?, ?, 1)
-		ON CONFLICT(workspace_id, name COLLATE NOCASE) DO UPDATE SET
-			usage_count = usage_count + 1,
-			last_section_id = excluded.last_section_id
-	`, workspaceID, name, sectionID)
+	tx.Exec(saveItemHistorySQL, workspaceID, name, sectionID)
 }
 
 // GetMaxSectionOrderTx gets max sort_order for sections in a list within a transaction
@@ -2016,7 +2030,7 @@ func GetSectionIDByNameTx(tx *sql.Tx, workspaceID int64, sectionName string) int
 	err := tx.QueryRow(`
 		SELECT s.id FROM sections s
 		JOIN lists l ON l.id = s.list_id
-		WHERE s.name = ? COLLATE NOCASE AND l.workspace_id = ?
+		WHERE s.name = ? COLLATE NOCASE AND l.workspace_id = ? AND NOT s.is_temporary
 		ORDER BY s.id
 		LIMIT 1
 	`, sectionName, workspaceID).Scan(&sectionID)
@@ -2035,7 +2049,7 @@ func GetSectionNameForItem(workspaceID int64, itemName string) string {
 		SELECT s.name FROM items i
 		JOIN sections s ON i.section_id = s.id
 		JOIN lists l ON l.id = s.list_id
-		WHERE i.name = ? COLLATE NOCASE AND l.workspace_id = ?
+		WHERE i.name = ? COLLATE NOCASE AND l.workspace_id = ? AND NOT s.is_temporary
 		LIMIT 1
 	`, itemName, workspaceID).Scan(&sectionName)
 

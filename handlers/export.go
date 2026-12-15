@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"shopping-list/db"
+	"slices"
 	"strconv"
 	"time"
 
@@ -39,8 +40,9 @@ type ExportList struct {
 
 // ExportSection represents a section with items
 type ExportSection struct {
-	Name  string       `json:"name"`
-	Items []ExportItem `json:"items"`
+	Name        string       `json:"name"`
+	IsTemporary bool         `json:"is_temporary,omitempty"`
+	Items       []ExportItem `json:"items"`
 }
 
 // ExportItem represents a shopping item
@@ -143,8 +145,9 @@ func exportAllAsJSON(c *fiber.Ctx, lists []db.List, includeTemplates, includeHis
 
 		for _, section := range sections {
 			exportSection := ExportSection{
-				Name:  section.Name,
-				Items: make([]ExportItem, 0, len(section.Items)),
+				Name:        section.Name,
+				IsTemporary: section.IsTemporary,
+				Items:       make([]ExportItem, 0, len(section.Items)),
 			}
 
 			for _, item := range section.Items {
@@ -233,8 +236,9 @@ func exportListAsJSON(c *fiber.Ctx, list *db.List, sections []db.Section) error 
 
 	for _, section := range sections {
 		exportSection := ExportSection{
-			Name:  section.Name,
-			Items: make([]ExportItem, 0, len(section.Items)),
+			Name:        section.Name,
+			IsTemporary: section.IsTemporary,
+			Items:       make([]ExportItem, 0, len(section.Items)),
 		}
 
 		for _, item := range section.Items {
@@ -259,6 +263,42 @@ func exportListAsJSON(c *fiber.Ctx, list *db.List, sections []db.Section) error 
 	return c.JSON(exportData)
 }
 
+// Keep the original eight columns for ordinary lists. Add one explicit flag
+// only when needed: the list and a real section can have identical names.
+func writeCSVLists(writer *csv.Writer, lists []db.List, byList map[int64][]db.Section) int {
+	header := []string{"list_name", "list_icon", "section_name", "item_name", "item_description", "item_completed", "item_uncertain", "item_quantity"}
+	for _, sections := range byList {
+		if slices.ContainsFunc(sections, func(s db.Section) bool { return s.IsTemporary }) {
+			header = append(header, "section_is_temporary")
+			break
+		}
+	}
+	writer.Write(header)
+	for _, list := range lists {
+		sections, ok := byList[list.ID]
+		if !ok {
+			continue
+		}
+		hasItems := false
+		for _, section := range sections {
+			for _, item := range section.Items {
+				hasItems = true
+				writer.Write([]string{
+					list.Name, list.Icon, section.Name, item.Name, item.Description,
+					strconv.FormatBool(item.Completed), strconv.FormatBool(item.Uncertain),
+					strconv.Itoa(item.Quantity), strconv.FormatBool(section.IsTemporary),
+				}[:len(header)])
+			}
+		}
+		if !hasItems {
+			row := make([]string, len(header))
+			row[0], row[1] = list.Name, list.Icon
+			writer.Write(row)
+		}
+	}
+	return len(header)
+}
+
 func exportAllAsCSV(c *fiber.Ctx, lists []db.List) error {
 	includeHistory := c.Query("include_history", "true") == "true"
 	delimiter := c.Query("delimiter", ",")
@@ -277,46 +317,14 @@ func exportAllAsCSV(c *fiber.Ctx, lists []db.List) error {
 	}
 	defer writer.Flush()
 
-	// Header
-	writer.Write([]string{"list_name", "list_icon", "section_name", "item_name", "item_description", "item_completed", "item_uncertain", "item_quantity"})
-
+	byList := make(map[int64][]db.Section, len(lists))
 	for _, list := range lists {
 		sections, err := db.GetSectionsByList(list.ID)
-		if err != nil {
-			continue
-		}
-
-		hasItems := false
-		for _, section := range sections {
-			for _, item := range section.Items {
-				hasItems = true
-				writer.Write([]string{
-					list.Name,
-					list.Icon,
-					section.Name,
-					item.Name,
-					item.Description,
-					strconv.FormatBool(item.Completed),
-					strconv.FormatBool(item.Uncertain),
-					strconv.Itoa(item.Quantity),
-				})
-			}
-		}
-
-		// Export empty list with just name and icon
-		if !hasItems {
-			writer.Write([]string{
-				list.Name,
-				list.Icon,
-				"",
-				"",
-				"",
-				"",
-				"",
-				"",
-			})
+		if err == nil {
+			byList[list.ID] = sections
 		}
 	}
+	columns := writeCSVLists(writer, lists, byList)
 
 	// Export history if requested
 	// Format: [HISTORY],,item_name,last_section,usage_count,,
@@ -338,7 +346,8 @@ func exportAllAsCSV(c *fiber.Ctx, lists []db.List) error {
 					"",
 					"",
 					"",
-				})
+					"",
+				}[:columns])
 			}
 		}
 	}
@@ -357,23 +366,7 @@ func exportListAsCSV(c *fiber.Ctx, list *db.List, sections []db.Section) error {
 	writer := csv.NewWriter(c.Response().BodyWriter())
 	defer writer.Flush()
 
-	// Header
-	writer.Write([]string{"list_name", "list_icon", "section_name", "item_name", "item_description", "item_completed", "item_uncertain", "item_quantity"})
-
-	for _, section := range sections {
-		for _, item := range section.Items {
-			writer.Write([]string{
-				list.Name,
-				list.Icon,
-				section.Name,
-				item.Name,
-				item.Description,
-				strconv.FormatBool(item.Completed),
-				strconv.FormatBool(item.Uncertain),
-				strconv.Itoa(item.Quantity),
-			})
-		}
-	}
+	writeCSVLists(writer, []db.List{*list}, map[int64][]db.Section{list.ID: sections})
 
 	return nil
 }

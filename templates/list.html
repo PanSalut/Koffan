@@ -57,7 +57,7 @@
                     <!-- Toggle bought items visibility -->
                     <button
                         x-show="!isSearchActive" x-cloak
-                        @click="toggleAllCompletedSections({{.List.ID}})"
+                        @click="toggleAllCompletedSections(currentListId())"
                         class="p-1.5 rounded-lg transition-colors"
                         :class="allCompletedSectionsOpen ? 'text-stone-400 hover:text-stone-600 dark:text-stone-500 dark:hover:text-stone-300' : 'text-yuzu-600 hover:text-yuzu-600'"
                         :title="allCompletedSectionsOpen ? t('list.hide_completed') : t('list.show_completed')"
@@ -114,7 +114,7 @@
                     <!-- Toggle bought items visibility -->
                     <button
                         x-show="!isSearchActive" x-cloak
-                        @click="toggleAllCompletedSections({{.List.ID}})"
+                        @click="toggleAllCompletedSections(currentListId())"
                         class="p-1.5 rounded-lg transition-colors"
                         :class="allCompletedSectionsOpen ? 'text-stone-400 hover:text-stone-600 dark:text-stone-500 dark:hover:text-stone-300' : 'text-yuzu-600 hover:text-yuzu-600'"
                         :title="allCompletedSectionsOpen ? t('list.hide_completed') : t('list.show_completed')"
@@ -196,16 +196,17 @@
                     </svg>
                 </button>
             </div>
-            <div id="desktop-add-form" class="mt-2" {{if not .Sections}}style="display:none"{{end}}>
+            <div id="desktop-add-form" class="mt-2">
                 <form
                     id="add-item-form"
                     @submit.prevent="$data.submitAddItemForm($el)"
                     class="flex items-center gap-3"
                 >
-                    <select name="section_id" x-ref="desktopSectionSelect" required
+                    {{template "partials/create_section_button" .}}
+                    <select name="section_id" x-ref="desktopSectionSelect" x-show="hasUserSections" :disabled="!hasUserSections" required
                         class="w-40 border border-stone-200 dark:border-stone-600 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-yuzu-600 dark:focus:ring-yuzu-400 focus:border-transparent bg-stone-50 dark:bg-stone-700 text-stone-700 dark:text-stone-200">
                         {{range $index, $section := .Sections}}
-                        <option value="{{$section.ID}}" {{if eq $index 0}}selected{{end}}>{{$section.Name}}</option>
+                        {{if not $section.IsTemporary}}<option value="{{$section.ID}}">{{$section.Name}}</option>{{end}}
                         {{end}}
                     </select>
                     <input type="hidden" name="name" id="item-name-input" x-ref="desktopNameInput" :value="searchQuery">
@@ -246,12 +247,13 @@
                         x-text="t('common.add')">
                     </button>
                 </form>
+                {{template "partials/no_section_hint" .}}
             </div>
         </div>
-        <p x-show="searchQuery && searchResults.length > 0" x-cloak class="mt-2 text-xs text-stone-500 dark:text-stone-400">
+        <p x-show="isSearchActive && searchResults.length > 0" x-cloak class="mt-2 text-xs text-stone-500 dark:text-stone-400">
             <span x-text="t('items.search_found')"></span> <span x-text="searchResults.length"></span>
         </p>
-        <p x-show="searchQuery && searchQuery.length >= 2 && searchResults.length === 0" x-cloak class="mt-2 text-xs text-stone-400 dark:text-stone-500">
+        <p x-show="isSearchActive && stats.total > 0 && searchResults.length === 0" x-cloak class="mt-2 text-xs text-stone-400 dark:text-stone-500">
             <span x-text="t('items.search_no_results', {query: searchQuery})"></span>
         </p>
     </div>
@@ -266,36 +268,23 @@
             {{template "partials/section" dict "Section" . "Sections" $.Sections "ShowCompleted" $.ShowCompleted}}
             {{end}}
 
-            <!-- Empty State - sections exist but no products -->
-            {{if and .Sections (eq .Stats.TotalItems 0)}}
-            <div id="empty-no-products" class="text-center py-20">
-                <div class="w-16 h-16 mx-auto mb-4 bg-stone-100 dark:bg-stone-800 rounded-2xl flex items-center justify-center">
-                    <svg class="w-8 h-8 text-stone-400 dark:text-stone-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"></path>
+            <div id="empty-no-products" class="text-center py-20" {{if .Stats.TotalItems}}hidden{{end}}>
+                <div x-show="!hasUserSections">
+                    <svg class="w-12 h-12 mx-auto mb-4 text-stone-400 dark:text-stone-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.25" d="M7 9l4-6m6 6-4-6M2 9h20M3 9l2 11h14l2-11M9 13v3m6-3v3"></path>
                     </svg>
+                    <p class="text-stone-400 dark:text-stone-500 first-letter:uppercase" x-text="t('list.empty_list')"></p>
                 </div>
-                <p class="text-stone-600 dark:text-stone-300 font-medium" x-text="t('items.no_items')"></p>
-                <p class="text-sm text-stone-400 dark:text-stone-500 mt-1" x-text="t('items.add_first_item')"></p>
-            </div>
-            {{end}}
-
-            <!-- Empty State - no sections -->
-            {{if not .Sections}}
-            <div id="empty-no-sections" class="text-center py-20">
-                <div class="w-16 h-16 mx-auto mb-4 bg-stone-100 dark:bg-stone-800 rounded-2xl flex items-center justify-center">
-                    <svg class="w-8 h-8 text-stone-400 dark:text-stone-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"></path>
-                    </svg>
+                <div x-show="hasUserSections">
+                    <div class="w-16 h-16 mx-auto mb-4 bg-stone-100 dark:bg-stone-800 rounded-2xl flex items-center justify-center">
+                        <svg class="w-8 h-8 text-stone-400 dark:text-stone-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"></path>
+                        </svg>
+                    </div>
+                    <p class="text-stone-600 dark:text-stone-300 font-medium" x-text="t('items.no_items')"></p>
+                    <p class="text-sm text-stone-400 dark:text-stone-500 mt-1" x-text="t('items.add_first_item')"></p>
                 </div>
-                <p class="text-stone-600 dark:text-stone-300 font-medium" x-text="t('sections.no_sections')"></p>
-                <p class="text-sm text-stone-400 dark:text-stone-500 mt-1" x-text="t('sections.add_first_section')"></p>
-                <button
-                    @click="showManageSections = true"
-                    class="mt-4 bg-yuzu-400 hover:bg-yuzu-500 text-yuzu-950 px-5 py-2.5 rounded-lg text-sm font-medium transition-colors"
-                    x-text="t('sections.add_section_btn')">
-                </button>
             </div>
-            {{end}}
         </div>
 
         <section x-show="historySuggestions.length > 0" x-cloak aria-labelledby="history-suggestions-title"
@@ -341,7 +330,7 @@
 
     <!-- Mobile search and quick add -->
     <div class="shopping-list-controls md:hidden relative mx-5 mb-3 z-40 safe-area-pb flex min-h-0 flex-col gap-2.5">
-        <p x-show="searchQuery && searchQuery.length >= 2 && searchResults.length === 0" x-cloak style="margin-bottom: 0.2em;" class="shrink-0 px-2 text-xs text-stone-400 dark:text-stone-500">
+        <p x-show="isSearchActive && stats.total > 0 && searchResults.length === 0" x-cloak style="margin-bottom: 0.2em;" class="shrink-0 px-2 text-xs text-stone-400 dark:text-stone-500">
             <span x-text="t('items.search_no_results', {query: searchQuery})"></span>
         </p>
         <div class="flex min-h-0 flex-col bg-white dark:bg-stone-800 border border-yuzu-300 dark:border-yuzu-700 shadow-xl rounded-2xl p-2">
@@ -385,10 +374,11 @@
                 class="mt-1.5 min-h-0 overflow-y-auto p-0.5"
             >
                 <div class="flex gap-2">
-                    <select name="section_id" x-ref="mobileQuickAddSectionSelect" required
+                    {{template "partials/create_section_button" .}}
+                    <select name="section_id" x-ref="mobileQuickAddSectionSelect" x-show="hasUserSections" :disabled="!hasUserSections" required
                         class="min-w-0 flex-1 border border-stone-200 dark:border-stone-600 rounded-lg px-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-yuzu-600 dark:focus:ring-yuzu-400 bg-stone-50 dark:bg-stone-700 text-stone-800 dark:text-stone-100">
                         {{range $index, $section := .Sections}}
-                        <option value="{{$section.ID}}" {{if eq $index 0}}selected{{end}}>{{$section.Name}}</option>
+                        {{if not $section.IsTemporary}}<option value="{{$section.ID}}">{{$section.Name}}</option>{{end}}
                         {{end}}
                     </select>
                     <!-- Le nom du produit est le contenu de la barre de recherche -->
@@ -421,6 +411,7 @@
                         </svg>
                     </button>
                 </div>
+                {{template "partials/no_section_hint" .}}
             </form>
         </div>
     </div>
@@ -437,10 +428,11 @@
                 @submit.prevent="$data.submitAddItemFormMobile($el)"
                 class="space-y-4"
             >
-                <select name="section_id" x-ref="mobileSectionSelect" required
+                {{template "partials/create_section_button" .}}
+                <select name="section_id" x-ref="mobileSectionSelect" x-show="hasUserSections" :disabled="!hasUserSections" required
                     class="w-full border border-stone-200 dark:border-stone-600 rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-yuzu-600 dark:focus:ring-yuzu-400 bg-stone-50 dark:bg-stone-700 text-stone-800 dark:text-stone-100">
                     {{range $index, $section := .Sections}}
-                    <option value="{{$section.ID}}" {{if eq $index 0}}selected{{end}}>{{$section.Name}}</option>
+                    {{if not $section.IsTemporary}}<option value="{{$section.ID}}">{{$section.Name}}</option>{{end}}
                     {{end}}
                 </select>
                 <div class="relative">
@@ -528,7 +520,7 @@
         <div class="mobile-sheet mobile-sheet-scroll relative bg-white dark:bg-stone-800 rounded-t-2xl md:rounded-2xl w-full md:max-w-lg p-6">
             <div class="flex items-center justify-between mb-6">
                 <h3 class="text-lg font-semibold text-stone-800 dark:text-stone-100" x-text="t('sections.title')"></h3>
-                <button @click="showManageSections = false" class="p-1 text-stone-400 hover:text-stone-600 dark:text-stone-500 dark:hover:text-stone-300 rounded-lg hover:bg-stone-100 dark:hover:bg-stone-700">
+                <button :aria-label="t('common.close')" @click="showManageSections = false" class="p-1 text-stone-400 hover:text-stone-600 dark:text-stone-500 dark:hover:text-stone-300 rounded-lg hover:bg-stone-100 dark:hover:bg-stone-700">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
                     </svg>
@@ -541,7 +533,7 @@
                 class="flex flex-col gap-2 mb-6"
             >
                 <div class="flex gap-2">
-                    <input type="text" name="name" :placeholder="t('sections.new_section')" required
+                    <input type="text" name="name" x-ref="newSectionName" :placeholder="t('sections.new_section')" required
                         class="flex-1 border border-stone-200 dark:border-stone-600 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-yuzu-600 dark:focus:ring-yuzu-400 bg-white dark:bg-stone-700 text-stone-800 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500">
                     <button type="submit" class="bg-yuzu-400 hover:bg-yuzu-500 text-yuzu-950 px-4 py-2.5 rounded-lg text-sm font-medium transition-colors"
                         x-text="t('common.add')">
@@ -550,7 +542,7 @@
             </form>
 
             <!-- Sections list -->
-            <div class="mb-4">
+            <div class="mb-4" x-show="hasUserSections">
                 <div class="flex items-center justify-between mb-3">
                     <p class="text-xs text-stone-500 dark:text-stone-400 uppercase tracking-wide font-medium" x-text="t('sections.section_list')"></p>
                     <button
@@ -562,7 +554,7 @@
 
                 <div id="manage-sections-list" x-init="initManageSectionsSortable($el)" class="space-y-2 max-h-64 overflow-y-auto">
                     {{range $index, $section := .Sections}}
-                    {{template "partials/manage_section_item" dict "Section" $section "Index" $index "Total" (len $.Sections)}}
+                    {{if not $section.IsTemporary}}{{template "partials/manage_section_item" dict "Section" $section "Index" $index "Total" (len $.Sections)}}{{end}}
                     {{end}}
                 </div>
             </div>
@@ -630,7 +622,7 @@
                     <span x-text="mobileActionItem?.uncertain ? t('actions.certain') : t('actions.uncertain')"></span>
                 </button>
 
-                <div x-data="{ showSections: false }" class="item-move">
+                <div x-data="{ showSections: false }" x-show="userSectionIds.some(id => id !== mobileActionItem?.section_id)" class="item-move">
                     <button @click="showSections = !showSections"
                         class="w-full flex items-center gap-3 p-3 rounded-xl bg-stone-100 dark:bg-stone-700 text-stone-700 dark:text-stone-200">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -643,11 +635,13 @@
                     </button>
                     <div x-show="showSections" x-cloak class="mt-2 space-y-1 ml-8">
                         {{range .Sections}}
+                        {{if not .IsTemporary}}
                         <button @click="moveToSection({{.ID}})"
                             class="w-full text-left p-2 rounded-lg text-sm text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-700"
                             x-show="mobileActionItem?.section_id != {{.ID}}">
                             {{.Name}}
                         </button>
+                        {{end}}
                         {{end}}
                     </div>
                 </div>
@@ -1360,52 +1354,5 @@ document.addEventListener('submit', function (event) {
     }
 })();
 
-// Clear the desktop search on form submission. The mobile form clears it after saving.
-(function () {
-    function clearSearchInputsAfterSubmit() {
-        const searchInputs = Array.from(
-            document.querySelectorAll('input[x-model="searchQuery"]')
-        );
-        const seen = new Set();
-
-        searchInputs.forEach((input) => {
-            if (!input || seen.has(input)) return;
-            seen.add(input);
-            if (input.value !== '') {
-                input.value = '';
-                input.dispatchEvent(new Event('input', { bubbles: true }));
-                input.dispatchEvent(new Event('change', { bubbles: true }));
-            }
-        });
-
-        const root = document.querySelector('[x-data*="shoppingList"]');
-        if (root && window.Alpine && typeof window.Alpine.$data === 'function') {
-            try {
-                const scope = window.Alpine.$data(root);
-                if (scope) {
-                    if (typeof scope.searchQuery === 'string' && scope.searchQuery !== '') {
-                        scope.searchQuery = '';
-                    }
-                    if (Array.isArray(scope.searchResults) && scope.searchResults.length > 0) {
-                        scope.searchResults = [];
-                    }
-                }
-            } catch (_) {}
-        }
-    }
-
-    document.addEventListener(
-        'submit',
-        function (event) {
-            const form = event.target;
-            if (form?.id === 'add-item-form') {
-                setTimeout(clearSearchInputsAfterSubmit, 0);
-                requestAnimationFrame(clearSearchInputsAfterSubmit);
-                setTimeout(clearSearchInputsAfterSubmit, 80);
-            }
-        },
-        false
-    );
-})();
 </script>
 {{end}}

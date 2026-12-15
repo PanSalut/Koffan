@@ -33,6 +33,7 @@
   },
   "items": {
     "deleted": "‘{{name}}’ verwijderd",
+    "without_section": "Je kunt dit product zonder categorie toevoegen.",
     "add_or_search_product": "Product toevoegen / zoeken",
     "what_to_buy": "Wat kopen?",
     "note": "Notitie...",
@@ -63,6 +64,7 @@
     "select": "Selecteren",
     "no_sections": "Geen categorieën",
     "add_first_section": "Voeg je eerste categorie toe",
+    "create": "Categorie maken",
     "add_section_btn": "Eerste categorie toevoegen",
     "default": "Standaard"
   },

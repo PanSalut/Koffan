@@ -33,6 +33,7 @@
   },
   "items": {
     "deleted": "Produkt „{{name}}“ byl odstraněn",
+    "without_section": "Tento produkt můžete přidat i bez sekce.",
     "add_or_search_product": "Přidat / vyhledat produkt",
     "what_to_buy": "Co koupit?",
     "note": "Poznámka...",
@@ -63,6 +64,7 @@
     "select": "Vybrat",
     "no_sections": "Žádné sekce",
     "add_first_section": "Přidej první sekci pro začátek",
+    "create": "Vytvořit sekci",
     "add_section_btn": "Přidat první sekci",
     "default": "Obecné"
   },

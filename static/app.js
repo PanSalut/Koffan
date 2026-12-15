@@ -123,59 +123,11 @@ window.handleSectionFormError = function(form, xhr) {
     form.appendChild(errorDiv);
 };
 
-// Check and update all empty states (no sections / no products) and add form visibility
+// The same empty state works with or without a section. Quick add is always available.
 window.checkEmptyStates = function() {
-    const sl = document.getElementById('sections-list');
-    if (!sl) return;
-    const hasSections = sl.querySelector('[data-section-id]') !== null;
-    const hasItems = sl.querySelector('[id^="item-"]') !== null;
-    const daf = document.getElementById('desktop-add-form');
-    const mab = document.getElementById('mobile-add-item-btn');
-
-    if (!hasSections) {
-        // No sections: show "No sections", hide "No products", hide add form
-        document.getElementById('empty-no-products')?.remove();
-        if (!document.getElementById('empty-no-sections')) {
-            sl.insertAdjacentHTML('beforeend',
-                '<div id="empty-no-sections" class="text-center py-20">' +
-                '<div class="w-16 h-16 mx-auto mb-4 bg-stone-100 dark:bg-stone-800 rounded-2xl flex items-center justify-center">' +
-                '<svg class="w-8 h-8 text-stone-400 dark:text-stone-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">' +
-                '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"></path>' +
-                '</svg></div>' +
-                '<p class="text-stone-600 dark:text-stone-300 font-medium" x-text="t(\'sections.no_sections\')"></p>' +
-                '<p class="text-sm text-stone-400 dark:text-stone-500 mt-1" x-text="t(\'sections.add_first_section\')"></p>' +
-                '<button @click="showManageSections = true" class="mt-4 bg-yuzu-400 hover:bg-yuzu-500 text-yuzu-950 px-5 py-2.5 rounded-lg text-sm font-medium transition-colors" x-text="t(\'sections.add_section_btn\')"></button>' +
-                '</div>'
-            );
-            Alpine.initTree(document.getElementById('empty-no-sections'));
-        }
-        if (daf) daf.style.display = 'none';
-        if (mab) mab.style.display = 'none';
-    } else if (!hasItems) {
-        // Sections exist but no items: show "No products", hide "No sections", show add form
-        document.getElementById('empty-no-sections')?.remove();
-        if (!document.getElementById('empty-no-products')) {
-            sl.insertAdjacentHTML('beforeend',
-                '<div id="empty-no-products" class="text-center py-20">' +
-                '<div class="w-16 h-16 mx-auto mb-4 bg-stone-100 dark:bg-stone-800 rounded-2xl flex items-center justify-center">' +
-                '<svg class="w-8 h-8 text-stone-400 dark:text-stone-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">' +
-                '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"></path>' +
-                '</svg></div>' +
-                '<p class="text-stone-600 dark:text-stone-300 font-medium" x-text="t(\'items.no_items\')"></p>' +
-                '<p class="text-sm text-stone-400 dark:text-stone-500 mt-1" x-text="t(\'items.add_first_item\')"></p>' +
-                '</div>'
-            );
-            Alpine.initTree(document.getElementById('empty-no-products'));
-        }
-        if (daf) daf.style.removeProperty('display');
-        if (mab) mab.style.removeProperty('display');
-    } else {
-        // Has sections and items: remove all empty states, show add form
-        document.getElementById('empty-no-sections')?.remove();
-        document.getElementById('empty-no-products')?.remove();
-        if (daf) daf.style.removeProperty('display');
-        if (mab) mab.style.removeProperty('display');
-    }
+    const list = document.getElementById('sections-list');
+    const empty = document.getElementById('empty-no-products');
+    if (list && empty) empty.hidden = !!list.querySelector('.shopping-item');
 };
 
 // Fuzzy Search Utilities
@@ -1923,7 +1875,7 @@ function shoppingList() {
                 if (container) {
                     this.insertItemHTML(container, html);
                 }
-                document.getElementById('empty-no-products')?.remove();
+                window.checkEmptyStates();
                 section.classList.remove('hidden');
                 this.updateSectionCounter(section);
             } catch (e) {
@@ -2495,12 +2447,12 @@ function shoppingList() {
             }
 
             // New item: insert an optimistic pending-sync row at the top of the section.
-            document.getElementById('empty-no-products')?.remove();
             if (sectionEl) {
                 sectionEl.classList.remove('hidden');
                 const itemsContainer = sectionEl.querySelector('.active-items');
                 if (itemsContainer) {
                     itemsContainer.insertAdjacentHTML('afterbegin', createOfflineItemHtml(tempId, name, desc, sectionId));
+                    window.checkEmptyStates();
                 }
 
                 const counter = sectionEl.querySelector('.section-counter');
@@ -2579,7 +2531,7 @@ function shoppingList() {
                                 if (activeContainer) {
                                     this.insertItemHTML(activeContainer, html);
                                 }
-                                document.getElementById('empty-no-products')?.remove();
+                                window.checkEmptyStates();
                                 section.classList.remove('hidden');
                                 this.updateSectionCounter(section);
                             }
@@ -2663,7 +2615,7 @@ function shoppingList() {
                             if (activeContainer) {
                                 this.insertItemHTML(activeContainer, html);
                             }
-                            document.getElementById('empty-no-products')?.remove();
+                            window.checkEmptyStates();
                             section.classList.remove('hidden');
                             this.updateSectionCounter(section);
                         }
@@ -2802,7 +2754,7 @@ function shoppingList() {
                 ghostClass: 'sortable-ghost',
                 chosenClass: 'sortable-chosen',
                 dragClass: 'sortable-drag',
-                group: 'items',
+                group: { name: 'items', put: !sectionEl?.hasAttribute?.('data-temporary') },
                 // Dragging starts only from the handle, which cannot scroll the
                 // page (touch-action: none), so no press-and-hold delay is needed.
                 touchStartThreshold: 5,
