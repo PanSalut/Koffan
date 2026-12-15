@@ -143,7 +143,7 @@ The following is a shortened example. Copy the complete `en.json` file when addi
 
 ## Supported Languages
 
-The app currently includes these 18 catalogs. Use the `meta.code` value for `DEFAULT_LANG` and language selection; Ukrainian uses code `uk` even though its file is named `ua.json`.
+The app currently includes these 19 catalogs. Use the `meta.code` value for `DEFAULT_LANG` and language selection; Ukrainian uses code `uk` even though its file is named `ua.json`.
 
 | Code | Language | File |
 |------|----------|------|
@@ -160,6 +160,7 @@ The app currently includes these 18 catalogs. Use the `meta.code` value for `DEF
 | `no` | Norsk | `no.json` |
 | `pl` | Polski | `pl.json` |
 | `pt` | Português | `pt.json` |
+| `ro` | Română | `ro.json` |
 | `ru` | Русский | `ru.json` |
 | `sk` | Slovenčina | `sk.json` |
 | `sv` | Svenska | `sv.json` |

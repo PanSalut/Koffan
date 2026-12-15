@@ -377,6 +377,10 @@ func DeleteUser(id int64) error {
 	if _, err := tx.Exec(`DELETE FROM sessions WHERE user_id = ?`, id); err != nil {
 		return err
 	}
+	// Their browsers stop getting pantry notifications.
+	if _, err := tx.Exec(`DELETE FROM push_subscriptions WHERE user_id = ?`, id); err != nil {
+		return err
+	}
 	return tx.Commit()
 }
 
@@ -555,6 +559,10 @@ func RemoveMember(workspaceID, userID int64) error {
 	if _, err := tx.Exec(`UPDATE sessions SET workspace_id = NULL WHERE user_id = ? AND workspace_id = ?`, userID, workspaceID); err != nil {
 		return err
 	}
+	// ...and their browsers stop getting this workspace's pantry notifications.
+	if _, err := tx.Exec(`DELETE FROM push_subscriptions WHERE user_id = ? AND workspace_id = ?`, userID, workspaceID); err != nil {
+		return err
+	}
 	return tx.Commit()
 }
 
@@ -572,6 +580,7 @@ func DeleteWorkspace(id int64) error {
 		`DELETE FROM lists WHERE workspace_id = ?`,
 		`DELETE FROM templates WHERE workspace_id = ?`,
 		`DELETE FROM item_history WHERE workspace_id = ?`,
+		`DELETE FROM pantry_items WHERE workspace_id = ?`,
 		`UPDATE sessions SET workspace_id = NULL WHERE workspace_id = ?`,
 		`DELETE FROM workspaces WHERE id = ?`,
 	} {
@@ -646,7 +655,7 @@ func CreateUserSession(id string, expiresAt, userID, workspaceID int64) error {
 	return err
 }
 
-// ClearWorkspaceData deletes every list, template and history entry of one
+// ClearWorkspaceData deletes every list, template, history entry and pantry item of one
 // workspace (the "clear database" action, scoped so it cannot touch others).
 func ClearWorkspaceData(workspaceID int64) error {
 	tx, err := DB.Begin()
@@ -658,6 +667,7 @@ func ClearWorkspaceData(workspaceID int64) error {
 		`DELETE FROM lists WHERE workspace_id = ?`,
 		`DELETE FROM templates WHERE workspace_id = ?`,
 		`DELETE FROM item_history WHERE workspace_id = ?`,
+		`DELETE FROM pantry_items WHERE workspace_id = ?`,
 	} {
 		if _, err := tx.Exec(stmt, workspaceID); err != nil {
 			return err

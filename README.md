@@ -62,11 +62,12 @@ I built the first version in **Next.js**, but it turned out to be very resource-
 - Real-time synchronization (WebSocket)
 - Responsive interface (mobile-first)
 - **Dark mode** - Automatic theme based on system preferences
-- Support for [18 languages](i18n/README.md#supported-languages), including all offline and synchronization messages
+- Support for [19 languages](i18n/README.md#supported-languages), including all offline and synchronization messages
 - Simple login - one shared password, or personal accounts with `MULTI_USER=true`
 - Rate limiting protection against brute-force attacks
 - **REST API** - Programmatic access for integrations and migrations ([docs](https://github.com/PanSalut/Koffan/wiki/REST-API))
 - **Outbound webhooks** - Signed item events for automation tools such as n8n, Node-RED, and Zapier ([docs](https://github.com/PanSalut/Koffan/wiki/Webhooks))
+- **Pantry** - Track the food you have at home with its expiration date, see what to buy again, and get a morning push notification when something expires ([details](#pantry-and-expiry-notifications))
 
 ## Shopping Offline
 
@@ -228,6 +229,10 @@ docker compose -f docker-compose.local.yaml up -d
 | `WEBHOOK_URL` | *(disabled)* | HTTP or HTTPS endpoint for outbound item events |
 | `WEBHOOK_SECRET` | *(none)* | Secret used to sign webhook payloads with HMAC-SHA256 |
 | `WEBHOOK_EVENTS` | *(all item events)* | Comma-separated filter: `item.created`, `item.updated`, `item.completed`, `item.deleted` |
+| `PANTRY_SOON_DAYS` | `3` | A pantry product "expires soon" when it expires within this many days (0 to 60) |
+| `PANTRY_CHECK_HOUR` | `9` | Hour of the day (0 to 23, server time) when the daily expiry check sends notifications |
+| `PUSH_SUBJECT` | `https://github.com/PanSalut/Koffan` | Contact that push services can use to reach the server owner, as `mailto:you@example.com` or an `https://` URL |
+| `TZ` | `UTC` (Docker) | Server time zone; the daily check and "expires today" follow it |
 
 `SESSION_DURATION` accepts Go duration units such as `m` (minutes) and `h` (hours), plus a whole-number `d` suffix for full 24-hour days (for example, `1d` or `7d`). Day values are specified on their own; the other units can be combined (for example, `1h30m`). Zero, negative or too large values are ignored with a warning in the log, and the default of 7 days is used.
 
@@ -281,6 +286,12 @@ With a second administrator, they can simply set a new password. If the only adm
 1. Back up the database file and stop Koffan.
 2. Delete all accounts: `sqlite3 /path/to/shopping.db "PRAGMA foreign_keys=ON; DELETE FROM users;"`. For the Docker volume from the Quick Start: `docker run --rm -v koffan-data:/data alpine sh -c 'apk add --no-cache sqlite >/dev/null && sqlite3 /data/shopping.db "PRAGMA foreign_keys=ON; DELETE FROM users;"'`
 3. Start Koffan again with `MULTI_USER=true` and a new `APP_PASSWORD`. The administrator is created again and owns "Home". All other accounts are removed as well, so create them again. Their workspaces and lists are kept: add yourself to each workspace as administrator and add the people back.
+
+### Pantry and Expiry Notifications
+
+Open **Pantry** from the home screen to keep a list of the food you have at home. Each product has a quantity and an expiration date, and **Mark as used** takes one away. **What to buy** lists the products that have expired, expire soon or ran out. From there you can put a product on one of your shopping lists or dismiss the suggestion. Each workspace has its own pantry.
+
+**Turn on notifications** on the pantry page subscribes that browser to Web Push. Once a day, at `PANTRY_CHECK_HOUR`, Koffan sends one notification to each subscribed browser of a workspace that has expired or soon-to-expire food. The notification uses the language that browser's user picked in Settings. Koffan creates the VAPID keys on the first start and keeps them in the database, so there is nothing to configure. Browsers allow push only on `https://` or `localhost`, and on iPhone only after the app is added to the Home Screen.
 
 ### Login Rate Limiting
 

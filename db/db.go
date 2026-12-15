@@ -210,6 +210,10 @@ func runMigrations() {
 
 	// Migration: users, workspaces and per-workspace data
 	migrateWorkspaces()
+
+	// Pantry: food at home with expiration dates (needs workspaces)
+	migratePantry()
+	migratePush()
 }
 
 func migrateToMultipleLists() {

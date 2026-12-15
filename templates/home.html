@@ -11,20 +11,20 @@
         <div class="container mx-auto max-w-4xl px-4">
             <div class="flex items-center justify-between h-14 mb-4">
                 <!-- Logo -->
-                <a href="/" class="hover:opacity-80 transition-opacity">
+                <a href="/" class="flex-shrink-0 hover:opacity-80 transition-opacity">
                     <img src="/static/koffan-logo.webp" alt="Koffan Logo" class="app-logo-home">
                 </a>
 
                 {{if .MultiUser}}{{if .Workspace}}
                 <!-- Workspace switcher -->
-                <div x-data="{ open: false }" class="relative ml-auto mr-2">
+                <div x-data="{ open: false }" class="relative min-w-0 ml-auto mr-2">
                     <button @click="open = !open" :aria-expanded="open" aria-haspopup="true"
-                        class="flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-full bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-sm text-stone-700 dark:text-stone-200 hover:border-pink-300 dark:hover:border-pink-700 transition-colors">
-                        <span class="w-6 h-6 rounded-full bg-pink-100 dark:bg-pink-900/40 flex items-center justify-center text-sm leading-none">
+                        class="flex max-w-full items-center gap-2 pl-2 pr-3 py-1.5 rounded-full bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-sm text-stone-700 dark:text-stone-200 hover:border-pink-300 dark:hover:border-pink-700 transition-colors">
+                        <span class="flex-shrink-0 w-6 h-6 rounded-full bg-pink-100 dark:bg-pink-900/40 flex items-center justify-center text-sm leading-none">
                             <span style="filter: grayscale(100%) sepia(50%) hue-rotate(-30deg) saturate(300%);">{{.Workspace.Icon}}</span>
                         </span>
                         <span class="max-w-[9rem] truncate">{{.Workspace.Name}}</span>
-                        <svg class="w-4 h-4 text-stone-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                        <svg class="hidden sm:block flex-shrink-0 w-4 h-4 text-stone-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
                     </button>
                     <div x-show="open" x-cloak @click.outside="open = false" @keydown.escape.window="open = false"
                         class="absolute right-0 mt-2 w-64 bg-white dark:bg-stone-800 rounded-xl shadow-xl border border-stone-200 dark:border-stone-700 z-50 py-2">
@@ -45,6 +45,13 @@
                     </div>
                 </div>
                 {{end}}{{end}}
+
+                <!-- Pantry -->
+                <a href="/pantry" data-testid="pantry-link" :title="t('pantry.title')" :aria-label="t('pantry.title')"
+                    class="{{if not .Workspace}}ml-auto {{end}}mr-1 flex flex-shrink-0 items-center gap-1.5 px-2 sm:px-3 py-1.5 rounded-full bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-sm text-stone-700 dark:text-stone-200 hover:border-pink-300 dark:hover:border-pink-700 transition-colors">
+                    <svg class="w-4 h-4 text-pink-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"></path></svg>
+                    <span class="hidden sm:inline" x-text="t('pantry.title')"></span>
+                </a>
 
                 <!-- Settings -->
                 <button

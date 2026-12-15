@@ -1,0 +1,57 @@
+{{define "pantry_shopping"}}
+<div x-data class="min-h-screen bg-stone-50 dark:bg-stone-900 pb-20">
+    {{template "partials/pantry_header" .}}
+
+    <main class="container mx-auto max-w-4xl px-4 space-y-6">
+        <div>
+            <a href="/pantry" class="inline-flex items-center gap-1 -ml-1 mb-3 pr-2 py-1 text-sm text-stone-400 dark:text-stone-500 hover:text-pink-500 transition-colors">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
+                <span x-text="t('pantry.back_to_pantry')"></span>
+            </a>
+            <h1 class="text-2xl font-bold text-stone-800 dark:text-stone-100" x-text="t('pantry.what_to_buy')"></h1>
+            <p class="text-sm text-stone-500 dark:text-stone-400 mt-1" x-text="t('pantry.shopping_hint', {days: {{.SoonDays}}})"></p>
+        </div>
+
+        {{template "partials/pantry_messages" .}}
+
+        {{if not .Lists}}
+        <div class="flex items-start gap-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200 px-4 py-3 rounded-xl text-sm">
+            <svg class="w-5 h-5 flex-shrink-0 mt-px" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+            <a href="/" class="underline" x-text="t('pantry.no_lists')"></a>
+        </div>
+        {{end}}
+
+        {{if .Suggestions}}
+        <ul class="space-y-2" id="suggestions">
+            {{range .Suggestions}}
+            <li data-suggestion-id="{{.ID}}" data-status="{{.Status}}" class="p-4 rounded-2xl bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700">
+                <div class="flex items-center gap-2 flex-wrap">
+                    <span class="font-medium text-stone-800 dark:text-stone-100">{{.Name}}</span>
+                    {{template "partials/pantry_badge" .}}
+                </div>
+                <p class="mt-1 text-xs text-stone-500 dark:text-stone-400" x-text="t('pantry.usually_buy', {count: {{.UsualQuantity}}, times: {{.Purchases}}})"></p>
+                <div class="mt-3 flex flex-wrap items-center gap-2">
+                    {{if $.Lists}}
+                    <form action="/pantry/{{.ID}}/to-list" method="POST" class="flex items-center gap-2">
+                        <input type="hidden" name="back" value="/pantry/shopping">
+                        <select name="list_id" :aria-label="t('pantry.choose_list')"
+                            class="px-3 py-2 rounded-xl border border-stone-200 dark:border-stone-600 bg-stone-50 dark:bg-stone-900 text-sm text-stone-800 dark:text-stone-100 max-w-[12rem]">
+                            {{range $.Lists}}<option value="{{.ID}}" {{if eq .ID $.ActiveList}}selected{{end}}>{{.Icon}} {{.Name}}</option>{{end}}
+                        </select>
+                        <button type="submit" class="px-3 py-2 rounded-xl text-sm font-medium bg-pink-500 hover:bg-pink-600 text-white" x-text="t('pantry.add_to_list')"></button>
+                    </form>
+                    {{end}}
+                    <form action="/pantry/{{.ID}}/dismiss" method="POST">
+                        <input type="hidden" name="back" value="/pantry/shopping">
+                        <button type="submit" class="px-3 py-2 rounded-xl text-sm font-medium text-stone-500 dark:text-stone-400 hover:bg-stone-100 dark:hover:bg-stone-700" x-text="t('pantry.dismiss')"></button>
+                    </form>
+                </div>
+            </li>
+            {{end}}
+        </ul>
+        {{else}}
+        <p class="p-6 text-center text-sm text-stone-400 dark:text-stone-500 bg-white dark:bg-stone-800 rounded-2xl border border-dashed border-stone-200 dark:border-stone-700" x-text="t('pantry.nothing_to_buy')"></p>
+        {{end}}
+    </main>
+</div>
+{{end}}

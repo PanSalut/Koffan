@@ -3,8 +3,6 @@ package main
 import (
 	"context"
 	"embed"
-	"encoding/json"
-	"html/template"
 	"io/fs"
 	"log"
 	"net/http"
@@ -105,6 +103,9 @@ func main() {
 	// Clean expired sessions on startup
 	db.CleanExpiredSessions()
 
+	// Daily pantry expiration check and push notifications
+	handlers.StartPantryScheduler()
+
 	// Initialize login rate limiter
 	handlers.InitLoginRateLimiter()
 
@@ -118,68 +119,7 @@ func main() {
 	engine.Reload(os.Getenv("APP_ENV") != "production")
 
 	// Add custom template functions
-	engine.AddFuncMap(template.FuncMap{
-		"dict": func(values ...interface{}) map[string]interface{} {
-			if len(values)%2 != 0 {
-				return nil
-			}
-			dict := make(map[string]interface{}, len(values)/2)
-			for i := 0; i < len(values); i += 2 {
-				key, ok := values[i].(string)
-				if !ok {
-					continue
-				}
-				dict[key] = values[i+1]
-			}
-			return dict
-		},
-		"add": func(a, b int) int {
-			return a + b
-		},
-		"sub": func(a, b int) int {
-			return a - b
-		},
-		"mul": func(a, b int) int {
-			return a * b
-		},
-		"div": func(a, b int) int {
-			if b == 0 {
-				return 0
-			}
-			return a / b
-		},
-		"gt": func(a, b int) bool {
-			return a > b
-		},
-		"lt": func(a, b int) bool {
-			return a < b
-		},
-		"eq": func(a, b interface{}) bool {
-			return a == b
-		},
-		"ne": func(a, b interface{}) bool {
-			return a != b
-		},
-		// i18n functions
-		"T": i18n.T,
-		"toJSON": func(v interface{}) template.JS {
-			b, err := json.Marshal(v)
-			if err != nil {
-				return template.JS("{}")
-			}
-			return template.JS(b)
-		},
-		"asset": func(path string) string {
-			return "/static/" + path + "?v=" + handlers.AssetHash
-		},
-		// initial is the first letter of a name, for avatar tiles.
-		"initial": func(name string) string {
-			for _, r := range strings.TrimSpace(name) {
-				return strings.ToUpper(string(r))
-			}
-			return "?"
-		},
-	})
+	engine.AddFuncMap(handlers.TemplateFuncs())
 
 	// The request read buffer also caps the maximum size of the HTTP
 	// request header block. fasthttp's default of 4 KiB is too small when

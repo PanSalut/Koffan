@@ -18,6 +18,7 @@ const STATIC_ASSETS = [
     '/static/offline-crud.js?v=__ASSET_HASH__',
     '/static/offline-view.js?v=__ASSET_HASH__',
     '/static/offline-app.js?v=__ASSET_HASH__',
+    '/static/pantry.js?v=__ASSET_HASH__',
     '/static/ui-scale.js?v=__ASSET_HASH__',
     '/static/manifest.json',
     '/static/koffan-logo.webp',
@@ -213,4 +214,35 @@ self.addEventListener('message', (event) => {
             })
         );
     }
+});
+
+// Pantry notifications (Web Push). The server sends {title, body, url, tag}.
+self.addEventListener('push', (event) => {
+    let message = {};
+    try {
+        message = event.data ? event.data.json() : {};
+    } catch (e) {
+        message = { body: event.data ? event.data.text() : '' };
+    }
+    event.waitUntil(self.registration.showNotification(message.title || 'Koffan', {
+        body: message.body || '',
+        tag: message.tag || 'pantry',
+        renotify: true,
+        icon: '/static/icon-192.png',
+        badge: '/static/favicon-96.png',
+        data: { url: message.url || '/pantry' }
+    }));
+});
+
+// Clicking the notification opens (or focuses) the page it points to.
+self.addEventListener('notificationclick', (event) => {
+    event.notification.close();
+    const target = new URL(event.notification.data?.url || '/pantry', self.location.origin);
+    if (target.origin !== self.location.origin) return;
+    event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(windows => {
+        for (const client of windows) {
+            if (new URL(client.url).pathname === target.pathname && 'focus' in client) return client.focus();
+        }
+        return self.clients.openWindow(target.href);
+    }));
 });

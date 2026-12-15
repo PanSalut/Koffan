@@ -1,0 +1,11 @@
+{{define "partials/pantry_badge"}}
+{{if eq .Status "empty"}}
+<span class="px-2 py-0.5 rounded-full text-xs font-medium bg-stone-100 dark:bg-stone-700 text-stone-600 dark:text-stone-300" x-text="t('pantry.status_empty')"></span>
+{{else if eq .Status "expired"}}
+<span class="px-2 py-0.5 rounded-full text-xs font-medium bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300" x-text="{{.DaysLeft}} === -1 ? t('pantry.status_yesterday') : t('pantry.status_expired', {days: {{sub 0 .DaysLeft}}})"></span>
+{{else if eq .Status "soon"}}
+<span class="px-2 py-0.5 rounded-full text-xs font-medium bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200" x-text="[t('pantry.status_today'), t('pantry.status_tomorrow')][{{.DaysLeft}}] || t('pantry.status_soon', {days: {{.DaysLeft}}})"></span>
+{{else}}
+<span class="px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-300" x-text="t('pantry.status_ok', {days: {{.DaysLeft}}})"></span>
+{{end}}
+{{end}}
