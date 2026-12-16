@@ -80,6 +80,10 @@
     "mark_uncertain": "标记为不确定"
   },
   "settings": {
+    "startup_list": "启动时打开",
+    "last_visited": "上次查看的列表",
+    "all_lists": "所有列表",
+    "startup_hint": "此选择仅适用于当前设备或浏览器。",
     "title": "设置",
     "theme": "主题",
     "theme_light": "浅色",
@@ -215,6 +219,9 @@
     "deleted": "已删除 {{count}} 个商品"
   },
   "lists": {
+    "set_default": "设为默认列表",
+    "clear_default": "取消设为默认列表",
+    "default_badge": "默认列表",
     "title": "您的列表",
     "manage": "管理列表",
     "new_list": "添加新列表...",

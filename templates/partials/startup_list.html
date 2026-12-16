@@ -1,0 +1,14 @@
+{{define "partials/startup_list"}}
+<div class="mb-6">
+    <label for="startupList" class="block text-sm font-medium text-stone-600 dark:text-stone-400 mb-2" x-text="t('settings.startup_list')"></label>
+    <select id="startupList" aria-describedby="startupListHint" @change="setStartupList($event.target.value)"
+            class="w-full px-3 py-3 rounded-xl border border-stone-200 dark:border-stone-600 bg-stone-50 dark:bg-stone-700 text-sm text-stone-800 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-yuzu-400">
+        <option value="last" :selected="!defaultListId && openLastList" x-text="t('settings.last_visited')"></option>
+        <option value="all" :selected="!defaultListId && !openLastList" x-text="t('settings.all_lists')"></option>
+        <template x-for="list in startupLists" :key="list.id">
+            <option :value="list.id" :selected="defaultListId === list.id" x-text="(list.icon || '🛒') + ' ' + list.name"></option>
+        </template>
+    </select>
+    <p id="startupListHint" class="mt-2 text-xs text-stone-500 dark:text-stone-400" x-text="t('settings.startup_hint')"></p>
+</div>
+{{end}}

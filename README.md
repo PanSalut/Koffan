@@ -45,6 +45,7 @@ The app works in any browser on both mobile and desktop. Just one password to lo
 
 - **Ultra-lightweight** - ~16 MB on disk, ~2.5 MB RAM
 - **Multiple lists** - Create separate lists for different stores or purposes, with custom icons
+- **Default list** - Choose “Set as default” in a list’s ⋮ menu, or use Settings to open a specific list, the last list you visited, or all lists at startup. Each browser or device remembers its own choice for each workspace.
 - **Accounts and workspaces (optional)** - Personal logins and separate lists for several households on one server ([details](#accounts-and-workspaces-optional))
 - **PWA** - Install on your phone like a native app
 - **Offline mode** - Create, edit and delete lists, sections and products without internet, with automatic synchronization when the connection returns

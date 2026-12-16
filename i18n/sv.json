@@ -80,6 +80,10 @@
     "mark_uncertain": "Markera som osäker"
   },
   "settings": {
+    "startup_list": "Öppna vid start",
+    "last_visited": "Senast visade lista",
+    "all_lists": "Alla listor",
+    "startup_hint": "Valet gäller bara för den här enheten eller webbläsaren.",
     "title": "Inställningar",
     "theme": "Tema",
     "theme_light": "Ljust",
@@ -215,6 +219,9 @@
     "deleted": "Raderade {{count}} varor"
   },
   "lists": {
+    "set_default": "Ange som standard",
+    "clear_default": "Ta bort som standard",
+    "default_badge": "Standardlista",
     "title": "Dina listor",
     "manage": "Hantera listor",
     "new_list": "Lägg till ny lista...",

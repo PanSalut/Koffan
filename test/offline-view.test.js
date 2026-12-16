@@ -159,6 +159,23 @@ test('home list cards derive counts through section ownership and offer offline 
     assert.match(options, />Groceries<\/span>/);
 });
 
+test('default list action and accessible stars follow the selected ID, including offline lists', () => {
+    for (const id of [-12, 7]) {
+        const lists = [{ id, name: 'Groceries' }];
+        const card = view.lists(lists);
+        assert.ok(card.includes(`@click="showActions=false; toggleDefaultList(${id})"`));
+        const label = card.match(/x-text="([^"]*lists\.set_default[^"]*)"/)[1];
+        const action = defaultListId => vm.runInNewContext(label, { defaultListId, t: key => key });
+        assert.equal(action(null), 'lists.set_default');
+        assert.equal(action(5), 'lists.set_default');
+        assert.equal(action(id), 'lists.clear_default');
+        for (const html of [card, view.listOptions(lists)]) {
+            assert.ok(html.includes(`x-show="defaultListId === ${id}"`));
+            assert.match(html, /role="img" :aria-label="t\('lists\.default_badge'\)"/);
+        }
+    }
+});
+
 test('all list links work when opened in another tab without the Alpine click handler', () => {
     const lists = [{ id: -12, name: 'Local list' }, { id: 7, name: 'Saved list' }];
     const cards = view.lists(lists);

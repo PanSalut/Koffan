@@ -80,6 +80,10 @@
     "mark_uncertain": "Marcar como incierto"
   },
   "settings": {
+    "startup_list": "Al iniciar, abrir",
+    "last_visited": "Última lista consultada",
+    "all_lists": "Todas las listas",
+    "startup_hint": "Esta opción solo se aplica a este dispositivo o navegador.",
     "title": "Ajustes",
     "theme": "Tema",
     "theme_light": "Claro",
@@ -215,6 +219,9 @@
     "deleted": "{{count}} productos eliminados"
   },
   "lists": {
+    "set_default": "Establecer como predeterminada",
+    "clear_default": "Quitar como predeterminada",
+    "default_badge": "Lista predeterminada",
     "title": "Tus listas",
     "manage": "Gestionar listas",
     "new_list": "Añadir nueva lista...",

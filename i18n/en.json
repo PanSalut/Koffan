@@ -80,6 +80,10 @@
     "mark_uncertain": "Mark as uncertain"
   },
   "settings": {
+    "startup_list": "Open on startup",
+    "last_visited": "Last viewed list",
+    "all_lists": "All lists",
+    "startup_hint": "This choice applies only to this device or browser.",
     "title": "Settings",
     "theme": "Theme",
     "theme_light": "Light",
@@ -215,6 +219,9 @@
     "deleted": "Deleted {{count}} products"
   },
   "lists": {
+    "set_default": "Set as default",
+    "clear_default": "Remove as default",
+    "default_badge": "Default list",
     "title": "Your lists",
     "manage": "Manage lists",
     "new_list": "Add new list...",

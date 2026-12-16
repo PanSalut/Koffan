@@ -80,6 +80,10 @@
     "mark_uncertain": "Oznacz jako niepewne"
   },
   "settings": {
+    "startup_list": "Po uruchomieniu otwórz",
+    "last_visited": "Ostatnio przeglądaną listę",
+    "all_lists": "Wszystkie listy",
+    "startup_hint": "Ten wybór dotyczy tylko tego urządzenia lub tej przeglądarki.",
     "title": "Ustawienia",
     "theme": "Motyw",
     "theme_light": "Jasny",
@@ -215,6 +219,9 @@
     "deleted": "Usunięto {{count}} produktów"
   },
   "lists": {
+    "set_default": "Ustaw jako domyślną",
+    "clear_default": "Usuń ustawienie domyślne",
+    "default_badge": "Lista domyślna",
     "title": "Twoje listy",
     "manage": "Zarządzaj listami",
     "new_list": "Dodaj nową listę...",

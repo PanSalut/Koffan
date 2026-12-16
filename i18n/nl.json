@@ -80,6 +80,10 @@
     "mark_uncertain": "Als onzeker markeren"
   },
   "settings": {
+    "startup_list": "Openen bij het opstarten",
+    "last_visited": "Laatst bekeken lijst",
+    "all_lists": "Alle lijsten",
+    "startup_hint": "Deze keuze geldt alleen voor dit apparaat of deze browser.",
     "title": "Instellingen",
     "theme": "Thema",
     "theme_light": "Licht",
@@ -215,6 +219,9 @@
     "deleted": "{{count}} Product verwijderd"
   },
   "lists": {
+    "set_default": "Als standaard instellen",
+    "clear_default": "Niet meer als standaard openen",
+    "default_badge": "Standaardlijst",
     "title": "Uw lijsten",
     "manage": "Lijsten beheren",
     "new_list": "Nieuwe lijst toevoegen...",

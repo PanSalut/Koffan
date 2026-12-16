@@ -43,8 +43,14 @@ function loadApp({ elements = {}, actions = [], sections = [], querySelector = (
             }
         }
     };
+    const preferences = new Map();
     const context = vm.createContext({
-        window, document, navigator: { onLine: true }, localStorage: { getItem: () => null },
+        window, document, navigator: { onLine: true },
+        localStorage: {
+            getItem: key => preferences.get(key) ?? null,
+            setItem: (key, value) => preferences.set(key, String(value)),
+            removeItem: key => preferences.delete(key)
+        },
         console: { log() {}, warn() {}, error() {} },
         setTimeout(callback, delay) { const id = ++nextTimer; timers.set(id, { callback, delay }); return id; },
         clearTimeout(id) { timers.delete(id); },
@@ -57,7 +63,7 @@ function loadApp({ elements = {}, actions = [], sections = [], querySelector = (
     app.$nextTick = callback => callback();
     app.initMobileSortable = () => {};
     app._applyOfflineToggle = async () => {};
-    return { app, queued, cleared, timers, context, listeners };
+    return { app, queued, cleared, timers, context, listeners, preferences };
 }
 
 test('the fallback page stays paused when Firefox restores it in the background', async () => {
@@ -89,10 +95,9 @@ test('the fallback page stays paused when Firefox restores it in the background'
     assert.equal(syncs, 1);
 });
 
-test('startup opens the last list by default and respects a saved opt-out', async () => {
-    const { context } = loadApp();
-    const preferences = new Map([['lastOpenedListId', '7']]);
-    context.localStorage.getItem = key => preferences.get(key) ?? null;
+function startupHarness() {
+    const { context, preferences } = loadApp();
+    preferences.set('lastOpenedListId', '7');
     const session = new Map();
     context.sessionStorage = {
         getItem: key => session.get(key),
@@ -106,12 +111,21 @@ test('startup opens the last list by default and respects a saved opt-out', asyn
     context.window.YuzuRealtime = class { start() {} };
     vm.runInContext(fs.readFileSync(require.resolve('../static/offline-app.js'), 'utf8'), context);
 
-    async function openHome() {
+    async function openHome(ids = [7, 9], crud = {}) {
         const home = context.window.homePage();
-        home.initCRUD = async () => {};
+        home.initCRUD = async () => {
+            home._crud = crud;
+            home._crudReady = true;
+            home.renderCRUD({ lists: ids.map(id => ({ id, name: 'List ' + id })) });
+        };
         await home.init();
+        return home;
     }
+    return { context, preferences, session, redirects, openHome };
+}
 
+test('startup opens the last list by default and respects a saved opt-out', async () => {
+    const { context, preferences, redirects, openHome } = startupHarness();
     assert.equal(context.shoppingList().openLastList, true);
     await openHome();
     assert.deepEqual(redirects, ['/lists/7']);
@@ -123,6 +137,109 @@ test('startup opens the last list by default and respects a saved opt-out', asyn
     assert.equal(context.shoppingList().openLastList, false);
     await openHome();
     assert.deepEqual(redirects, ['/lists/7']);
+});
+
+test('one default wins over the last visit, can be replaced, and never traps the user on the list', async () => {
+    const { redirects, openHome, session } = startupHarness();
+    session.set('skipAutoOpenList', '1');
+    const home = await openHome();
+    home.toggleDefaultList(7);
+    home.toggleDefaultList(9);
+    assert.deepEqual(redirects, [], 'changing a preference leaves the current page open');
+    assert.equal((await openHome()).defaultListId, 9);
+    assert.deepEqual(redirects, ['/lists/9']);
+    const returned = await openHome();
+    assert.deepEqual(redirects, ['/lists/9'], 'the back-to-lists action bypasses auto-open once');
+    returned.toggleDefaultList(9);
+    assert.equal((await openHome()).defaultListId, null);
+    assert.deepEqual(redirects, ['/lists/9', '/lists/7']);
+});
+
+test('a current page snapshot can launch the default without opening storage or starting a second sync', async () => {
+    const { context, preferences, session, redirects, openHome } = startupHarness();
+    session.set('skipAutoOpenList', '1');
+    (await openHome()).toggleDefaultList(9);
+    preferences.set('koffan-offline-model', JSON.stringify({pending: 0, snapshot_at: 20}));
+    context.window.OfflineCRUD = require('../static/offline-crud.js');
+    context.window.offlineBootstrap = {
+        generated_at: 21, lists: [{id: 7}, {id: 9}], sections: [], items: []
+    };
+    const home = context.window.homePage();
+    home.initWebSocket = () => assert.fail('the destination page should start the socket');
+    context.window.offlineStorage.init = () => assert.fail('unnecessary database open');
+    await home.init();
+    assert.deepEqual(redirects, ['/lists/9']);
+});
+
+test('an early snapshot missing the default waits for local changes instead of opening the last list', async () => {
+    const { context, session, redirects, openHome } = startupHarness();
+    session.set('skipAutoOpenList', '1');
+    const crud = {clientId: 'original', resolveID: (_, id) => id === -2 ? 9 : id};
+    (await openHome([7, -2], crud)).toggleDefaultList(-2);
+    const home = context.window.homePage();
+    home.initCRUD = async () => {
+        home.renderCRUD({lists: [{id: 7}]});
+        assert.deepEqual(redirects, []);
+        home._crud = crud;
+        home._crudReady = true;
+        home.renderCRUD({lists: [{id: 7}, {id: 9}]});
+    };
+    await home.init();
+    assert.deepEqual(redirects, ['/lists/9']);
+});
+
+test('settings preserve all-lists mode and keep defaults separate by workspace and browser', async () => {
+    const { context, redirects, openHome, session } = startupHarness();
+    let owner = '1:2';
+    context.document.querySelector = () => ({content: owner});
+    session.set('skipAutoOpenList', '1');
+    const home = await openHome();
+    home.setStartupList('all');
+    assert.equal((await openHome()).openLastList, false);
+    home.setStartupList('9');
+    owner = '1:3';
+    assert.equal((await openHome()).defaultListId, null);
+    assert.equal((await startupHarness().openHome()).defaultListId, null);
+    owner = '1:2';
+    session.clear();
+    await openHome();
+    assert.deepEqual(redirects, ['/lists/7', '/lists/9']);
+    (await openHome()).setStartupList('last');
+    await openHome();
+    assert.deepEqual(redirects, ['/lists/7', '/lists/9', '/lists/7']);
+});
+
+test('a removed default falls back to a valid last list and does not reopen if its ID reappears', async () => {
+    const { redirects, openHome, session } = startupHarness();
+    session.set('skipAutoOpenList', '1');
+    (await openHome()).setStartupList('9');
+    const missing = await openHome([7]);
+    assert.equal(missing.defaultListId, null);
+    assert.deepEqual(redirects, ['/lists/7']);
+    session.clear();
+    await openHome([]);
+    assert.deepEqual(redirects, ['/lists/7']);
+    await openHome();
+    assert.deepEqual(redirects, ['/lists/7', '/lists/7']);
+});
+
+test('a default created offline follows its server ID and never uses a recycled temporary ID', async () => {
+    const { redirects, openHome, session } = startupHarness();
+    const crud = {clientId: 'original', resolveID: (_, id) => id};
+    session.set('skipAutoOpenList', '1');
+    (await openHome([7, -2], crud)).toggleDefaultList(-2);
+    await openHome([7, -2], crud);
+    session.clear();
+    crud.resolveID = (_, id) => id === -2 ? 10 : id;
+    await openHome([7, 10], crud);
+    session.clear();
+    const synced = await openHome([7, 10, -2], {clientId: 'new'});
+    assert.equal(synced.defaultListId, 10);
+    assert.deepEqual(redirects, ['/offline/list?list_id=-2', '/lists/10', '/lists/10']);
+    synced.setStartupList('-2');
+    session.clear();
+    await openHome([7, -2], crud);
+    assert.equal(redirects.at(-1), '/lists/7');
 });
 
 test('history suggestions show only current results and remove an entry without a confirmation', async () => {
@@ -307,7 +424,6 @@ test('removing the only matched product hides its section until the search is cl
     context.window.checkEmptyStates = () => {};
     context.location = context.window.location;
     context.document.querySelectorAll = selector => selector === '[data-item-id]' ? [...rows.values()] : [];
-    context.localStorage.setItem = () => {};
     vm.runInContext(fs.readFileSync(require.resolve('../static/offline-app.js'), 'utf8'), context);
     const app = context.window.shoppingList();
     app.updateSectionCounter = app.updateCompletedCount = app.updateCompletedVisibility = () => {};

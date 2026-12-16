@@ -62,26 +62,85 @@
         if (!model || model.pending !== 0 || !Number.isFinite(snapshot?.generated_at) || snapshot.generated_at < model.snapshot_at) return null;
         try { return window.OfflineCRUD.normalizeSnapshot(snapshot); } catch (_) { return null; }
     }
-    function newItemPositionKey() {
+    function preferenceKey(name) {
         const owner = document.querySelector('meta[name="koffan-offline-owner"]')?.content || 'shared';
-        return `newItemPosition:${owner}`;
+        return `${name}:${owner}`;
+    }
+    function listURL(id) {
+        return id < 0 ? `/offline/list?list_id=${id}` : `/lists/${id}`;
+    }
+    // Only the offline database that allocated a negative ID can resolve it.
+    function storedListId(key, crud) {
+        const stored = localStorage.getItem(preferenceKey(key));
+        const legacy = key === 'lastOpenedListId' && !stored ? localStorage.getItem(key) : null;
+        const [value, client] = (stored || legacy || '').split('@');
+        const id = Number(value);
+        if (!Number.isSafeInteger(id) || !id) return null;
+        if (id > 0 || !crud) return id;
+        if (!legacy && client !== crud.clientId) return null;
+        const resolved = crud.resolveID('list', id);
+        if (resolved > 0) localStorage.setItem(preferenceKey(key), String(resolved));
+        return resolved;
+    }
+    function rememberList(key, id, crud) {
+        if (!id) localStorage.removeItem(preferenceKey(key));
+        else localStorage.setItem(preferenceKey(key), id < 0 ? `${id}@${crud.clientId}` : String(id));
+        // Retire the pre-workspace key on the first successful visit.
+        if (key === 'lastOpenedListId') localStorage.removeItem(key);
     }
     const common = {
         crudError: '',
         _crudReady: false,
         _crudShown: false,
         _crudConflict: null,
+        defaultListId: null,
+        startupLists: [],
+        readStartupPreference() {
+            this.defaultListId = storedListId('defaultListId', this._crud);
+            this.openLastList = (localStorage.getItem(preferenceKey('openLastList')) ?? localStorage.getItem('openLastList') ?? 'true') === 'true';
+        },
+        updateStartupLists(lists) {
+            this.readStartupPreference();
+            const options = lists.map(({id, name, icon, sort_order}) => ({id, name, icon, sort_order})).sort(byOrder);
+            const signature = JSON.stringify(options);
+            if (this._startupSignature !== signature) {
+                this._startupSignature = signature;
+                this.startupLists = options;
+            }
+            // A cached page may predate a creation. Only forget a missing
+            // default after loading the durable model and its pending changes.
+            if (this._crudReady && this.defaultListId && !lists.some(list => list.id === this.defaultListId)) {
+                rememberList('defaultListId', null);
+                this.defaultListId = null;
+            }
+        },
+        setStartupList(value) {
+            if (value === 'last' || value === 'all') {
+                this.openLastList = value === 'last';
+                localStorage.setItem(preferenceKey('openLastList'), String(this.openLastList));
+                this.defaultListId = null;
+            } else {
+                const id = Number(value);
+                if (!this.startupLists.some(list => list.id === id)) return;
+                this.defaultListId = id;
+            }
+            rememberList('defaultListId', this.defaultListId, this._crud);
+        },
+        toggleDefaultList(id) {
+            this.setStartupList(this.defaultListId === id ? (this.openLastList ? 'last' : 'all') : id);
+        },
         getNewItemPosition() {
-            return localStorage.getItem(newItemPositionKey()) === 'top' ? 'top' : 'bottom';
+            return localStorage.getItem(preferenceKey('newItemPosition')) === 'top' ? 'top' : 'bottom';
         },
         setNewItemPosition(position) {
-            localStorage.setItem(newItemPositionKey(), position);
+            localStorage.setItem(preferenceKey('newItemPosition'), position);
         },
         async initCRUD() {
             if (this._crudInit) return this._crudInit;
             this._crudInit = (async () => {
                 const early = bootstrapState();
                 if (early) this.renderCRUD(early);
+                if (this.openingList) return;
                 await window.offlineStorage.init();
                 const owner = document.querySelector('meta[name="koffan-offline-owner"]')?.content;
                 this._nativeSync = Boolean(nativeBridge && owner);
@@ -112,6 +171,7 @@
                 this.offlineStorageReady = true;
                 this._pendingActionCount = this._crud.pendingCount;
                 this.renderCRUD();
+                if (this.openingList) return;
                 if (this._nativeSync) await this.reloadNativeQueue();
                 this._crudOnline = () => {
                     this.isOnline = true;
@@ -269,6 +329,7 @@
                 }
             };
             this._crudPageShow = event => {
+                if (event.persisted) this.readStartupPreference();
                 if (document.visibilityState === 'hidden') return;
                 this._crudPageHidden = false;
                 if (event.persisted) this.resumeRealtime();
@@ -279,6 +340,10 @@
                 this.pauseRealtime();
             };
             document.addEventListener('visibilitychange', this._crudVisibility);
+            this._startupChanged = event => {
+                if (!event.key || event.key === preferenceKey('defaultListId') || event.key === preferenceKey('openLastList')) this.readStartupPreference();
+            };
+            window.addEventListener('storage', this._startupChanged);
             window.addEventListener('pageshow', this._crudPageShow);
             window.addEventListener('pagehide', this._crudPageHide);
             if (this.canSyncInForeground()) {
@@ -305,6 +370,7 @@
             this._crud?.close?.();
             if (this._nativeQueueChanged) window.removeEventListener('yuzu:native-queue', this._nativeQueueChanged);
             document.removeEventListener('visibilitychange', this._crudVisibility);
+            window.removeEventListener('storage', this._startupChanged);
             window.removeEventListener('pageshow', this._crudPageShow);
             window.removeEventListener('pagehide', this._crudPageHide);
             window.removeEventListener('online', this._crudOnline);
@@ -350,7 +416,7 @@
         },
         crudNavigateList(id) {
             id = this._crud?.resolveID?.('list', Number(id)) ?? Number(id);
-            location.href = id < 0 ? `/offline/list?list_id=${id}` : `/lists/${id}`;
+            location.href = listURL(id);
         },
         async crudCreateList(form) {
             const values = Object.fromEntries(new FormData(form));
@@ -454,9 +520,6 @@
                     localStorage.setItem('moveSectionsBottom', String(value));
                     this.renderCRUD();
                 });
-                this.$watch('openLastList', (value) => {
-                    localStorage.setItem('openLastList', String(value));
-                });
                 return res;
             },
             initOffline() { return this.initCRUD(); },
@@ -525,16 +588,20 @@
                 if (this._pointerDown && !this._crudLocalMutation) { this._needsRefresh = true; return; }
                 this._needsRefresh = false;
                 state ||= this.crudState();
+                this.updateStartupLists(state.lists);
                 const listId = this.currentListId();
                 const list = state.lists.find(row => row.id === listId);
                 if (!list) {
                     if (this._crudSyncedOnce || this._crudHasRendered) {
-                        localStorage.removeItem('lastOpenedListId');
+                        if (storedListId('lastOpenedListId', this._crud) === listId) rememberList('lastOpenedListId', null);
                         location.href = '/';
                     }
                     return;
                 }
-                localStorage.setItem('lastOpenedListId', String(listId));
+                if (this._rememberedListId !== listId) {
+                    rememberList('lastOpenedListId', listId, this._crud);
+                    this._rememberedListId = listId;
+                }
                 if (location.pathname === '/offline/list' && listId > 0) history.replaceState(null, '', `/lists/${listId}`);
                 const root = document.querySelector('[data-list-id]');
                 root.dataset.listId = listId;
@@ -911,23 +978,15 @@
             return Object.assign(originalHomePage(), common, {
                 request: originalShoppingList().request,
                 crudHasLists: false,
+                openLastList: true,
+                openingList: false,
                 async init() {
                     if (this._crudStarted) return;
                     this._crudStarted = true;
-                    const skipAutoOpen = sessionStorage.getItem('skipAutoOpenList') === '1';
+                    this._autoOpen = sessionStorage.getItem('skipAutoOpenList') !== '1';
                     sessionStorage.removeItem('skipAutoOpenList');
-
-                    if (!skipAutoOpen && isOpenLastListEnabled()) {
-                        const lastId = Number(localStorage.getItem('lastOpenedListId'));
-                        if (lastId) {
-                            // A deleted or inaccessible list can redirect back to this page.
-                            sessionStorage.setItem('skipAutoOpenList', '1');
-                            location.replace(lastId < 0 ? `/offline/list?list_id=${lastId}` : `/lists/${lastId}`);
-                            return;
-                        }
-                    }
                     await this.initCRUD();
-                    this.initWebSocket();
+                    if (!this.openingList) this.initWebSocket();
                 },
                 destroy() {
                     this.destroyCRUD();
@@ -935,6 +994,21 @@
                 renderCRUD(state) {
                     if (!state && !this._crudReady) return;
                     state ||= this.crudState();
+                    this.updateStartupLists(state.lists);
+                    if (this._autoOpen) {
+                        const target = this.defaultListId || (this.openLastList && storedListId('lastOpenedListId', this._crud));
+                        const found = target && state.lists.some(list => list.id === target);
+                        // Local creations and their server IDs may only exist in the offline store.
+                        if (!this._crudReady && target && !found) return;
+                        this._autoOpen = false;
+                        if (found) {
+                            this.openingList = true;
+                            // A deleted or inaccessible list can redirect back to this page.
+                            sessionStorage.setItem('skipAutoOpenList', '1');
+                            location.replace(listURL(target));
+                            return;
+                        }
+                    }
                     this.crudHasLists = state.lists.length > 0;
                     const container=document.getElementById('lists-container');
                     if (!container) return;

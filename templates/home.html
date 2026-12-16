@@ -1,5 +1,5 @@
 {{define "home"}}
-<div x-data="homePage()" x-init="init()" x-show="_crudReady || _crudShown" x-cloak class="min-h-screen bg-stone-50 dark:bg-stone-900">
+<div x-data="homePage()" x-init="init()" x-show="!openingList && (_crudReady || _crudShown)" x-cloak class="min-h-screen bg-stone-50 dark:bg-stone-900">
     <div x-show="crudError" x-cloak role="alert" class="mx-auto max-w-4xl p-3 text-sm bg-amber-50 dark:bg-amber-950 text-amber-900 dark:text-amber-100">
         <span x-text="crudError"></span>
         <button @click="crudRetry()" class="underline ml-2" x-text="t('offline.retry')"></button>
@@ -406,6 +406,8 @@
                 </div>
 
                 {{template "partials/new_item_position"}}
+
+                {{template "partials/startup_list"}}
 
                 <!-- UI Size Selection -->
                 <div class="mb-6">

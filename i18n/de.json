@@ -80,6 +80,10 @@
     "mark_uncertain": "Als unsicher markieren"
   },
   "settings": {
+    "startup_list": "Beim Start öffnen",
+    "last_visited": "Zuletzt angesehene Liste",
+    "all_lists": "Alle Listen",
+    "startup_hint": "Diese Auswahl gilt nur für dieses Gerät oder diesen Browser.",
     "title": "Einstellungen",
     "theme": "Design",
     "theme_light": "Hell",
@@ -215,6 +219,9 @@
     "deleted": "{{count}} Produkte gelöscht"
   },
   "lists": {
+    "set_default": "Als Standard festlegen",
+    "clear_default": "Nicht mehr als Standard öffnen",
+    "default_badge": "Standardliste",
     "title": "Deine Listen",
     "manage": "Listen verwalten",
     "new_list": "Neue Liste hinzufügen...",

@@ -23,6 +23,7 @@
         check: 'M5 13l4 4L19 7', close: 'M6 18L18 6M6 6l12 12',
         up: 'M5 15l7-7 7 7', down: 'M19 9l-7 7-7-7',
         right: 'M9 5l7 7-7 7', menu: 'M4 6h16M4 10h16M4 14h16M4 18h16',
+        star: 'M12 3l2.8 5.7 6.3.9-4.55 4.45 1.07 6.28L12 17.36l-5.62 2.97 1.07-6.28L2.9 9.6l6.3-.9z',
         edit: 'M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z',
         move: 'M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4',
         'move-list': 'M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6',
@@ -33,8 +34,9 @@
     const actionClass = 'p-1.5 rounded-md hover:bg-stone-100 dark:hover:bg-stone-700 text-stone-400 dark:text-stone-500 transition-colors';
     const fieldClass = 'w-full border border-stone-200 dark:border-stone-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-yuzu-600 dark:focus:ring-yuzu-400 bg-white dark:bg-stone-700 text-stone-800 dark:text-stone-100';
     const button = (expression, title, icon, extra = '', bindLabel = true) => `<button type="button" @click="${escape(expression)}" ${bindLabel ? `:title="t('${title}')" :aria-label="t('${title}')"` : ''} class="${actionClass}" ${extra}>${svg(icon)}</button>`;
-    const menuButton = (expression, title, icon, extra = '') => `<button type="button" @click="${escape(expression)}" class="w-full px-3 py-2.5 text-left text-sm text-stone-700 dark:text-stone-200 hover:bg-stone-50 dark:hover:bg-stone-700 flex items-center gap-3 disabled:opacity-30" ${extra}>${svg(icon)}<span x-text="t('${title}')"></span></button>`;
+    const menuButton = (expression, labelExpression, icon, extra = '') => `<button type="button" @click="${escape(expression)}" class="w-full px-3 py-2.5 text-left text-sm text-stone-700 dark:text-stone-200 hover:bg-stone-50 dark:hover:bg-stone-700 flex items-center gap-3 disabled:opacity-30" ${extra}>${svg(icon, 'w-4 h-4 shrink-0')}<span x-text="${labelExpression}"></span></button>`;
     const listURL = value => id(value) < 0 ? `/offline/list?list_id=${id(value)}` : `/lists/${id(value)}`;
+    const defaultListBadge = listId => `<span x-show="defaultListId === ${id(listId)}" x-cloak role="img" :aria-label="t('lists.default_badge')" :title="t('lists.default_badge')" class="shrink-0 text-yuzu-600 dark:text-yuzu-400">${svg('star', 'w-4 h-4 fill-current')}</span>`;
 
     // New server IDs will follow existing IDs in creation order. Temporary IDs
     // count downward, so use their creation order for ties before synchronization.
@@ -154,15 +156,26 @@
             const navigation = `@click.prevent="crudNavigateList(${listId})" href="${listURL(listId)}"`;
             return `<div id="home-list-${listId}" data-list-id="${listId}" data-name="${escape(value.name)}" data-icon="${escape(value.icon || '🛒')}" x-data="{showActions:false,editing:false,editName:$el.dataset.name,editIcon:$el.dataset.icon}" class="relative bg-white dark:bg-stone-800 rounded-xl border border-stone-200 dark:border-stone-700 p-4 flex items-center gap-4 hover:border-yuzu-200 dark:hover:border-yuzu-700 hover:shadow-md transition-all group w-full">
     <a ${navigation} class="w-12 h-12 rounded-xl bg-yuzu-50 dark:bg-yuzu-900/30 flex items-center justify-center flex-shrink-0 text-2xl" aria-label="${escape(value.name)}"><span class="app-tinted-icon">${escape(value.icon || '🛒')}</span></a>
-    <a ${navigation} x-show="!editing" class="flex-1 min-w-0"><p class="font-medium text-stone-800 dark:text-stone-100 truncate">${escape(value.name)}</p><p class="text-sm text-stone-400 dark:text-stone-500" data-stats-count>${done}/${total} <span x-text="t('list.completed')"></span></p></a>
+    <a ${navigation} x-show="!editing" class="flex-1 min-w-0"><p class="flex items-center gap-1.5 font-medium text-stone-800 dark:text-stone-100"><span class="truncate">${escape(value.name)}</span>${defaultListBadge(listId)}</p><p class="text-sm text-stone-400 dark:text-stone-500" data-stats-count>${done}/${total} <span x-text="t('list.completed')"></span></p></a>
     <form x-show="editing" x-cloak @submit.prevent="crudUpdateList(${listId},editName,editIcon); editing=false" class="flex-1 min-w-0 flex flex-wrap gap-2"><input name="name" x-model="editName" x-ref="listName" required maxlength="100" :aria-label="t('common.name')" class="${fieldClass}"><input name="icon" x-model="editIcon" maxlength="16" :aria-label="t('lists.icon')" class="${fieldClass}"><button type="submit" class="${actionClass}" :aria-label="t('common.save')">${svg('check')}</button>${button('editing=false', 'common.cancel', 'close')}</form>
-    <div x-show="!editing" class="flex items-center gap-3">${total ? `<div class="w-16 h-2 bg-stone-100 dark:bg-stone-700 rounded-full overflow-hidden hidden sm:block"><div class="h-full bg-yuzu-400 rounded-full" style="width:${percentage}%"></div></div><span class="text-sm text-stone-400 dark:text-stone-500 w-10 text-right hidden sm:block">${percentage}%</span>` : ''}<div class="relative">${button('showActions=!showActions', 'items.more_options', 'dots')}<div x-show="showActions" x-cloak @click.outside="showActions=false" class="absolute right-0 top-full mt-1 bg-white dark:bg-stone-800 rounded-xl border border-stone-200 dark:border-stone-700 shadow-lg p-2 z-10 min-w-40 flex flex-col">${menuButton(`showActions=false; crudMoveList(${listId},'up')`, 'actions.move_up', 'up', index === 0 ? 'disabled' : '')}${menuButton(`showActions=false; crudMoveList(${listId},'down')`, 'actions.move_down', 'down', index === ordered.length - 1 ? 'disabled' : '')}${menuButton('showActions=false; editing=true; $nextTick(()=>$refs.listName.focus())', 'common.edit', 'edit')}${menuButton(`crudDeleteList(${listId})`, 'common.delete', 'close')}</div></div><a ${navigation} class="p-1" aria-label="${escape(value.name)}">${svg('right', 'w-5 h-5 text-stone-300 dark:text-stone-600')}</a></div>
+    <div x-show="!editing" class="flex items-center gap-3">${total ? `<div class="w-16 h-2 bg-stone-100 dark:bg-stone-700 rounded-full overflow-hidden hidden sm:block"><div class="h-full bg-yuzu-400 rounded-full" style="width:${percentage}%"></div></div><span class="text-sm text-stone-400 dark:text-stone-500 w-10 text-right hidden sm:block">${percentage}%</span>` : ''}
+        <div class="relative">${button('showActions=!showActions', 'items.more_options', 'dots')}
+            <div x-show="showActions" x-cloak @click.outside="showActions=false" class="absolute right-0 top-full mt-1 bg-white dark:bg-stone-800 rounded-xl border border-stone-200 dark:border-stone-700 shadow-lg p-2 z-10 w-max max-w-[calc(100vw-6rem)] flex flex-col">
+                ${menuButton(`showActions=false; toggleDefaultList(${listId})`, `defaultListId === ${listId} ? t('lists.clear_default') : t('lists.set_default')`, 'star')}
+                ${menuButton(`showActions=false; crudMoveList(${listId},'up')`, "t('actions.move_up')", 'up', index === 0 ? 'disabled' : '')}
+                ${menuButton(`showActions=false; crudMoveList(${listId},'down')`, "t('actions.move_down')", 'down', index === ordered.length - 1 ? 'disabled' : '')}
+                ${menuButton('showActions=false; editing=true; $nextTick(()=>$refs.listName.focus())', "t('common.edit')", 'edit')}
+                ${menuButton(`crudDeleteList(${listId})`, "t('common.delete')", 'close')}
+            </div>
+        </div>
+        <a ${navigation} class="p-1" aria-label="${escape(value.name)}">${svg('right', 'w-5 h-5 text-stone-300 dark:text-stone-600')}</a>
+    </div>
 </div>`;
         }).join('');
     }
 
     function listOptions(values = []) {
-        return sortEntities(values).map(value => `<a href="${listURL(value.id)}" @click.prevent="showListSwitcher=false; crudNavigateList(${id(value.id)})" class="flex items-center gap-3 px-4 py-3 text-sm text-stone-700 dark:text-stone-200 hover:bg-stone-50 dark:hover:bg-stone-700"><span class="text-lg">${escape(value.icon || '🛒')}</span><span class="truncate">${escape(value.name)}</span></a>`).join('');
+        return sortEntities(values).map(value => `<a href="${listURL(value.id)}" @click.prevent="showListSwitcher=false; crudNavigateList(${id(value.id)})" class="flex items-center gap-3 px-4 py-3 text-sm text-stone-700 dark:text-stone-200 hover:bg-stone-50 dark:hover:bg-stone-700"><span class="text-lg">${escape(value.icon || '🛒')}</span><span class="truncate">${escape(value.name)}</span>${defaultListBadge(value.id)}</a>`).join('');
     }
 
     return { item, section, manageSections, lists, listOptions, listMoveMenu, mobileListMoveMenu, sortItems, sortEntities, escape };

@@ -80,6 +80,10 @@
     "mark_uncertain": "Pažymėti kaip neaišku"
   },
   "settings": {
+    "startup_list": "Paleidus atidaryti",
+    "last_visited": "Paskutinį peržiūrėtą sąrašą",
+    "all_lists": "Visus sąrašus",
+    "startup_hint": "Šis pasirinkimas galioja tik šiame įrenginyje arba naršyklėje.",
     "title": "Nustatymai",
     "theme": "Tema",
     "theme_light": "Šviesus",
@@ -215,6 +219,9 @@
     "deleted": "Ištrinta {{count}} produktų"
   },
   "lists": {
+    "set_default": "Nustatyti kaip numatytąjį",
+    "clear_default": "Nebenaudoti kaip numatytojo",
+    "default_badge": "Numatytasis sąrašas",
     "title": "Jūsų sąrašai",
     "manage": "Tvarkyti sąrašus",
     "new_list": "Pridėti naują sąrašą...",

@@ -80,6 +80,10 @@
     "mark_uncertain": "Označit jako nejisté"
   },
   "settings": {
+    "startup_list": "Při spuštění otevřít",
+    "last_visited": "Naposledy zobrazený seznam",
+    "all_lists": "Všechny seznamy",
+    "startup_hint": "Tato volba platí pouze pro toto zařízení nebo prohlížeč.",
     "title": "Nastavení",
     "theme": "Vzhled",
     "theme_light": "Světlý",
@@ -215,6 +219,9 @@
     "deleted": "Smazáno {{count}} produktů"
   },
   "lists": {
+    "set_default": "Nastavit jako výchozí",
+    "clear_default": "Zrušit výchozí nastavení",
+    "default_badge": "Výchozí seznam",
     "title": "Tvoje seznamy",
     "manage": "Spravovat seznamy",
     "new_list": "Přidat nový seznam...",

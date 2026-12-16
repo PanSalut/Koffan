@@ -951,24 +951,8 @@
                     </label>
                 </div>
 
-                <!-- Open last list on startup -->
-                <div class="mb-6">
-                    <label class="flex items-center justify-between gap-3 p-3 bg-stone-50 dark:bg-stone-700 rounded-xl cursor-pointer hover:bg-stone-100 dark:hover:bg-stone-600 transition-colors">
-                        <div class="flex-1 min-w-0">
-                            <p class="text-sm font-medium text-stone-700 dark:text-stone-200" x-text="t('settings.open_last_list')"></p>
-                            <p class="text-xs text-stone-400 dark:text-stone-500" x-text="t('settings.open_last_list_desc')"></p>
-                        </div>
-                        <div class="relative flex-shrink-0">
-                            <input type="checkbox"
-                                id="openLastList"
-                                x-model="openLastList"
-                                @change="localStorage.setItem('openLastList', openLastList)"
-                                class="sr-only peer">
-                            <div class="w-10 h-6 bg-stone-200 dark:bg-stone-600 rounded-full peer peer-checked:bg-yuzu-400 transition-colors"></div>
-                            <div class="absolute left-0.5 top-0.5 w-5 h-5 bg-white rounded-full shadow-sm transition-transform peer-checked:translate-x-4"></div>
-                        </div>
-                    </label>
-                </div>
+                {{template "partials/startup_list"}}
+
                 <!-- History section mapping mode -->
                 <div class="mb-6">
                     <label class="block text-sm font-medium text-stone-600 dark:text-stone-400 mb-3" x-text="t('settings.history_section_mode')"></label>

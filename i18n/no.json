@@ -80,6 +80,10 @@
     "mark_uncertain": "Marker som usikker"
   },
   "settings": {
+    "startup_list": "Åpne ved oppstart",
+    "last_visited": "Sist viste liste",
+    "all_lists": "Alle lister",
+    "startup_hint": "Valget gjelder bare for denne enheten eller nettleseren.",
     "title": "Innstillinger",
     "theme": "Tema",
     "theme_light": "Lys",
@@ -215,6 +219,9 @@
     "deleted": "Slettet {{count}} produkter"
   },
   "lists": {
+    "set_default": "Angi som standard",
+    "clear_default": "Fjern som standard",
+    "default_badge": "Standardliste",
     "title": "Dine lister",
     "manage": "Administrer lister",
     "new_list": "Legg til ny liste...",
