@@ -274,7 +274,10 @@
         // epoch (see _networkWork).
         _lock(name, callback, patience = this._lockPatience.store) {
             const locks = root.navigator?.locks || globalThis.navigator?.locks;
-            if (!locks) return callback();
+            // Without Web Locks (old browsers, pages served over plain HTTP) there
+            // is nothing to take over: report that explicitly, so callers never
+            // mistake a missing argument for a takeover.
+            if (!locks) return callback(false);
             const waiting = new AbortController();
             let running = null;
             const timer = setTimeout(() => waiting.abort(), patience);
@@ -432,7 +435,9 @@
             const work = this._network.then(() => this._lock('koffan-offline-crud-sync', async stolen => {
                 const epoch = await this._transact(record => {
                     if (stolen) record.sync_epoch = (record.sync_epoch || 0) + 1;
-                    return { save: stolen, value: record.sync_epoch || 0 };
+                    // Only a takeover changes the record; anything else must not write
+                    // a new revision (it would wake other tabs for nothing).
+                    return { save: stolen === true, value: record.sync_epoch || 0 };
                 });
                 return callback(epoch);
             }, this._lockPatience.sync));

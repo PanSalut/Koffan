@@ -405,6 +405,33 @@ test('a tab waiting for a lock that another tab never releases takes it over ins
     await client.refresh();
 });
 
+test('without Web Locks, synchronization and refresh do not write a revision when nothing changed', async () => {
+    const vm = require('node:vm');
+    const fs = require('node:fs');
+    // No navigator at all: like an old browser or a page served over plain HTTP.
+    const context = vm.createContext({ module: { exports: {} }, AbortController, setTimeout, clearTimeout, crypto: require('node:crypto').webcrypto });
+    vm.runInContext(fs.readFileSync(require.resolve('../static/offline-crud.js'), 'utf8'), context);
+    const Tab = context.module.exports;
+    const storage = storageFixture();
+    let changes = 0;
+    const request = async (_url, options) => {
+        if (options.method === 'GET') return ok(base());
+        throw new TypeError('Response lost after server commit');
+    };
+    const client = new Tab({ storage, request, onChange() { changes++; } });
+    await client.init();
+    await client.seed(base());
+    await client.mutate({ entity: 'item', action: 'update', entity_id: 3, values: { completed: true } });
+    const queued = storage.read();
+    await assert.rejects(client.sync(), /Response lost/);
+    assert.equal(storage.read().revision, queued.revision + 1, 'only marking the batch as sent is written');
+    const sent = storage.read();
+    const notified = changes;
+    await client.refresh();
+    assert.deepEqual(storage.read(), sent);
+    assert.equal(changes, notified);
+});
+
 test('a writer that was overtaken by another tab retries on fresh data instead of erasing it', async () => {
     const inner = storageFixture();
     const compareAndSet = async (key, expectedRevision, value) => {
