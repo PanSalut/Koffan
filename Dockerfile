@@ -52,8 +52,9 @@ RUN apk upgrade --no-cache && \
 # Copy binary from builder
 COPY --from=builder /app/shopping-list .
 
-# Create data directory for database
+# Create the data volume for the database
 RUN mkdir -p /data
+VOLUME /data
 
 # Set environment variables
 ENV APP_ENV=production

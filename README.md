@@ -197,6 +197,8 @@ docker run -d -p 3000:8080 -e APP_PASSWORD=yourpassword -v koffan-data:/data ghc
 
 App available at http://localhost:3000
 
+Koffan stores Docker data in `/data`, which the image declares as a volume. Mount `/data` to a named volume or any host directory; the database path inside the container is already configured.
+
 ### Build from source
 
 ```bash
