@@ -281,8 +281,13 @@ func main() {
 		port = "3000"
 	}
 
-	log.Printf("Starting server on port %s", port)
-	if err := app.Listen(":" + port); err != nil {
+	host := os.Getenv("HOST")
+	if host == "" {
+		host = "localhost"
+	}
+
+	log.Printf("Starting server at %s:%s", host, port)
+	if err := app.Listen(host + ":" + port); err != nil {
 		log.Printf("Server stopped: %v", err)
 	}
 }

@@ -214,6 +214,7 @@ docker compose -f docker-compose.local.yaml up -d
 | `APP_PASSWORD` | `shopping123` | Shared login password; with `MULTI_USER`, the password of the first administrator |
 | `SESSION_DURATION` | `168h` (7 days) | How long login sessions remain valid; use duration syntax such as `30m`, `12h`, `1d` or `7d` |
 | `DISABLE_AUTH` | `false` | Set to `true` to disable authentication (for reverse proxy setups) |
+| `HOST` | `localhost` | NIC / Hostname |
 | `PORT` | `8080` (Docker) / `3000` (local) | Server port |
 | `HTTP_READ_BUFFER_SIZE` | `16384` | Max size in bytes for request headers (raise if you see HTTP 431 behind an SSO proxy) |
 | `DB_PATH` | `./shopping.db` | Database file path |
