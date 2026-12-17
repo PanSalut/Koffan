@@ -1,0 +1,44 @@
+{{define "partials/empty_quick_add"}}
+<!-- Type the first product right away: no modal, no section needed first -->
+<form data-empty-quick-add @submit.prevent="$data.addFirstItem($el)" class="mt-6 mx-auto max-w-sm flex items-center gap-2 px-2">
+    <input type="text" name="name" required maxlength="200" autocomplete="off" enterkeyhint="done"
+        :placeholder="t('items.what_to_buy')" :aria-label="t('items.what_to_buy')"
+        class="flex-1 min-w-0 border border-stone-200 dark:border-stone-600 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-pink-400 focus:border-transparent placeholder:text-stone-400 dark:placeholder:text-stone-500 bg-white dark:bg-stone-800 text-stone-800 dark:text-stone-100">
+    <button type="submit" :title="t('common.add')" :aria-label="t('common.add')"
+        class="w-12 h-12 flex-shrink-0 flex items-center justify-center bg-pink-400 hover:bg-pink-500 text-white rounded-xl transition-colors">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+    </button>
+</form>
+{{end}}
+
+{{define "partials/empty_no_sections"}}
+<!-- Empty list without sections: the first product goes to a default section -->
+<div id="empty-no-sections" class="text-center py-16">
+    <div class="w-16 h-16 mx-auto mb-4 bg-stone-100 dark:bg-stone-800 rounded-2xl flex items-center justify-center">
+        <svg class="w-8 h-8 text-stone-400 dark:text-stone-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"></path>
+        </svg>
+    </div>
+    <p class="text-stone-600 dark:text-stone-300 font-medium" x-text="t('items.no_items')"></p>
+    <p class="text-sm text-stone-400 dark:text-stone-500 mt-1" x-text="t('items.add_first_item')"></p>
+    {{template "partials/empty_quick_add"}}
+    <p class="text-xs text-stone-400 dark:text-stone-500 mt-3" x-text="t('items.default_section_hint', { section: t('sections.default') })"></p>
+    <button type="button" @click="showManageSections = true"
+        class="mt-6 text-sm text-pink-500 hover:text-pink-600 dark:text-pink-400 font-medium transition-colors"
+        x-text="t('items.or_add_sections')"></button>
+</div>
+{{end}}
+
+{{define "partials/empty_no_products"}}
+<!-- Sections but no products yet: the first product goes to the first section -->
+<div id="empty-no-products" class="text-center py-16">
+    <div class="w-16 h-16 mx-auto mb-4 bg-stone-100 dark:bg-stone-800 rounded-2xl flex items-center justify-center">
+        <svg class="w-8 h-8 text-stone-400 dark:text-stone-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"></path>
+        </svg>
+    </div>
+    <p class="text-stone-600 dark:text-stone-300 font-medium" x-text="t('items.no_items')"></p>
+    <p class="text-sm text-stone-400 dark:text-stone-500 mt-1" x-text="t('items.add_first_item')"></p>
+    {{template "partials/empty_quick_add"}}
+</div>
+{{end}}

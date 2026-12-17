@@ -52,7 +52,9 @@
     "sort_alphabetical": "الف تا ی",
     "sort_alphabetical_desc": "ی تا الف",
     "search_found": "یافت شد:",
-    "search_no_results": "نتیجه‌ای برای \"{{query}}\" یافت نشد"
+    "search_no_results": "نتیجه‌ای برای \"{{query}}\" یافت نشد",
+    "default_section_hint": "به بخش «{{section}}» اضافه می‌شود.",
+    "or_add_sections": "بخش‌های خودتان را می‌خواهید؟ افزودن بخش"
   },
   "sections": {
     "title": "بخش ها",
@@ -105,7 +107,9 @@
     "auto_create_section": "ایجاد خودکار بخش",
     "auto_create_section_desc": "اگر بخش وجود ندارد آن را با همان نام ایجاد کن",
     "update_available": "نسخه جدید موجود است",
-    "delete_completed_count": "خریداری‌شده‌های حذف‌شده: {{count}}"
+    "delete_completed_count": "خریداری‌شده‌های حذف‌شده: {{count}}",
+    "checkbox_only": "علامت‌گذاری فقط با دایره",
+    "checkbox_only_desc": "لمس نام محصول دیگر آن را خریده‌شده علامت نمی‌زند"
   },
   "login": {
     "title": "ورود - کوفان",
@@ -124,7 +128,9 @@
     "delete_sections": "آیا {{count}} بخش حذف شود؟",
     "delete_section": "آیا بخش'{{name}}' حذف شود؟",
     "delete_completed_items": "آیا همه موارد خریده شده حذف شود؟",
-    "delete_template": "حذف الگوی \"{{name}}\"؟"
+    "delete_template": "حذف الگوی \"{{name}}\"؟",
+    "check_all": "همه محصولات بخش «{{name}}» خریده‌شده علامت بخورند ({{count}})؟",
+    "uncheck_all": "همه محصولات بخش «{{name}}» به فهرست برگردند ({{count}})؟"
   },
   "stats": {
     "progress": "در حال پردازش"
@@ -375,5 +381,17 @@
     "admin_about_workspaces": "همه فضاها را مدیریت می‌کنند: افراد را اضافه و حذف می‌کنند، نام و آیکن را تغییر می‌دهند یا فضا را حذف می‌کنند، حتی اگر خودشان عضو آن نباشند.",
     "admin_about_privacy": "لیست‌های دیگران را نمی‌بینند، مگر اینکه به فضا بپیوندند. پس از پیوستن، در فهرست اعضای آن ظاهر می‌شوند.",
     "admin_about_first": "اولین اکانت که از ADMIN_USER ساخته می‌شود، مدیر است."
+  },
+  "undo": {
+    "action": "واگرد",
+    "checked": "خریده شد: {{name}}",
+    "unchecked": "دوباره در فهرست: {{name}}",
+    "checked_all": "همه انتخاب شدند ({{count}})",
+    "unchecked_all": "انتخاب همه لغو شد ({{count}})"
+  },
+  "print": {
+    "button": "چاپ فهرست",
+    "to_buy": "برای خرید: {{count}}",
+    "nothing": "چیزی برای خرید نمانده است."
   }
 }

@@ -274,7 +274,8 @@
         // epoch (see _networkWork).
         _lock(name, callback, patience = this._lockPatience.store) {
             const locks = root.navigator?.locks || globalThis.navigator?.locks;
-            if (!locks) return callback();
+            // Without Web Locks (older Safari) nothing can be taken over.
+            if (!locks) return callback(false);
             const waiting = new AbortController();
             let running = null;
             const timer = setTimeout(() => waiting.abort(), patience);

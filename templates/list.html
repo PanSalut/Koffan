@@ -1,5 +1,5 @@
 {{define "list"}}
-<div x-data="shoppingList()" x-init="init()" x-show="_crudReady || _crudShown" x-cloak @refresh-list.window="refreshList()" class="min-h-screen pb-28 md:pb-8 bg-stone-50 dark:bg-stone-900 transition-colors" data-list-id="{{.List.ID}}" data-show-completed="{{.ShowCompleted}}">
+<div x-data="shoppingList()" x-init="init()" x-show="_crudReady || _crudShown" x-cloak @refresh-list.window="refreshList()" @beforeprint.window="preparePrint()" class="min-h-screen pb-28 md:pb-8 bg-stone-50 dark:bg-stone-900 transition-colors" data-list-id="{{.List.ID}}" data-show-completed="{{.ShowCompleted}}">
     <div x-show="crudError" x-cloak role="alert" class="mx-auto max-w-4xl p-3 text-sm bg-amber-50 dark:bg-amber-950 text-amber-900 dark:text-amber-100">
         <span x-text="crudError"></span>
         <button @click="crudRetry()" class="underline ml-2" x-text="t('offline.retry')"></button>
@@ -69,6 +69,18 @@
                         </svg>
                         <svg x-show="!showCompleted" x-cloak class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"></path>
+                        </svg>
+                    </button>
+
+                    <!-- Print -->
+                    <button
+                        @click="printList()"
+                        data-print-list
+                        class="p-1.5 text-stone-400 hover:text-stone-600 dark:text-stone-500 dark:hover:text-stone-300 rounded-lg transition-colors"
+                        :title="t('print.button')" :aria-label="t('print.button')"
+                    >
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path>
                         </svg>
                     </button>
 
@@ -271,38 +283,14 @@
             {{template "partials/section" dict "Section" . "Sections" $.Sections "ShowCompleted" $.ShowCompleted}}
             {{end}}
 
-            <!-- Empty State - sections exist but no products -->
-            {{if and .Sections (eq .Stats.TotalItems 0)}}
-            <div id="empty-no-products" class="text-center py-20">
-                <div class="w-16 h-16 mx-auto mb-4 bg-stone-100 dark:bg-stone-800 rounded-2xl flex items-center justify-center">
-                    <svg class="w-8 h-8 text-stone-400 dark:text-stone-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"></path>
-                    </svg>
-                </div>
-                <p class="text-stone-600 dark:text-stone-300 font-medium" x-text="t('items.no_items')"></p>
-                <p class="text-sm text-stone-400 dark:text-stone-500 mt-1" x-text="t('items.add_first_item')"></p>
-            </div>
-            {{end}}
-
-            <!-- Empty State - no sections -->
-            {{if not .Sections}}
-            <div id="empty-no-sections" class="text-center py-20">
-                <div class="w-16 h-16 mx-auto mb-4 bg-stone-100 dark:bg-stone-800 rounded-2xl flex items-center justify-center">
-                    <svg class="w-8 h-8 text-stone-400 dark:text-stone-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"></path>
-                    </svg>
-                </div>
-                <p class="text-stone-600 dark:text-stone-300 font-medium" x-text="t('sections.no_sections')"></p>
-                <p class="text-sm text-stone-400 dark:text-stone-500 mt-1" x-text="t('sections.add_first_section')"></p>
-                <button
-                    @click="showManageSections = true"
-                    class="mt-4 bg-pink-400 hover:bg-pink-500 text-white px-5 py-2.5 rounded-lg text-sm font-medium transition-colors"
-                    x-text="t('sections.add_section_btn')">
-                </button>
-            </div>
-            {{end}}
+            <!-- Empty states (also cloned by checkEmptyStates from the templates below) -->
+            {{if and .Sections (eq .Stats.TotalItems 0)}}{{template "partials/empty_no_products"}}{{end}}
+            {{if not .Sections}}{{template "partials/empty_no_sections"}}{{end}}
         </div>
     </div>
+
+    <template id="tpl-empty-no-sections">{{template "partials/empty_no_sections"}}</template>
+    <template id="tpl-empty-no-products">{{template "partials/empty_no_products"}}</template>
 
     <!-- Mobile Bottom Navigation Bar -->
     <div class="md:hidden fixed bottom-6 left-5 right-5 z-40 bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 shadow-xl rounded-2xl safe-area-pb">
@@ -809,6 +797,21 @@
                     </div>
                 </fieldset>
 
+                <!-- Tap target: the whole row or only the circle -->
+                <div class="mb-6" x-data="{ circleOnly: getCheckboxOnly() }" @storage.window="circleOnly = getCheckboxOnly()">
+                    <button type="button" role="switch" :aria-checked="circleOnly" data-setting="checkbox-only"
+                        @click="circleOnly = !circleOnly; setCheckboxOnly(circleOnly)"
+                        class="w-full flex items-center gap-3 p-3 bg-stone-50 dark:bg-stone-700 rounded-xl text-left hover:bg-stone-100 dark:hover:bg-stone-600 transition-colors">
+                        <div class="flex-1 min-w-0">
+                            <p class="text-sm font-medium text-stone-700 dark:text-stone-200" x-text="t('settings.checkbox_only')"></p>
+                            <p class="text-xs text-stone-400 dark:text-stone-500" x-text="t('settings.checkbox_only_desc')"></p>
+                        </div>
+                        <span class="relative inline-flex h-6 w-11 flex-shrink-0 rounded-full transition-colors" :class="circleOnly ? 'bg-pink-400' : 'bg-stone-300 dark:bg-stone-500'">
+                            <span class="absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform" :class="circleOnly && 'translate-x-5'"></span>
+                        </span>
+                    </button>
+                </div>
+
                 <!-- UI Size Selection -->
                 <div class="mb-6">
                     <label class="block text-sm font-medium text-stone-600 dark:text-stone-400 mb-2" x-text="t('settings.ui_size')"></label>
@@ -912,6 +915,19 @@
                             </div>
                         </label>
                     </div>
+                </div>
+
+                <!-- Print the list (also the way to print from a phone) -->
+                <div class="mb-6">
+                    <button
+                        @click="showSettings = false; $nextTick(() => printList())"
+                        data-print-list-settings
+                        class="w-full flex items-center justify-center gap-2 p-3 rounded-xl border transition-colors bg-stone-50 dark:bg-stone-700 text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-600 border-stone-200 dark:border-stone-600">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path>
+                        </svg>
+                        <span x-text="t('print.button')"></span>
+                    </button>
                 </div>
 
                 <!-- History management button -->
@@ -1141,7 +1157,7 @@
     </div>
 
     <!-- Toast Container -->
-    <div id="toast-container" class="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 pointer-events-none"></div>
+    <div id="toast-container" role="status" aria-live="polite" class="fixed inset-x-4 bottom-[calc(7.5rem+env(safe-area-inset-bottom))] md:bottom-6 z-50 flex flex-col items-center gap-2 pointer-events-none"></div>
 
 </div>
 

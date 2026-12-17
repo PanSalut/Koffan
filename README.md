@@ -56,7 +56,8 @@ I built the first version in **Next.js**, but it turned out to be very resource-
 - **Import and export** - JSON and CSV backups, plus lists in Markdown: import from a file or pasted text, export to a `.md` file ([format](#importing-markdown))
 - Organize products into sections (e.g., Dairy, Vegetables, Cleaning)
 - **New item position** - Choose in settings whether new products appear at the top or the bottom of a section
-- Mark products as purchased
+- Mark products as purchased, with a short **Undo** after each tap (swipe it away when you don't need it), and an optional setting to mark them with the circle only
+- **Print** - A clean two-column sheet with what is left to buy, from the list header or Settings
 - Mark products as "uncertain" (can't find it in the store)
 - Real-time synchronization (WebSocket)
 - Responsive interface (mobile-first)

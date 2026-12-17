@@ -33,7 +33,7 @@
     <!-- Content (clickable to toggle) -->
     <div
         class="item-content flex-1 min-w-0 cursor-pointer ml-2"
-        @click="$data.toggleItem({{.Item.ID}}, {{.Item.SectionID}})"
+        @click="$data.toggleItemFromText({{.Item.ID}}, {{.Item.SectionID}})"
     >
         <div class="flex items-center gap-2">
             {{if .Item.Uncertain}}

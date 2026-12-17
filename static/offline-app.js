@@ -418,7 +418,33 @@
             async toggleItem(id) {
                 await this.initCRUD();
                 const item = this.crudFind('item',id);
-                if (item) await this.crudMutate('item','update',item.id,{completed:!item.completed});
+                if (!item) return;
+                await this.crudMutate('item','update',item.id,{completed:!item.completed});
+                // Toast.show renders its message as HTML, so names go in escaped.
+                this.offerUndo(() => t(item.completed ? 'undo.unchecked' : 'undo.checked', { name: window.OfflineView.escape(item.name) }), [item]);
+            },
+            // A tap on the row text toggles the item too, unless the user chose
+            // to toggle with the circle only (settings).
+            toggleItemFromText(id, sectionId) {
+                if (window.getCheckboxOnly()) return;
+                return this.toggleItem(id, sectionId);
+            },
+            // Shows a short "Undo" for a change of the bought state of items.
+            // `before` holds the items as they were before the change.
+            offerUndo(message, before) {
+                if (!window.Toast) return;
+                const previous = before.map(item => ({ id: item.id, completed: item.completed }));
+                window.Toast.show(message(), 'info', 5000, {
+                    label: t('undo.action'),
+                    run: async () => {
+                        await this.initCRUD();
+                        const operations = previous
+                            .map(item => ({ row: this.crudFind('item', item.id), completed: item.completed }))
+                            .filter(({ row, completed }) => row && row.completed !== completed)
+                            .map(({ row, completed }) => ({ entity: 'item', action: 'update', entity_id: row.id, values: { completed } }));
+                        if (operations.length) await this.crudBatch(operations);
+                    }
+                });
             },
             async submitEditItem() {
                 if (!this.editingItem || !this.editItemName.trim()) return;
@@ -458,6 +484,63 @@
                 if (!this.quickAddName.trim()) return;
                 await this.crudAddItem(sectionId,this.quickAddName.trim());
                 this.closeQuickAdd();
+            },
+            printList() { this.preparePrint(); window.print(); },
+            // Builds a plain sheet with what is left to buy just before the page
+            // is printed (also for Ctrl+P). Print CSS shows only this sheet.
+            preparePrint() {
+                const root = document.documentElement;
+                root.classList.remove('print-sheet-ready');
+                if (!this._crud || (!this._crudReady && !this._crudShown)) return;
+                const escape = window.OfflineView.escape;
+                const state = this.crudState();
+                const listId = this.currentListId();
+                const list = state.lists.find(row => row.id === listId);
+                if (!list) return;
+                const sections = state.sections.filter(section => section.list_id === listId).sort(byOrder);
+                let total = 0;
+                const blocks = sections.map(section => {
+                    const items = window.OfflineView.sortItems(state.items.filter(item => item.section_id === section.id && !item.completed), section.sort_mode);
+                    total += items.length;
+                    if (!items.length) return '';
+                    const rows = items.map(item => `<li><span class="print-box"></span><span class="print-name">${escape(item.name)}${item.uncertain ? ' <span class="print-uncertain">?</span>' : ''}</span>${item.quantity > 0 ? `<span class="print-qty">${item.quantity}×</span>` : ''}${item.description ? `<span class="print-note">${escape(item.description)}</span>` : ''}</li>`).join('');
+                    return `<section><h2>${escape(section.name)}</h2><ul>${rows}</ul></section>`;
+                }).join('');
+                // The app calls Ukrainian "ua"; the locale tag is "uk".
+                const locale = { ua: 'uk' }[window.currentLang] || window.currentLang || undefined;
+                const date = new Date().toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' });
+                let sheet = document.getElementById('print-sheet');
+                if (!sheet) {
+                    sheet = document.createElement('div');
+                    sheet.id = 'print-sheet';
+                    document.body.appendChild(sheet);
+                }
+                sheet.innerHTML = `<header><h1>${escape(list.icon || '')} ${escape(list.name)}</h1><p>${escape(date)} · ${escape(t('print.to_buy', { count: total }))}</p></header>` +
+                    (total ? `<div class="print-sections">${blocks}</div>` : `<p class="print-empty">${escape(t('print.nothing'))}</p>`);
+                root.classList.add('print-sheet-ready');
+            },
+            // The field on an empty list. A list without sections gets a default
+            // one, so the first product needs no modal and no section first.
+            async addFirstItem(form) {
+                const name = new FormData(form).get('name')?.trim();
+                // A double tap must not create two default sections.
+                if (!name || this._addingFirst) return;
+                this._addingFirst = true;
+                try {
+                    await this.initCRUD();
+                    const listId = this.currentListId();
+                    let sectionId = this.crudState().sections.filter(section => section.list_id === listId).sort(byOrder)[0]?.id;
+                    if (!sectionId) {
+                        const created = await this.crudMutate('section', 'create', undefined, { list_id: listId, name: t('sections.default') });
+                        sectionId = created.entity_id;
+                    }
+                    await this.crudAddItem(sectionId, name);
+                    form.reset();
+                    // On a computer, keep typing in the regular add form.
+                    if (window.matchMedia?.('(min-width: 768px)').matches) this.$nextTick(() => document.getElementById('item-name-input')?.focus());
+                } finally {
+                    this._addingFirst = false;
+                }
             },
             async deleteItemDirect(id) { await this.crudMutate('item','delete',Number(id)); },
             async deleteItem() {
@@ -520,9 +603,16 @@
             },
             async toggleAllItems(id) {
                 await this.initCRUD();
-                const items = this.crudState().items.filter(item=>item.section_id===Number(id));
+                const section = this.crudFind('section', id);
+                if (!section) return;
+                const items = this.crudState().items.filter(item=>item.section_id===section.id);
                 const completed = items.some(item=>!item.completed);
-                await this.crudBatch(items.filter(item => item.completed!==completed).map(item => ({entity:'item',action:'update',entity_id:item.id,values:{completed}})));
+                const changed = items.filter(item => item.completed!==completed);
+                if (!changed.length) return;
+                // One tap changes a whole section, and it is easy to hit while scrolling.
+                if (!confirm(t(completed ? 'confirm.check_all' : 'confirm.uncheck_all', { name: section.name, count: changed.length }))) return;
+                await this.crudBatch(changed.map(item => ({entity:'item',action:'update',entity_id:item.id,values:{completed}})));
+                this.offerUndo(() => t(completed ? 'undo.checked_all' : 'undo.unchecked_all', { count: changed.length }), changed);
             },
             async toggleShowCompleted(id) {
                 await this.initCRUD();

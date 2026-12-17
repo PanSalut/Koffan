@@ -52,7 +52,9 @@
     "sort_alphabetical": "A tot Z",
     "sort_alphabetical_desc": "Z tot A",
     "search_found": "Gevonden:",
-    "search_no_results": "Geen resultaten voor \"{{query}}\""
+    "search_no_results": "Geen resultaten voor \"{{query}}\"",
+    "default_section_hint": "Het komt in de categorie ‘{{section}}’.",
+    "or_add_sections": "Liever eigen categorieën? Categorie toevoegen"
   },
   "sections": {
     "title": "Categorieën",
@@ -105,7 +107,9 @@
     "auto_create_section": "Sectie automatisch aanmaken",
     "auto_create_section_desc": "Als de sectie niet bestaat, maak dan een nieuwe met dezelfde naam",
     "update_available": "Nieuwe update beschikbaar",
-    "delete_completed_count": "Gekochte verwijderd: {{count}}"
+    "delete_completed_count": "Gekochte verwijderd: {{count}}",
+    "checkbox_only": "Alleen met het rondje afvinken",
+    "checkbox_only_desc": "Tikken op de productnaam vinkt het niet meer af"
   },
   "login": {
     "title": "Aanmelden - Koffan",
@@ -124,7 +128,9 @@
     "delete_sections": "{{count}} geselecteerde Categorie verwijderen?",
     "delete_section": "Kategorie '{{name}}' verwijderen?",
     "delete_completed_items": "Alle gekochte items verwijderen?",
-    "delete_template": "Sjabloon \"{{name}}\" verwijderen?"
+    "delete_template": "Sjabloon \"{{name}}\" verwijderen?",
+    "check_all": "Alle producten in ‘{{name}}’ als gekocht markeren ({{count}})?",
+    "uncheck_all": "Alle producten in ‘{{name}}’ terug op de lijst zetten ({{count}})?"
   },
   "stats": {
     "progress": "Voortgang"
@@ -375,5 +381,17 @@
     "admin_about_workspaces": "Ze beheren elke groep: personen toevoegen en verwijderen, de naam en het symbool wijzigen of de groep verwijderen, ook als ze er zelf geen lid van zijn.",
     "admin_about_privacy": "Ze zien de lijsten van anderen pas als ze lid worden van de groep. Daarna staan ze in de ledenlijst van de groep.",
     "admin_about_first": "Het eerste account, aangemaakt vanuit ADMIN_USER, is een beheerder."
+  },
+  "undo": {
+    "action": "Ongedaan maken",
+    "checked": "Gekocht: {{name}}",
+    "unchecked": "Weer op de lijst: {{name}}",
+    "checked_all": "Alles afgevinkt ({{count}})",
+    "unchecked_all": "Alles weer op de lijst ({{count}})"
+  },
+  "print": {
+    "button": "Lijst afdrukken",
+    "to_buy": "Te kopen: {{count}}",
+    "nothing": "Niets meer te kopen."
   }
 }

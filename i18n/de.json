@@ -52,7 +52,9 @@
     "sort_alphabetical": "A bis Z",
     "sort_alphabetical_desc": "Z bis A",
     "search_found": "Gefunden:",
-    "search_no_results": "Keine Ergebnisse für \"{{query}}\""
+    "search_no_results": "Keine Ergebnisse für \"{{query}}\"",
+    "default_section_hint": "Es landet in der Kategorie „{{section}}“.",
+    "or_add_sections": "Lieber eigene Kategorien? Kategorie hinzufügen"
   },
   "sections": {
     "title": "Kategorien",
@@ -105,7 +107,9 @@
     "auto_create_section": "Abschnitt automatisch erstellen",
     "auto_create_section_desc": "Wenn der Abschnitt nicht existiert, einen neuen mit gleichem Namen erstellen",
     "update_available": "Neue Version verfügbar",
-    "delete_completed_count": "Gekaufte gelöscht: {{count}}"
+    "delete_completed_count": "Gekaufte gelöscht: {{count}}",
+    "checkbox_only": "Nur über den Kreis abhaken",
+    "checkbox_only_desc": "Ein Tippen auf den Produktnamen hakt es nicht mehr ab"
   },
   "login": {
     "title": "Anmeldung - Koffan",
@@ -124,7 +128,9 @@
     "delete_sections": "{{count}} ausgewählte Kategorien löschen?",
     "delete_section": "Kategorie '{{name}}' löschen?",
     "delete_completed_items": "Alle gekauften Artikel löschen?",
-    "delete_template": "Vorlage \"{{name}}\" löschen?"
+    "delete_template": "Vorlage \"{{name}}\" löschen?",
+    "check_all": "Alle Produkte in „{{name}}“ als gekauft markieren ({{count}})?",
+    "uncheck_all": "Alle Produkte in „{{name}}“ wieder auf die Liste setzen ({{count}})?"
   },
   "stats": {
     "progress": "Fortschritt"
@@ -375,5 +381,17 @@
     "admin_about_workspaces": "Können alle Gruppen verwalten: Personen hinzufügen und entfernen, Name und Symbol ändern oder die Gruppe löschen, auch wenn sie selbst nicht dazugehören.",
     "admin_about_privacy": "Können die Listen anderer erst sehen, wenn sie der Gruppe beitreten. Nach dem Beitritt erscheinen sie in der Mitgliederliste.",
     "admin_about_first": "Das erste Konto, angelegt aus ADMIN_USER, ist ein Administrator."
+  },
+  "undo": {
+    "action": "Rückgängig",
+    "checked": "Gekauft: {{name}}",
+    "unchecked": "Wieder auf der Liste: {{name}}",
+    "checked_all": "Alle markiert ({{count}})",
+    "unchecked_all": "Alle abgewählt ({{count}})"
+  },
+  "print": {
+    "button": "Liste drucken",
+    "to_buy": "Zu kaufen: {{count}}",
+    "nothing": "Nichts mehr zu kaufen."
   }
 }

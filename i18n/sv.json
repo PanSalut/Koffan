@@ -52,7 +52,9 @@
     "sort_alphabetical": "A till Ö",
     "sort_alphabetical_desc": "Ö till A",
     "search_found": "Hittade:",
-    "search_no_results": "Inga resultat för \"{{query}}\""
+    "search_no_results": "Inga resultat för \"{{query}}\"",
+    "default_section_hint": "Den hamnar i avdelningen ”{{section}}”.",
+    "or_add_sections": "Hellre egna avdelningar? Lägg till avdelning"
   },
   "sections": {
     "title": "Avdelning",
@@ -105,7 +107,9 @@
     "auto_create_section": "Autoskapa avdelning",
     "auto_create_section_desc": "Om avdelning inte finns, skapa en ny med samma namn",
     "update_available": "Ny version tillgänglig",
-    "delete_completed_count": "Borttagna köpta: {{count}}"
+    "delete_completed_count": "Borttagna köpta: {{count}}",
+    "checkbox_only": "Bocka av bara med cirkeln",
+    "checkbox_only_desc": "Ett tryck på varans namn bockar inte längre av den"
   },
   "login": {
     "title": "Logga in - Koffan",
@@ -124,7 +128,9 @@
     "delete_sections": "Radera {{count}} valda avdelningar?",
     "delete_section": "Radera avdelning '{{name}}'?",
     "delete_completed_items": "Radera alla köpta?",
-    "delete_template": "Ta bort mall \"{{name}}\"?"
+    "delete_template": "Ta bort mall \"{{name}}\"?",
+    "check_all": "Markera alla varor i ”{{name}}” som köpta ({{count}})?",
+    "uncheck_all": "Lägga tillbaka alla varor i ”{{name}}” på listan ({{count}})?"
   },
   "stats": {
     "progress": "Pågående"
@@ -375,5 +381,17 @@
     "admin_about_workspaces": "Hanterar alla grupper: lägger till och tar bort personer, ändrar namn och ikon eller raderar gruppen, även om de själva inte tillhör den.",
     "admin_about_privacy": "Kan inte se andras listor om de inte går med i gruppen. När de har gått med syns de i gruppens medlemslista.",
     "admin_about_first": "Det första kontot, skapat från ADMIN_USER, är en administratör."
+  },
+  "undo": {
+    "action": "Ångra",
+    "checked": "Köpt: {{name}}",
+    "unchecked": "Tillbaka på listan: {{name}}",
+    "checked_all": "Alla markerade ({{count}})",
+    "unchecked_all": "Alla avmarkerade ({{count}})"
+  },
+  "print": {
+    "button": "Skriv ut listan",
+    "to_buy": "Att köpa: {{count}}",
+    "nothing": "Inget kvar att köpa."
   }
 }

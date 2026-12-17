@@ -52,7 +52,9 @@
     "sort_alphabetical": "A til Å",
     "sort_alphabetical_desc": "Å til A",
     "search_found": "Funnet:",
-    "search_no_results": "Ingen resultater for \"{{query}}\""
+    "search_no_results": "Ingen resultater for \"{{query}}\"",
+    "default_section_hint": "Den havner i seksjonen «{{section}}».",
+    "or_add_sections": "Vil du heller ha egne seksjoner? Legg til seksjon"
   },
   "sections": {
     "title": "Seksjoner",
@@ -105,7 +107,9 @@
     "auto_create_section": "Opprett seksjon automatisk",
     "auto_create_section_desc": "Hvis seksjonen ikke finnes, opprett en ny med samme navn",
     "update_available": "Ny versjon tilgjengelig",
-    "delete_completed_count": "Slettet kjøpte: {{count}}"
+    "delete_completed_count": "Slettet kjøpte: {{count}}",
+    "checkbox_only": "Kryss av bare med sirkelen",
+    "checkbox_only_desc": "Et trykk på varenavnet merker den ikke lenger som kjøpt"
   },
   "login": {
     "title": "Innlogging - Koffan",
@@ -124,7 +128,9 @@
     "delete_sections": "Slett {{count}} valgte seksjoner?",
     "delete_section": "Slett seksjonen \"{{name}}\"?",
     "delete_completed_items": "Slett alle kjøpte varer?",
-    "delete_template": "Slette mal \"{{name}}\"?"
+    "delete_template": "Slette mal \"{{name}}\"?",
+    "check_all": "Vil du merke alle varer i «{{name}}» som kjøpt ({{count}})?",
+    "uncheck_all": "Vil du sette alle varer i «{{name}}» tilbake på listen ({{count}})?"
   },
   "stats": {
     "progress": "Fremgang"
@@ -375,5 +381,17 @@
     "admin_about_workspaces": "Administrerer alle grupper: legger til og fjerner personer, endrer navn og ikon eller sletter gruppen, selv om de ikke selv er med i den.",
     "admin_about_privacy": "Kan ikke se andres lister med mindre de blir med i gruppen. Etter at de har blitt med, vises de i medlemslisten.",
     "admin_about_first": "Den første kontoen, opprettet fra ADMIN_USER, er en administrator."
+  },
+  "undo": {
+    "action": "Angre",
+    "checked": "Kjøpt: {{name}}",
+    "unchecked": "Tilbake på listen: {{name}}",
+    "checked_all": "Alle merket ({{count}})",
+    "unchecked_all": "Alle merker fjernet ({{count}})"
+  },
+  "print": {
+    "button": "Skriv ut listen",
+    "to_buy": "Gjenstår å kjøpe: {{count}}",
+    "nothing": "Ingenting igjen å kjøpe."
   }
 }

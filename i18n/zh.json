@@ -52,7 +52,9 @@
     "sort_alphabetical": "A 到 Z",
     "sort_alphabetical_desc": "Z 到 A",
     "search_found": "找到：",
-    "search_no_results": "未找到 \"{{query}}\" 的结果"
+    "search_no_results": "未找到 \"{{query}}\" 的结果",
+    "default_section_hint": "将放入“{{section}}”分类。",
+    "or_add_sections": "想用自己的分类？添加分类"
   },
   "sections": {
     "title": "分类",
@@ -105,7 +107,9 @@
     "auto_create_section": "自动创建分类",
     "auto_create_section_desc": "如果分类不存在，使用相同名称创建新分类",
     "update_available": "有新版本可用",
-    "delete_completed_count": "已删除已购商品：{{count}}"
+    "delete_completed_count": "已删除已购商品：{{count}}",
+    "checkbox_only": "仅点击圆圈勾选",
+    "checkbox_only_desc": "点击商品名称不再将其标记为已购买"
   },
   "login": {
     "title": "登录 - Koffan",
@@ -124,7 +128,9 @@
     "delete_sections": "删除选中的 {{count}} 个分类？",
     "delete_section": "删除分类 \"{{name}}\"？",
     "delete_completed_items": "删除所有已购商品？",
-    "delete_template": "删除模板 \"{{name}}\"？"
+    "delete_template": "删除模板 \"{{name}}\"？",
+    "check_all": "将“{{name}}”中的所有商品标记为已购买（{{count}}）？",
+    "uncheck_all": "将“{{name}}”中的所有商品放回清单（{{count}}）？"
   },
   "stats": {
     "progress": "进度"
@@ -375,5 +381,17 @@
     "admin_about_workspaces": "管理每个空间：添加和移除成员、修改名称和图标，或删除空间，即使自己不在其中。",
     "admin_about_privacy": "除非加入空间，否则看不到他人的列表。加入后会出现在该空间的成员列表中。",
     "admin_about_first": "通过 ADMIN_USER 创建的第一个账户是管理员。"
+  },
+  "undo": {
+    "action": "撤销",
+    "checked": "已购买：{{name}}",
+    "unchecked": "已放回清单：{{name}}",
+    "checked_all": "已全部勾选（{{count}}）",
+    "unchecked_all": "已全部取消勾选（{{count}}）"
+  },
+  "print": {
+    "button": "打印清单",
+    "to_buy": "待购买：{{count}}",
+    "nothing": "没有需要购买的了。"
   }
 }

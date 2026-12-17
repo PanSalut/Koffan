@@ -6,12 +6,16 @@ window.Toast = {
         this.container = document.getElementById('toast-container');
     },
 
-    show(message, type = 'info', duration = 3000) {
+    // action = { label, run } adds a button (e.g. "Undo") to the toast. Only one
+    // toast with an action is shown at a time: a newer one replaces it. Such a
+    // toast can be swiped or tapped away, and it waits while it is held,
+    // hovered or focused.
+    show(message, type = 'info', duration = 3000, action = null) {
         if (!this.container) this.init();
         if (!this.container) return;
 
         const toast = document.createElement('div');
-        const baseClasses = 'min-w-[280px] max-w-[90vw] px-5 py-3 rounded-2xl shadow-xl text-sm font-medium flex items-center gap-3 transform transition-all duration-300 ease-out';
+        const baseClasses = 'min-w-[280px] max-w-full md:max-w-md px-5 py-3 rounded-2xl shadow-xl text-sm font-medium flex items-center gap-3 transform transition-all duration-300 ease-out';
         const typeClasses = {
             warning: 'bg-rose-100 dark:bg-rose-900/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800',
             info: 'bg-stone-100 dark:bg-stone-700 text-stone-700 dark:text-stone-200 border border-stone-200 dark:border-stone-600',
@@ -20,13 +24,31 @@ window.Toast = {
 
         toast.className = `${baseClasses} ${typeClasses[type] || typeClasses.info}`;
         toast.innerHTML = `
-            <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 ${type === 'warning' ? '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 5.636a9 9 0 010 12.728m0 0l-2.829-2.829m2.829 2.829L21 21M15.536 8.464a5 5 0 010 7.072m0 0l-2.829-2.829m-4.243 2.829a4.978 4.978 0 01-1.414-2.83m-1.414 5.658a9 9 0 01-2.167-9.238m7.824 2.167a1 1 0 111.414 1.414m-1.414-1.414L3 3m8.293 8.293l1.414 1.414"></path>' : ''}
                 ${type === 'success' ? '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>' : ''}
                 ${type === 'info' ? '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>' : ''}
             </svg>
-            <span class="flex-1">${message}</span>
+            <span class="flex-1 min-w-0 break-words${action ? ' line-clamp-2' : ''}">${message}</span>
         `;
+
+        if (action) {
+            this.dismiss(this._actionToast);
+            this._actionToast = toast;
+            toast.dataset.toastAction = '';
+            toast.classList.add('pointer-events-auto');
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'toast-action flex-shrink-0 -my-1 -mr-2 px-3 py-1.5 rounded-xl font-semibold text-pink-600 dark:text-pink-300 hover:bg-pink-50 dark:hover:bg-pink-900/40 transition-colors';
+            button.textContent = action.label;
+            button.addEventListener('click', () => {
+                this.dismiss(toast);
+                // A failed undo already shows its own message.
+                Promise.resolve().then(action.run).catch(() => {});
+            }, { once: true });
+            toast.appendChild(button);
+            this._interactive(toast);
+        }
 
         // Start hidden
         toast.style.opacity = '0';
@@ -40,12 +62,109 @@ window.Toast = {
             toast.style.transform = 'translateY(0)';
         });
 
-        // Remove after duration
+        // Remove after duration; a toast that is held, hovered or focused goes
+        // once it is let go.
         setTimeout(() => {
-            toast.style.opacity = '0';
-            toast.style.transform = 'translateY(1rem)';
-            setTimeout(() => toast.remove(), 300);
+            if (toast._held?.()) toast._expired = true;
+            else this.dismiss(toast);
         }, duration);
+        return toast;
+    },
+
+    // direction: 0 fades down, -1/1 slides out to the left/right
+    dismiss(toast, direction = 0) {
+        if (!toast || !toast.isConnected || toast.dataset.dismissed !== undefined) return;
+        toast.dataset.dismissed = '';
+        // While it fades out it must not catch taps meant for the list or a newer toast.
+        toast.style.pointerEvents = 'none';
+        if (this._actionToast === toast) this._actionToast = null;
+        if (toast.contains(document.activeElement)) document.activeElement.blur();
+        toast.style.transition = '';
+        toast.style.opacity = '0';
+        toast.style.transform = direction ? `translateX(${direction * 120}%)` : 'translateY(1rem)';
+        setTimeout(() => toast.remove(), 300);
+    },
+
+    // Swipe sideways or tap (outside the button) to dismiss; wait while the
+    // mouse is over it or it has keyboard focus.
+    _interactive(toast) {
+        toast.style.touchAction = 'pan-y';
+        let start = null;
+        let dx = 0;
+        let dragging = false;
+        let hovered = false;
+
+        // Only keyboard focus holds it; a mouse press must not pin it forever.
+        toast._held = () => dragging || hovered || !!toast.querySelector(':focus-visible');
+        const letGo = () => { if (toast._expired && !toast._held()) this.dismiss(toast); };
+
+        const snapBack = () => {
+            dragging = false;
+            start = null;
+            // A click right after the drag is still ignored, a later one is not.
+            setTimeout(() => { dx = 0; });
+            toast.style.transition = '';
+            toast.style.transform = 'translateX(0)';
+            toast.style.opacity = '1';
+            letGo();
+        };
+
+        toast.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') hovered = true; });
+        toast.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') { hovered = false; letGo(); } });
+        toast.addEventListener('focusout', () => setTimeout(letGo));
+
+        toast.addEventListener('pointerdown', (e) => {
+            if (e.button > 0 || toast.dataset.dismissed !== undefined) return;
+            start = { x: e.clientX, y: e.clientY, time: e.timeStamp, id: e.pointerId };
+            dx = 0;
+        });
+
+        toast.addEventListener('pointermove', (e) => {
+            if (!start || e.pointerId !== start.id) return;
+            // The mouse button was released outside the toast.
+            if (e.pointerType === 'mouse' && e.buttons === 0) {
+                if (dragging) snapBack(); else start = null;
+                return;
+            }
+            const moveX = e.clientX - start.x;
+            const moveY = e.clientY - start.y;
+            if (!dragging) {
+                if (Math.abs(moveX) < 8 || Math.abs(moveX) < Math.abs(moveY)) return;
+                dragging = true;
+                toast.style.transition = 'none';
+                try { toast.setPointerCapture(e.pointerId); } catch (_) {}
+            }
+            dx = moveX;
+            toast.style.transform = `translateX(${dx}px)`;
+            toast.style.opacity = String(Math.max(0.2, 1 - Math.abs(dx) / toast.offsetWidth));
+        });
+
+        toast.addEventListener('pointerup', (e) => {
+            if (!start || e.pointerId !== start.id) return;
+            if (!dragging) { start = null; return; }
+            const speed = Math.abs(dx) / Math.max(1, e.timeStamp - start.time);
+            if (Math.abs(dx) > Math.min(80, toast.offsetWidth * 0.3) || (Math.abs(dx) > 24 && speed > 0.5)) {
+                dragging = false;
+                start = null;
+                this.dismiss(toast, Math.sign(dx));
+            } else {
+                snapBack();
+            }
+        });
+
+        toast.addEventListener('pointercancel', () => { if (start) snapBack(); });
+
+        toast.addEventListener('click', (e) => {
+            // A drag (even one that started on the button) is not a press.
+            if (Math.abs(dx) >= 8) {
+                e.stopPropagation();
+                e.preventDefault();
+            } else if (!e.target.closest('button')) {
+                // A tap on the text just closes it, so it never blocks the list.
+                this.dismiss(toast);
+            }
+            dx = 0;
+        }, true);
     }
 };
 
@@ -73,41 +192,27 @@ window.checkEmptyStates = function() {
     const daf = document.getElementById('desktop-add-form');
     const mab = document.getElementById('mobile-add-item-btn');
 
+    // The empty states live in <template> elements of the list page, the same
+    // markup the server renders. Alpine's MutationObserver initializes the
+    // inserted markup; calling Alpine.initTree as well would bind every handler
+    // twice (the first-product form would then add the product twice).
+    const showEmptyState = id => {
+        if (document.getElementById(id)) return;
+        const template = document.getElementById('tpl-' + id);
+        if (!template) return;
+        sl.insertAdjacentHTML('beforeend', template.innerHTML);
+    };
+
     if (!hasSections) {
-        // No sections: show "No sections", hide "No products", hide add form
+        // No sections: offer the first product (goes to a default section), hide the add form
         document.getElementById('empty-no-products')?.remove();
-        if (!document.getElementById('empty-no-sections')) {
-            sl.insertAdjacentHTML('beforeend',
-                '<div id="empty-no-sections" class="text-center py-20">' +
-                '<div class="w-16 h-16 mx-auto mb-4 bg-stone-100 dark:bg-stone-800 rounded-2xl flex items-center justify-center">' +
-                '<svg class="w-8 h-8 text-stone-400 dark:text-stone-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">' +
-                '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"></path>' +
-                '</svg></div>' +
-                '<p class="text-stone-600 dark:text-stone-300 font-medium" x-text="t(\'sections.no_sections\')"></p>' +
-                '<p class="text-sm text-stone-400 dark:text-stone-500 mt-1" x-text="t(\'sections.add_first_section\')"></p>' +
-                '<button @click="showManageSections = true" class="mt-4 bg-pink-400 hover:bg-pink-500 text-white px-5 py-2.5 rounded-lg text-sm font-medium transition-colors" x-text="t(\'sections.add_section_btn\')"></button>' +
-                '</div>'
-            );
-            Alpine.initTree(document.getElementById('empty-no-sections'));
-        }
+        showEmptyState('empty-no-sections');
         if (daf) daf.style.display = 'none';
         if (mab) mab.style.display = 'none';
     } else if (!hasItems) {
-        // Sections exist but no items: show "No products", hide "No sections", show add form
+        // Sections exist but no items: offer the first product, show the add form
         document.getElementById('empty-no-sections')?.remove();
-        if (!document.getElementById('empty-no-products')) {
-            sl.insertAdjacentHTML('beforeend',
-                '<div id="empty-no-products" class="text-center py-20">' +
-                '<div class="w-16 h-16 mx-auto mb-4 bg-stone-100 dark:bg-stone-800 rounded-2xl flex items-center justify-center">' +
-                '<svg class="w-8 h-8 text-stone-400 dark:text-stone-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">' +
-                '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"></path>' +
-                '</svg></div>' +
-                '<p class="text-stone-600 dark:text-stone-300 font-medium" x-text="t(\'items.no_items\')"></p>' +
-                '<p class="text-sm text-stone-400 dark:text-stone-500 mt-1" x-text="t(\'items.add_first_item\')"></p>' +
-                '</div>'
-            );
-            Alpine.initTree(document.getElementById('empty-no-products'));
-        }
+        showEmptyState('empty-no-products');
         if (daf) daf.style.removeProperty('display');
         if (mab) mab.style.removeProperty('display');
     } else {
@@ -1581,6 +1686,11 @@ function shoppingList() {
 
         // Persist the desired state before sending. Retrying a lost response must not invert it.
         _toggleInFlight: {},
+        toggleItemFromText(itemId, sectionId) {
+            if (window.getCheckboxOnly?.()) return;
+            return this.toggleItem(itemId, sectionId);
+        },
+
         async toggleItem(itemId, sectionId) {
             if (this._toggleInFlight[itemId]) return;
             const item = document.getElementById(`item-${itemId}`);

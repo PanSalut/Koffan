@@ -162,6 +162,24 @@
             return localStorage.getItem(placementKey()) === 'top' ? 'top' : 'bottom';
         }
 
+        // "Tap the circle only": a tap on the item text no longer marks it as bought.
+        function checkboxOnlyKey() {
+            const user = document.querySelector('meta[name="koffan-user"]')?.content || 'local';
+            return 'checkboxOnly:' + user;
+        }
+
+        function getCheckboxOnly() {
+            return localStorage.getItem(checkboxOnlyKey()) === 'true';
+        }
+
+        // The class drops the pointer cursor from item text that no longer reacts.
+        function setCheckboxOnly(value) {
+            localStorage.setItem(checkboxOnlyKey(), value);
+            document.documentElement.classList.toggle('checkbox-only', value);
+        }
+        document.documentElement.classList.toggle('checkbox-only', getCheckboxOnly());
+        window.addEventListener('storage', () => document.documentElement.classList.toggle('checkbox-only', getCheckboxOnly()));
+
         // Translation helper function
         function t(key, params) {
             const lang = window.currentLang;

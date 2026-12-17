@@ -52,7 +52,9 @@
     "sort_alphabetical": "A po Z",
     "sort_alphabetical_desc": "Z po A",
     "search_found": "Nájdené:",
-    "search_no_results": "Žiadne výsledky pre \"{{query}}\""
+    "search_no_results": "Žiadne výsledky pre \"{{query}}\"",
+    "default_section_hint": "Pridá sa do sekcie „{{section}}“.",
+    "or_add_sections": "Chcete vlastné sekcie? Pridať sekciu"
   },
   "sections": {
     "title": "Sekcie",
@@ -105,7 +107,9 @@
     "auto_create_section": "Automaticky vytvor sekciu",
     "auto_create_section_desc": "Ak sekcia neexistuje, vytvor novú s rovnakým názvom",
     "update_available": "Dostupná nová verzia",
-    "delete_completed_count": "Zmazané kúpené: {{count}}"
+    "delete_completed_count": "Zmazané kúpené: {{count}}",
+    "checkbox_only": "Označovať len krúžkom",
+    "checkbox_only_desc": "Ťuknutie na názov produktu ho neoznačí ako kúpený"
   },
   "login": {
     "title": "Prihlásenie - Koffan",
@@ -124,7 +128,9 @@
     "delete_sections": "Odstrániť {{count}} zvolených sekcií?",
     "delete_section": "Odstrániť sekciu '{{name}}'?",
     "delete_completed_items": "Odstrániť všetky kúpené položky?",
-    "delete_template": "Odstrániť šablónu \"{{name}}\"?"
+    "delete_template": "Odstrániť šablónu \"{{name}}\"?",
+    "check_all": "Označiť všetky produkty v sekcii „{{name}}“ ako kúpené ({{count}})?",
+    "uncheck_all": "Vrátiť všetky produkty v sekcii „{{name}}“ na zoznam ({{count}})?"
   },
   "stats": {
     "progress": "Postup"
@@ -375,5 +381,17 @@
     "admin_about_workspaces": "Spravujú každý priestor: pridávajú a odoberajú ľudí, menia jeho názov a ikonku alebo ho odstraňujú, aj keď v ňom sami nie sú.",
     "admin_about_privacy": "Cudzie zoznamy nevidia, kým sa do priestoru nepripoja. Po pripojení sa zobrazia v zozname jeho členov.",
     "admin_about_first": "Prvý účet, vytvorený z ADMIN_USER, je administrátor."
+  },
+  "undo": {
+    "action": "Vrátiť späť",
+    "checked": "Kúpené: {{name}}",
+    "unchecked": "Znova na zozname: {{name}}",
+    "checked_all": "Všetko označené ({{count}})",
+    "unchecked_all": "Všetko odznačené ({{count}})"
+  },
+  "print": {
+    "button": "Vytlačiť zoznam",
+    "to_buy": "Zostáva kúpiť: {{count}}",
+    "nothing": "Nie je čo kupovať."
   }
 }

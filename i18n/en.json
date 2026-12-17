@@ -52,7 +52,9 @@
     "sort_alphabetical": "A to Z",
     "sort_alphabetical_desc": "Z to A",
     "search_found": "Found:",
-    "search_no_results": "No results for \"{{query}}\""
+    "search_no_results": "No results for \"{{query}}\"",
+    "default_section_hint": "It goes to the \"{{section}}\" section.",
+    "or_add_sections": "Prefer your own sections? Add a section"
   },
   "sections": {
     "title": "Sections",
@@ -105,7 +107,9 @@
     "auto_create_section": "Auto-create section",
     "auto_create_section_desc": "If section doesn't exist, create a new one with the same name",
     "update_available": "New version available",
-    "delete_completed_count": "Deleted bought: {{count}}"
+    "delete_completed_count": "Deleted bought: {{count}}",
+    "checkbox_only": "Check items with the circle only",
+    "checkbox_only_desc": "Tapping a product's name no longer marks it as bought"
   },
   "login": {
     "title": "Login - Koffan",
@@ -124,7 +128,9 @@
     "delete_sections": "Delete {{count}} selected sections?",
     "delete_section": "Delete section '{{name}}'?",
     "delete_completed_items": "Delete all bought items?",
-    "delete_template": "Delete template \"{{name}}\"?"
+    "delete_template": "Delete template \"{{name}}\"?",
+    "check_all": "Mark all products in \"{{name}}\" as bought ({{count}})?",
+    "uncheck_all": "Put all products in \"{{name}}\" back on the list ({{count}})?"
   },
   "stats": {
     "progress": "Progress"
@@ -375,5 +381,17 @@
     "admin_about_workspaces": "Manage every workspace: add and remove people, change its name and icon, or delete it, even one they are not in.",
     "admin_about_privacy": "Cannot see other people's lists unless they join the workspace. After joining they appear in its member list.",
     "admin_about_first": "The first account, created from ADMIN_USER, is an administrator."
+  },
+  "undo": {
+    "action": "Undo",
+    "checked": "Bought: {{name}}",
+    "unchecked": "Back on the list: {{name}}",
+    "checked_all": "All checked ({{count}})",
+    "unchecked_all": "All unchecked ({{count}})"
+  },
+  "print": {
+    "button": "Print list",
+    "to_buy": "To buy: {{count}}",
+    "nothing": "Nothing left to buy."
   }
 }

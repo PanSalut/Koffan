@@ -52,7 +52,9 @@
     "sort_alphabetical": "А до Я",
     "sort_alphabetical_desc": "Я до А",
     "search_found": "Знайдено:",
-    "search_no_results": "Немає результатів для \"{{query}}\""
+    "search_no_results": "Немає результатів для \"{{query}}\"",
+    "default_section_hint": "Потрапить до секції «{{section}}».",
+    "or_add_sections": "Хочете власні секції? Додати секцію"
   },
   "sections": {
     "title": "Секції",
@@ -105,7 +107,9 @@
     "auto_create_section": "Автоматично створювати секцію",
     "auto_create_section_desc": "Якщо секція не існує, створити нову з такою ж назвою",
     "update_available": "Доступна нова версія",
-    "delete_completed_count": "Видалено куплених: {{count}}"
+    "delete_completed_count": "Видалено куплених: {{count}}",
+    "checkbox_only": "Позначати лише кружечком",
+    "checkbox_only_desc": "Дотик до назви товару більше не позначає його купленим"
   },
   "login": {
     "title": "Вхід - Koffan",
@@ -124,7 +128,9 @@
     "delete_sections": "Видалити {{count}} обраних секцій?",
     "delete_section": "Видалити секцію '{{name}}'?",
     "delete_completed_items": "Видалити всі куплені товари?",
-    "delete_template": "Видалити шаблон \"{{name}}\"?"
+    "delete_template": "Видалити шаблон \"{{name}}\"?",
+    "check_all": "Позначити всі товари в секції «{{name}}» як куплені ({{count}})?",
+    "uncheck_all": "Повернути всі товари секції «{{name}}» до списку ({{count}})?"
   },
   "stats": {
     "progress": "Прогрес"
@@ -375,5 +381,17 @@
     "admin_about_workspaces": "Керують кожним простором: додають і прибирають людей, змінюють назву та іконку або видаляють його, навіть якщо самі до нього не належать.",
     "admin_about_privacy": "Не бачать чужих списків, доки не приєднаються до простору. Після приєднання вони з'являються у списку його учасників.",
     "admin_about_first": "Перший обліковий запис, створений з ADMIN_USER, є адміністратором."
+  },
+  "undo": {
+    "action": "Скасувати",
+    "checked": "Куплено: {{name}}",
+    "unchecked": "Знову у списку: {{name}}",
+    "checked_all": "Позначено все ({{count}})",
+    "unchecked_all": "Позначки знято ({{count}})"
+  },
+  "print": {
+    "button": "Друкувати список",
+    "to_buy": "Залишилось купити: {{count}}",
+    "nothing": "Більше нічого купувати."
   }
 }

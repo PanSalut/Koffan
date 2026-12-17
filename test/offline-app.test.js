@@ -497,3 +497,166 @@ test('cross-section drops use active DOM neighbours or fall back to active desti
             entity_id: 10, values: { section_id: 3 }, place: { after: expectedAnchor } });
     }
 });
+
+// --- Accidental taps (#123, #128, #172), first product (#66), printing (#116) ---
+
+function withToasts(h) {
+    const toasts = [];
+    h.context.window.Toast = { show(message, type, duration, action) { toasts.push({ message, type, duration, action }); } };
+    h.context.window.OfflineView = require('../static/offline-view.js');
+    return toasts;
+}
+
+test('checking an item offers an undo that puts it back', async () => {
+    const h = await modelHarness();
+    const toasts = withToasts(h);
+    await h.app.toggleItem(7);
+    assert.equal(h.app.crudFind('item', 7).completed, true);
+    assert.equal(toasts.length, 1);
+    assert.equal(toasts[0].message, 'undo.checked');
+    assert.equal(toasts[0].duration, 5000);
+    assert.equal(toasts[0].action.label, 'undo.action');
+    await toasts[0].action.run();
+    assert.equal(h.app.crudFind('item', 7).completed, false);
+    // Undo again changes nothing: the item already has its old state.
+    const pending = h.app._crud.pendingCount;
+    await toasts[0].action.run();
+    assert.equal(h.app._crud.pendingCount, pending);
+});
+
+test('undo of an item deleted in the meantime does nothing', async () => {
+    const h = await modelHarness();
+    const toasts = withToasts(h);
+    await h.app.toggleItem(7);
+    await h.app.deleteItemDirect(7);
+    await toasts[0].action.run();
+    assert.equal(h.app.crudFind('item', 7), undefined);
+});
+
+test('checking a whole section asks first and can be undone', async () => {
+    const h = await modelHarness();
+    const toasts = withToasts(h);
+    await h.app.crudAddItem(2, 'Bread');
+    await h.app.crudMutate('item', 'update', 7, { completed: true });
+    const asked = [];
+    h.context.confirm = message => { asked.push(message); return false; };
+    await h.app.toggleAllItems(2);
+    assert.deepEqual(asked, ['confirm.check_all'], 'a declined question changes nothing');
+    assert.equal(h.app.crudState().items.filter(item => item.section_id === 2 && item.completed).length, 1);
+    assert.equal(toasts.length, 0);
+
+    h.context.confirm = () => true;
+    await h.app.toggleAllItems(2);
+    assert.ok(h.app.crudState().items.filter(item => item.section_id === 2).every(item => item.completed));
+    assert.equal(toasts[0].message, 'undo.checked_all');
+    await toasts[0].action.run();
+    // Only the item the section tap changed goes back; Milk was bought before.
+    const states = Object.fromEntries(h.app.crudState().items.map(item => [item.name, item.completed]));
+    assert.deepEqual(states, { Milk: true, Bread: false });
+});
+
+test('with "circle only" a tap on the item text does not check it', async () => {
+    const h = await modelHarness();
+    let circleOnly = true;
+    h.context.window.getCheckboxOnly = () => circleOnly;
+    await h.app.toggleItemFromText(7, 2);
+    assert.equal(h.app.crudFind('item', 7).completed, false);
+    await h.app.toggleItem(7);
+    assert.equal(h.app.crudFind('item', 7).completed, true, 'the circle still works');
+    circleOnly = false;
+    await h.app.toggleItemFromText(7, 2);
+    assert.equal(h.app.crudFind('item', 7).completed, false);
+});
+
+function quickAddForm(name) {
+    return { values: { name }, resets: 0, reset() { this.resets++; } };
+}
+
+test('the first product of a list without sections creates a default section', async () => {
+    const h = await modelHarness();
+    h.context.FormData = class { constructor(form) { this.form = form; } get(key) { return this.form.values[key]; } };
+    const list = await h.app.crudMutate('list', 'create', undefined, { name: 'Empty' });
+    h.context.location.pathname = `/lists/${list.entity_id}`;
+    const field = quickAddForm('  Apples ');
+    await h.app.addFirstItem(field);
+    const sections = h.app.crudState().sections.filter(section => section.list_id === list.entity_id);
+    assert.deepEqual(sections.map(section => section.name), ['sections.default']);
+    const items = h.app.crudState().items.filter(item => item.section_id === sections[0].id);
+    assert.deepEqual(items.map(item => item.name), ['Apples']);
+    assert.equal(field.resets, 1);
+
+    // A second product goes to the same section, not to a new one.
+    await h.app.addFirstItem(quickAddForm('Pears'));
+    assert.equal(h.app.crudState().sections.filter(section => section.list_id === list.entity_id).length, 1);
+    await h.app.addFirstItem(quickAddForm('   '));
+    assert.equal(h.app.crudState().items.filter(item => item.section_id === sections[0].id).length, 2);
+});
+
+test('the first product of a list with sections goes to its first section', async () => {
+    const h = await modelHarness();
+    h.context.FormData = class { constructor(form) { this.form = form; } get(key) { return this.form.values[key]; } };
+    await h.app.deleteItemDirect(7);
+    await h.app.addFirstItem(quickAddForm('Tea'));
+    assert.equal(h.app.crudState().items.find(item => item.name === 'Tea').section_id, 2);
+    assert.equal(h.app.crudState().sections.length, 2);
+});
+
+test('the print sheet lists only what is left to buy, escaped and by section', async () => {
+    const h = await modelHarness();
+    withToasts(h);
+    const sheet = { id: '', innerHTML: '' };
+    let appended = 0;
+    h.context.document.getElementById = id => (id === 'print-sheet' && appended ? sheet : null);
+    h.context.document.createElement = () => sheet;
+    h.context.document.body = { appendChild() { appended++; } };
+    const classes = new Set();
+    h.context.document.documentElement = { classList: { add: c => classes.add(c), remove: c => classes.delete(c) } };
+    await h.app.crudAddItem(3, '<b>Soap</b>', 'Lavender', 2);
+    await h.app.crudAddItem(2, 'Bananas');
+    await h.app.crudMutate('item', 'update', 7, { completed: true });
+    h.app.preparePrint();
+    assert.equal(sheet.id, 'print-sheet');
+    assert.ok(classes.has('print-sheet-ready'), 'print CSS shows only the sheet');
+    assert.match(sheet.innerHTML, /<h1>🛒 Groceries<\/h1>/);
+    assert.match(sheet.innerHTML, /print\.to_buy/);
+    assert.doesNotMatch(sheet.innerHTML, /Milk/, 'bought items are not printed');
+    assert.match(sheet.innerHTML, /&lt;b&gt;Soap&lt;\/b&gt;/);
+    assert.match(sheet.innerHTML, /<span class="print-qty">2×<\/span>/);
+    assert.match(sheet.innerHTML, /Lavender/);
+    assert.ok(sheet.innerHTML.indexOf('Produce') < sheet.innerHTML.indexOf('Other'), 'sections keep their order');
+    h.app.preparePrint();
+    assert.equal(appended, 1, 'the sheet is reused');
+
+    await h.app.crudBatch(h.app.crudState().items.filter(item => !item.completed).map(item => ({ entity: 'item', action: 'update', entity_id: item.id, values: { completed: true } })));
+    h.app.preparePrint();
+    assert.match(sheet.innerHTML, /print\.nothing/);
+
+    // The print button builds the sheet itself, not only through "beforeprint".
+    let printed = 0;
+    h.context.window.print = () => { printed++; };
+    sheet.innerHTML = '';
+    h.app.printList();
+    assert.equal(printed, 1);
+    assert.match(sheet.innerHTML, /print\.nothing/);
+
+    // Without loaded data the page prints as it is rather than a blank sheet.
+    const saved = h.app._crud;
+    h.app._crud = null;
+    h.app.preparePrint();
+    assert.ok(!classes.has('print-sheet-ready'));
+    h.app._crud = saved;
+});
+
+test('a double submit on an empty list creates one default section', async () => {
+    const h = await modelHarness();
+    h.context.FormData = class { constructor(form) { this.form = form; } get(key) { return this.form.values[key]; } };
+    const list = await h.app.crudMutate('list', 'create', undefined, { name: 'Empty' });
+    h.context.location.pathname = `/lists/${list.entity_id}`;
+    await Promise.all([h.app.addFirstItem(quickAddForm('Apples')), h.app.addFirstItem(quickAddForm('Apples'))]);
+    const sections = h.app.crudState().sections.filter(section => section.list_id === list.entity_id);
+    assert.equal(sections.length, 1);
+    assert.equal(h.app.crudState().items.filter(item => item.section_id === sections[0].id).length, 1);
+    // …and the field works again afterwards.
+    await h.app.addFirstItem(quickAddForm('Pears'));
+    assert.equal(h.app.crudState().items.filter(item => item.section_id === sections[0].id).length, 2);
+});

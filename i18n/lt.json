@@ -52,7 +52,9 @@
 		"sort_alphabetical": "A iki Z",
 		"sort_alphabetical_desc": "Z iki A",
 		"search_found": "Rasta:",
-		"search_no_results": "Nėra rezultatų „{{query}}“"
+		"search_no_results": "Nėra rezultatų „{{query}}“",
+		"default_section_hint": "Pateks į skyrių „{{section}}“.",
+		"or_add_sections": "Norite savų skyrių? Pridėti skyrių"
 	},
 	"sections": {
 		"title": "Skyriai",
@@ -105,7 +107,9 @@
 		"auto_create_section": "Automatiškai kurti skyrių",
 		"auto_create_section_desc": "Jei skyrius neegzistuoja, sukurti naują su tuo pačiu pavadinimu",
 		"update_available": "Galima nauja versija",
-		"delete_completed_count": "Ištrinta nupirktų: {{count}}"
+		"delete_completed_count": "Ištrinta nupirktų: {{count}}",
+		"checkbox_only": "Žymėti tik apskritimu",
+		"checkbox_only_desc": "Palietus produkto pavadinimą, jis nebepažymimas kaip nupirktas"
 	},
 	"login": {
 		"title": "Prisijungimas – Koffan",
@@ -124,7 +128,9 @@
 		"delete_sections": "Ištrinti {{count}} pasirinktus skyrius?",
 		"delete_section": "Ištrinti skyrių '{{name}}'?",
 		"delete_completed_items": "Ištrinti visus nupirktus elementus?",
-		"delete_template": "Ištrinti šabloną \"{{name}}\"?"
+		"delete_template": "Ištrinti šabloną \"{{name}}\"?",
+		"check_all": "Pažymėti visus skyriaus „{{name}}“ produktus kaip nupirktus ({{count}})?",
+		"uncheck_all": "Grąžinti visus skyriaus „{{name}}“ produktus į sąrašą ({{count}})?"
 	},
 	"stats": {
 		"progress": "Pažanga"
@@ -375,5 +381,17 @@
 		"admin_about_workspaces": "Tvarko kiekvieną erdvę: prideda ir šalina žmones, keičia jos pavadinimą ir piktogramą arba ją ištrina, net jei patys jai nepriklauso.",
 		"admin_about_privacy": "Nemato kitų žmonių sąrašų, kol neprisijungia prie erdvės. Prisijungę atsiranda jos narių sąraše.",
 		"admin_about_first": "Pirmoji paskyra, sukurta pagal ADMIN_USER, turi administratoriaus teises."
+	},
+	"undo": {
+		"action": "Atšaukti",
+		"checked": "Nupirkta: {{name}}",
+		"unchecked": "Vėl sąraše: {{name}}",
+		"checked_all": "Pažymėta viskas ({{count}})",
+		"unchecked_all": "Atžymėta viskas ({{count}})"
+	},
+	"print": {
+		"button": "Spausdinti sąrašą",
+		"to_buy": "Liko nupirkti: {{count}}",
+		"nothing": "Nebeliko ką pirkti."
 	}
 }

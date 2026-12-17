@@ -60,3 +60,31 @@
 /* Show the actions to keyboard users who tab into them. */
 .item-active-actions:focus-within,
 .item-completed-delete:focus-visible { opacity: 1; }
+
+/* "Tap the circle only" (#128): the item text is not a button then. */
+.checkbox-only .item-content { cursor: default; }
+
+/* Printing a list (#116). preparePrint() builds #print-sheet as a direct child
+   of <body> with what is left to buy and marks <html> with .print-sheet-ready;
+   then only that sheet is printed, black on white in every theme. Other pages
+   (and a list whose data is not loaded yet) print as they are. */
+#print-sheet { display: none; }
+@media print {
+    @page { margin: 1.5cm; }
+    html.print-sheet-ready, html.print-sheet-ready body { background: #fff !important; }
+    html.print-sheet-ready body > *:not(#print-sheet) { display: none !important; }
+    html.print-sheet-ready #print-sheet { display: block; color: #000; font-size: 11pt; line-height: 1.35; }
+    #print-sheet header { margin-bottom: 1.2em; padding-bottom: 0.6em; border-bottom: 1.5pt solid #000; }
+    #print-sheet h1 { font-size: 20pt; font-weight: 700; }
+    #print-sheet header p { margin-top: 0.2em; color: #555; font-size: 10pt; }
+    #print-sheet .print-sections { columns: 2; column-gap: 2.2em; }
+    #print-sheet section { break-inside: avoid; margin-bottom: 1.2em; }
+    #print-sheet h2 { font-size: 12pt; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 0.4em; }
+    #print-sheet li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.5em; padding: 0.25em 0; border-bottom: 0.5pt solid #ddd; break-inside: avoid; }
+    #print-sheet .print-box { flex: none; width: 0.9em; height: 0.9em; border: 1pt solid #000; border-radius: 2pt; transform: translateY(0.1em); }
+    #print-sheet .print-name { flex: 1; }
+    #print-sheet .print-qty { font-weight: 700; }
+    #print-sheet .print-note { flex-basis: 100%; padding-left: 1.4em; color: #555; font-size: 9.5pt; }
+    #print-sheet .print-uncertain { color: #555; }
+    #print-sheet .print-empty { font-size: 12pt; }
+}

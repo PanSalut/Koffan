@@ -52,7 +52,9 @@
     "sort_alphabetical": "A do Z",
     "sort_alphabetical_desc": "Z do A",
     "search_found": "Znaleziono:",
-    "search_no_results": "Brak wyników dla \"{{query}}\""
+    "search_no_results": "Brak wyników dla \"{{query}}\"",
+    "default_section_hint": "Trafi do sekcji „{{section}}”.",
+    "or_add_sections": "Wolisz własne sekcje? Dodaj sekcję"
   },
   "sections": {
     "title": "Sekcje",
@@ -105,7 +107,9 @@
     "auto_create_section": "Automatycznie twórz sekcję",
     "auto_create_section_desc": "Jeśli sekcja nie istnieje, stwórz nową o tej samej nazwie",
     "update_available": "Dostępna nowa wersja",
-    "delete_completed_count": "Usunięto kupione: {{count}}"
+    "delete_completed_count": "Usunięto kupione: {{count}}",
+    "checkbox_only": "Zaznaczaj tylko kółkiem",
+    "checkbox_only_desc": "Dotknięcie nazwy produktu nie oznacza go jako kupionego"
   },
   "login": {
     "title": "Logowanie - Koffan",
@@ -124,7 +128,9 @@
     "delete_sections": "Usunąć {{count}} wybranych sekcji?",
     "delete_section": "Usunąć sekcję '{{name}}'?",
     "delete_completed_items": "Usunąć wszystkie kupione przedmioty?",
-    "delete_template": "Usunąć szablon \"{{name}}\"?"
+    "delete_template": "Usunąć szablon \"{{name}}\"?",
+    "check_all": "Oznaczyć wszystkie produkty w sekcji „{{name}}” jako kupione ({{count}})?",
+    "uncheck_all": "Przywrócić wszystkie produkty w sekcji „{{name}}” na listę ({{count}})?"
   },
   "stats": {
     "progress": "Postęp"
@@ -375,5 +381,17 @@
     "admin_about_workspaces": "Zarządzają każdą przestrzenią: dodają i usuwają osoby, zmieniają nazwę i ikonę albo usuwają ją, także gdy sami do niej nie należą.",
     "admin_about_privacy": "Nie widzą cudzych list, dopóki nie dołączą do przestrzeni. Po dołączeniu pojawiają się na liście jej członków.",
     "admin_about_first": "Pierwsze konto, założone z ADMIN_USER, jest administratorem."
+  },
+  "undo": {
+    "action": "Cofnij",
+    "checked": "Kupione: {{name}}",
+    "unchecked": "Z powrotem na liście: {{name}}",
+    "checked_all": "Zaznaczono wszystkie ({{count}})",
+    "unchecked_all": "Odznaczono wszystkie ({{count}})"
+  },
+  "print": {
+    "button": "Drukuj listę",
+    "to_buy": "Do kupienia: {{count}}",
+    "nothing": "Nic nie zostało do kupienia."
   }
 }

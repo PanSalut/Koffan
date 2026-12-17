@@ -52,7 +52,9 @@
     "sort_alphabetical": "A à Z",
     "sort_alphabetical_desc": "Z à A",
     "search_found": "Trouvé :",
-    "search_no_results": "Aucun résultat pour \"{{query}}\""
+    "search_no_results": "Aucun résultat pour \"{{query}}\"",
+    "default_section_hint": "Il ira dans le rayon « {{section}} ».",
+    "or_add_sections": "Vous préférez vos propres rayons ? Ajouter un rayon"
   },
   "sections": {
     "title": "Rayons",
@@ -105,7 +107,9 @@
     "auto_create_section": "Créer la section automatiquement",
     "auto_create_section_desc": "Si la section n'existe pas, en créer une nouvelle avec le même nom",
     "update_available": "Nouvelle version disponible",
-    "delete_completed_count": "Achetés supprimés : {{count}}"
+    "delete_completed_count": "Achetés supprimés : {{count}}",
+    "checkbox_only": "Cocher uniquement avec le cercle",
+    "checkbox_only_desc": "Toucher le nom d'un produit ne le marque plus comme acheté"
   },
   "login": {
     "title": "Connexion - Koffan",
@@ -124,7 +128,9 @@
     "delete_sections": "Supprimer {{count}} rayons sélectionnés ?",
     "delete_section": "Supprimer le rayon '{{name}}' ?",
     "delete_completed_items": "Supprimer tous les articles achetés ?",
-    "delete_template": "Supprimer le modèle \"{{name}}\" ?"
+    "delete_template": "Supprimer le modèle \"{{name}}\" ?",
+    "check_all": "Marquer tous les produits de « {{name}} » comme achetés ({{count}}) ?",
+    "uncheck_all": "Remettre tous les produits de « {{name}} » sur la liste ({{count}}) ?"
   },
   "stats": {
     "progress": "Progrès"
@@ -375,5 +381,17 @@
     "admin_about_workspaces": "Ils gèrent chaque espace : ils ajoutent et retirent des personnes, changent son nom et son icône ou le suppriment, même s'ils n'en font pas partie.",
     "admin_about_privacy": "Ils ne voient pas les listes des autres tant qu'ils ne rejoignent pas l'espace. Une fois qu'ils l'ont rejoint, ils apparaissent dans la liste de ses membres.",
     "admin_about_first": "Le premier compte, créé à partir de ADMIN_USER, est un administrateur."
+  },
+  "undo": {
+    "action": "Annuler",
+    "checked": "Acheté : {{name}}",
+    "unchecked": "De retour sur la liste : {{name}}",
+    "checked_all": "Tout coché ({{count}})",
+    "unchecked_all": "Tout décoché ({{count}})"
+  },
+  "print": {
+    "button": "Imprimer la liste",
+    "to_buy": "À acheter : {{count}}",
+    "nothing": "Plus rien à acheter."
   }
 }

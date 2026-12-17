@@ -52,7 +52,9 @@
     "sort_alphabetical": "A alla Z",
     "sort_alphabetical_desc": "Z alla A",
     "search_found": "Trovato:",
-    "search_no_results": "Nessun risultato per \"{{query}}\""
+    "search_no_results": "Nessun risultato per \"{{query}}\"",
+    "default_section_hint": "Finirà nella sezione «{{section}}».",
+    "or_add_sections": "Preferisci sezioni tue? Aggiungi sezione"
   },
   "sections": {
     "title": "Sezioni",
@@ -105,7 +107,9 @@
     "auto_create_section": "Crea sezione automaticamente",
     "auto_create_section_desc": "Se la sezione non esiste, creane una nuova con lo stesso nome",
     "update_available": "Nuova versione disponibile",
-    "delete_completed_count": "Acquistati eliminati: {{count}}"
+    "delete_completed_count": "Acquistati eliminati: {{count}}",
+    "checkbox_only": "Spunta solo con il cerchio",
+    "checkbox_only_desc": "Toccare il nome del prodotto non lo segna più come comprato"
   },
   "login": {
     "title": "Accedi - Koffan",
@@ -124,7 +128,9 @@
     "delete_sections": "Elimina {{count}} sezioni selezionate?",
     "delete_section": "Elimina sezione '{{name}}'?",
     "delete_completed_items": "Eliminare tutti gli articoli acquistati?",
-    "delete_template": "Elimina template \"{{name}}\"?"
+    "delete_template": "Elimina template \"{{name}}\"?",
+    "check_all": "Segnare tutti i prodotti di «{{name}}» come comprati ({{count}})?",
+    "uncheck_all": "Rimettere in lista tutti i prodotti di «{{name}}» ({{count}})?"
   },
   "stats": {
     "progress": "Progresso"
@@ -375,5 +381,17 @@
     "admin_about_workspaces": "Gestiscono ogni spazio: aggiungono e rimuovono persone, ne cambiano il nome e l'icona oppure lo eliminano, anche se non ne fanno parte.",
     "admin_about_privacy": "Non vedono le liste delle altre persone a meno che non si uniscano allo spazio. Dopo essersi uniti compaiono nell'elenco dei suoi membri.",
     "admin_about_first": "Il primo account, creato da ADMIN_USER, è un amministratore."
+  },
+  "undo": {
+    "action": "Annulla",
+    "checked": "Comprato: {{name}}",
+    "unchecked": "Di nuovo in lista: {{name}}",
+    "checked_all": "Tutto spuntato ({{count}})",
+    "unchecked_all": "Spunta tolta a tutto ({{count}})"
+  },
+  "print": {
+    "button": "Stampa lista",
+    "to_buy": "Da comprare: {{count}}",
+    "nothing": "Non resta nulla da comprare."
   }
 }
