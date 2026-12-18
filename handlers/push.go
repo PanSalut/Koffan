@@ -141,7 +141,7 @@ func UnsubscribePush(c *fiber.Ctx) error {
 // sees a notification right away (or a "nothing expires" one).
 func TestPush(c *fiber.Ctx) error {
 	today := pantryNow()
-	watch, err := db.PantryItemsToWatch(today.AddDate(0, 0, PantrySoonDays()).Format(db.PantryDateLayout))
+	watch, err := db.PantryItemsToWatch(today.AddDate(0, 0, PantrySoonDays()).Format(db.PantryDateLayout), WorkspaceID(c))
 	if err != nil {
 		return c.Status(500).JSON(fiber.Map{"error": "check_failed"})
 	}
@@ -190,10 +190,10 @@ func pantryMessage(items []db.PantryItem, today time.Time, lang string) *pushMes
 	}
 	var lines []string
 	if len(expired) > 0 {
-		lines = append(lines, pushText(lang, "push_expired", "names", strings.Join(expired, ", ")))
+		lines = append(lines, pushText(lang, "push_expired", "names", joinNames(expired)))
 	}
 	if len(soon) > 0 {
-		lines = append(lines, pushText(lang, "push_soon", "names", strings.Join(soon, ", ")))
+		lines = append(lines, pushText(lang, "push_soon", "names", joinNames(soon)))
 	}
 	title := pushText(lang, "push_title", "count", strconv.Itoa(len(expired)+len(soon)))
 	if len(expired)+len(soon) == 1 {
@@ -205,6 +205,26 @@ func pantryMessage(items []db.PantryItem, today time.Time, lang string) *pushMes
 		URL:   "/pantry/shopping",
 		Tag:   "pantry",
 	}
+}
+
+// maxNamesBytes keeps a notification under the 4 KB Web Push limit: both name
+// lines together stay near 3 KB, whatever the names. Past it the list ends in
+// "…"; the title still gives the full count.
+const maxNamesBytes = 1500
+
+func joinNames(names []string) string {
+	text := ""
+	for i, name := range names {
+		next := name
+		if i > 0 {
+			next = text + ", " + name
+		}
+		if i > 0 && len(next) > maxNamesBytes {
+			return text + ", …"
+		}
+		text = next
+	}
+	return text
 }
 
 // sendPush delivers a message to every browser subscribed in the workspace, in
@@ -280,7 +300,7 @@ func RunDailyPantryCheck(now time.Time) (ran bool) {
 		log.Printf("[PUSH] daily check: %v", err)
 		return false
 	}
-	watch, err := db.PantryItemsToWatch(now.AddDate(0, 0, PantrySoonDays()).Format(db.PantryDateLayout))
+	watch, err := db.PantryItemsToWatch(now.AddDate(0, 0, PantrySoonDays()).Format(db.PantryDateLayout), 0)
 	if err != nil {
 		log.Printf("[PUSH] daily check: %v", err)
 		return true

@@ -181,7 +181,10 @@ func GetShoppingSuggestions(c *fiber.Ctx) error {
 		if suggestionOrder[a.Status] != suggestionOrder[b.Status] {
 			return suggestionOrder[a.Status] < suggestionOrder[b.Status]
 		}
-		return a.HistoricQuantity > b.HistoricQuantity
+		if a.Purchases != b.Purchases {
+			return a.Purchases > b.Purchases
+		}
+		return strings.ToLower(a.Name) < strings.ToLower(b.Name)
 	})
 	lists, err := db.GetAllLists(WorkspaceID(c))
 	if err != nil {

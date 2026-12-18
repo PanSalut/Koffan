@@ -106,13 +106,15 @@ func SetSetting(key, value string) error {
 
 // PantryItemsToWatch returns, per workspace, the products that are still at
 // home (some left, suggestion not removed) and expire on or before lastDay.
-// Only workspaces with at least one push subscription are included.
-func PantryItemsToWatch(lastDay string) (map[int64][]PantryItem, error) {
+// Only workspaces with at least one push subscription are included, and only
+// workspaceID when it is not 0.
+func PantryItemsToWatch(lastDay string, workspaceID int64) (map[int64][]PantryItem, error) {
 	rows, err := DB.Query(`
 		SELECT `+pantryColumns+` FROM pantry_items p
 		WHERE available_quantity > 0 AND dismissed = FALSE AND expires_on <= ?
+			AND (? = 0 OR workspace_id = ?)
 			AND EXISTS (SELECT 1 FROM push_subscriptions s WHERE s.workspace_id = p.workspace_id)
-		ORDER BY workspace_id, expires_on, name`, lastDay)
+		ORDER BY workspace_id, expires_on, name`, lastDay, workspaceID, workspaceID)
 	if err != nil {
 		return nil, err
 	}

@@ -175,7 +175,8 @@ func TestShoppingSuggestionsAndAddToList(t *testing.T) {
 	}
 	fine := add("Rice", 1, "2027-06-01")
 	soon := add("Milk", 2, "2026-12-16")
-	add("Milk", 4, "2026-12-16") // bought twice: usually 3
+	add("Milk", 4, "2026-12-16")          // bought twice: usually 3
+	eggs := add("Eggs", 10, "2026-12-16") // more units than milk, but bought only once
 	expired := add("Yogurt", 1, "2026-12-10")
 	empty := add("Bread", 1, "2027-01-01")
 	if _, err := db.UsePantryItem(empty.ID, 1); err != nil {
@@ -190,8 +191,9 @@ func TestShoppingSuggestionsAndAddToList(t *testing.T) {
 	if page.status != http.StatusOK {
 		t.Fatalf("GET /pantry/shopping: %d %s", page.status, page.body)
 	}
-	// Expired, then ran out, then expires soon; fine and dismissed items are not suggested.
-	order := []string{expired.ID, empty.ID, soon.ID}
+	// Expired, then ran out, then expires soon, and within a reason the product
+	// bought more often first; fine and dismissed items are not suggested.
+	order := []string{expired.ID, empty.ID, soon.ID, eggs.ID}
 	last := -1
 	for _, id := range order {
 		at := strings.Index(page.body, `data-suggestion-id="`+id+`"`)
@@ -264,6 +266,9 @@ func TestShoppingSuggestionsAndAddToList(t *testing.T) {
 	}
 
 	// Dismiss, then restock: the suggestion comes back.
+	if err := db.SetPantryDismissed(eggs.ID, true); err != nil {
+		t.Fatal(err)
+	}
 	if r := authDo(t, app, session, "POST", "/pantry/"+empty.ID+"/dismiss", url.Values{"back": {"/pantry/shopping"}}, nil); r.location != "/pantry/shopping?notice=dismissed" {
 		t.Fatalf("dismiss: %q", r.location)
 	}

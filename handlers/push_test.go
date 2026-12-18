@@ -9,6 +9,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -286,5 +287,28 @@ func TestPantryMessageInRomanian(t *testing.T) {
 	}
 	if pantryMessage([]db.PantryItem{{Name: "Orez", AvailableQuantity: 1, ExpiresOn: "2027-12-16"}}, today, "ro") != nil {
 		t.Fatal("nothing to report should give no message")
+	}
+}
+
+// Web Push refuses payloads over 4 KB, so a long list of names must not make
+// the whole notification fail.
+func TestPantryMessageFitsInAPush(t *testing.T) {
+	if err := i18n.Init(); err != nil {
+		t.Fatal(err)
+	}
+	today := time.Date(2026, 12, 14, 9, 0, 0, 0, time.Local)
+	var items []db.PantryItem
+	for i := 0; i < 200; i++ {
+		name := fmt.Sprintf("%03d %s", i, strings.Repeat("ă", 98)) // 200 bytes, the longest name allowed
+		items = append(items, db.PantryItem{Name: name, AvailableQuantity: 1, ExpiresOn: "2026-12-10"})
+		items = append(items, db.PantryItem{Name: name, AvailableQuantity: 1, ExpiresOn: "2026-12-15"})
+	}
+	message := pantryMessage(items, today, "ro")
+	payload, _ := json.Marshal(message)
+	if len(payload) > 3500 {
+		t.Fatalf("payload is %d bytes", len(payload))
+	}
+	if message.Title != "400 produse au expirat sau expiră curând" || !strings.Contains(message.Body, "000 ") || !strings.Contains(message.Body, ", …") {
+		t.Fatalf("message: %+v", message)
 	}
 }
