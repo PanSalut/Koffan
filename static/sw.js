@@ -96,6 +96,11 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
+    // OIDC redirects and one-use callbacks must never use the offline cache.
+    if (url.pathname.startsWith('/auth/oidc/') || url.pathname.startsWith('/account/oidc/')) {
+        return;
+    }
+
     if (url.pathname.startsWith('/static/')) {
         event.respondWith(cacheFirst(event.request));
         return;

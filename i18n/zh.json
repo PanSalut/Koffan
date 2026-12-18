@@ -111,6 +111,13 @@
     "checkbox_only": "仅点击圆圈勾选",
     "checkbox_only_desc": "点击商品名称不再将其标记为已购买"
   },
+  "oidc": {
+    "sign_in": "使用 SSO 登录",
+    "link": "关联 SSO 账户",
+    "unlink": "取消关联 SSO 账户并退出",
+    "no_password": "此账户没有本地密码。请先联系 Koffan 管理员设置密码，再取消关联。",
+    "link_required": "没有可用的关联账户。如果已有 Koffan 账户，请使用密码登录，然后在“你的账户”中进行关联。"
+  },
   "login": {
     "title": "登录 - Koffan",
     "subtitle": "登录以继续",
@@ -303,6 +310,8 @@
     "error_invalid_confirmation": "确认词无效"
   },
   "workspaces": {
+    "error_oidc_failed": "无法完成 SSO 登录。请重试或使用本地密码。",
+    "notice_oidc_linked": "已关联 SSO 账户",
     "title": "空间",
     "current": "当前空间",
     "switch": "切换",

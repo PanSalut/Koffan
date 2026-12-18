@@ -111,6 +111,13 @@
     "checkbox_only": "Marcar solo con el círculo",
     "checkbox_only_desc": "Tocar el nombre del producto ya no lo marca como comprado"
   },
+  "oidc": {
+    "sign_in": "Iniciar sesión con SSO",
+    "link": "Vincular cuenta de SSO",
+    "unlink": "Desvincular cuenta de SSO y cerrar sesión",
+    "no_password": "Esta cuenta no tiene contraseña local. Pide a un administrador de Koffan que establezca una antes de desvincularla.",
+    "link_required": "No hay ninguna cuenta vinculada disponible. Si ya tienes una cuenta de Koffan, inicia sesión con tu contraseña y vincúlala en Tu cuenta."
+  },
   "login": {
     "title": "Iniciar sesión - Koffan",
     "subtitle": "Inicia sesión para continuar",
@@ -303,6 +310,8 @@
     "error_invalid_confirmation": "Palabra de confirmación inválida"
   },
   "workspaces": {
+    "error_oidc_failed": "No se pudo completar el acceso con SSO. Inténtalo de nuevo o usa tu contraseña local.",
+    "notice_oidc_linked": "Cuenta de SSO vinculada",
     "title": "Espacios",
     "current": "Espacio actual",
     "switch": "Cambiar",

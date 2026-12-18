@@ -44,6 +44,12 @@ test('cross-origin requests are not intercepted', () => {
     assert.equal(loadWorker().dispatch('https://example.com/static/app.js'), undefined);
 });
 
+test('OIDC callbacks bypass the service worker even during offline navigation', () => {
+    const { dispatch, entries } = loadWorker();
+    entries.set('/', new Response('Home overview'));
+    assert.equal(dispatch('/auth/oidc/callback?code=example&state=example', 'navigate'), undefined);
+});
+
 test('offline navigation returns the exact saved list', async () => {
     const { dispatch, entries } = loadWorker(async () => { throw new TypeError('Offline'); });
     entries.set('http://localhost:3000/lists/1', new Response('saved list 1'));

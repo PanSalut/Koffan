@@ -107,6 +107,10 @@ func main() {
 
 	// Initialize login rate limiter
 	handlers.InitLoginRateLimiter()
+	oidcLogin, err := handlers.NewOIDCLoginFromEnv()
+	if err != nil {
+		log.Printf("OIDC login is disabled: %v", err)
+	}
 
 	// Initialize template engine
 	templatesRootFS, err := fs.Sub(embeddedTemplatesFS, "templates")
@@ -257,9 +261,10 @@ func main() {
 	})
 
 	// Auth routes (before middleware)
-	app.Get("/login", handlers.LoginPage)
+	app.Get("/login", oidcLogin.LoginPage)
 	app.Post("/login", handlers.LoginRateLimitMiddleware, handlers.Login)
 	app.Post("/logout", handlers.Logout)
+	oidcLogin.RegisterPublicRoutes(app)
 
 	// i18n API (before auth middleware - needed for login page)
 	app.Get("/locales", handlers.GetLocales)
@@ -273,7 +278,7 @@ func main() {
 	// Auth middleware for all other routes
 	app.Use(handlers.AuthMiddleware)
 
-	handlers.RegisterRoutes(app)
+	handlers.RegisterRoutes(app, oidcLogin)
 
 	// Get port from env or default to 3000
 	port := os.Getenv("PORT")

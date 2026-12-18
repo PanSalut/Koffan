@@ -111,6 +111,13 @@
     "checkbox_only": "Nur über den Kreis abhaken",
     "checkbox_only_desc": "Ein Tippen auf den Produktnamen hakt es nicht mehr ab"
   },
+  "oidc": {
+    "sign_in": "Mit SSO anmelden",
+    "link": "SSO-Konto verknüpfen",
+    "unlink": "SSO-Konto trennen und abmelden",
+    "no_password": "Dieses Konto hat kein lokales Passwort. Bitte einen Koffan-Admin, vor dem Trennen eines festzulegen.",
+    "link_required": "Kein verknüpftes Konto verfügbar. Wenn du bereits ein Koffan-Konto hast, melde dich mit deinem Passwort an und verknüpfe es unter „Dein Konto“."
+  },
   "login": {
     "title": "Anmeldung - Koffan",
     "subtitle": "Melden Sie sich an, um fortzufahren",
@@ -303,6 +310,8 @@
     "error_invalid_confirmation": "Ungültiges Bestätigungswort"
   },
   "workspaces": {
+    "error_oidc_failed": "SSO konnte nicht abgeschlossen werden. Versuche es erneut oder nutze dein lokales Passwort.",
+    "notice_oidc_linked": "SSO-Konto verknüpft",
     "title": "Gruppen",
     "current": "Aktuelle Gruppe",
     "switch": "Wechseln",

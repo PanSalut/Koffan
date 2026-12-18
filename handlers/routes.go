@@ -8,7 +8,7 @@ import (
 // RegisterRoutes attaches every route that sits behind authentication. It must
 // be called after AuthMiddleware. Each route that names a list, section, item
 // or template is guarded so it can only reach the caller's own workspace.
-func RegisterRoutes(app *fiber.App) {
+func RegisterRoutes(app *fiber.App, oidcLogin *OIDCLogin) {
 	// WebSocket upgrade middleware
 	app.Use("/ws", func(c *fiber.Ctx) error {
 		if websocket.IsWebSocketUpgrade(c) {
@@ -102,7 +102,7 @@ func RegisterRoutes(app *fiber.App) {
 	app.Post("/import/preview", PreviewImport)
 
 	// Workspaces and accounts (only with MULTI_USER=true)
-	app.Get("/workspaces", RequireMultiUser, GetWorkspacesPage)
+	app.Get("/workspaces", RequireMultiUser, oidcLogin.GetWorkspacesPage)
 	app.Post("/workspaces", RequireMultiUser, CreateWorkspace)
 	app.Post("/workspaces/:id/switch", RequireMultiUser, SwitchWorkspace)
 	app.Post("/workspaces/:id/update", RequireMultiUser, UpdateWorkspace)
@@ -113,6 +113,10 @@ func RegisterRoutes(app *fiber.App) {
 	app.Post("/admin/users/:id/delete", RequireMultiUser, RequireAdmin, DeleteUserAccount)
 	app.Post("/admin/users/:id/password", RequireMultiUser, RequireAdmin, ResetUserPassword)
 	app.Post("/account/password", RequireMultiUser, ChangeOwnPassword)
+	if oidcLogin.enabled() {
+		app.Post(oidcLinkPath, RequireMultiUser, oidcLogin.startLimit, oidcLogin.link)
+	}
+	app.Post("/account/oidc/unlink", RequireMultiUser, unlinkOIDC)
 
 	// Database management
 	app.Get("/api/database/csrf-token", GenerateCSRFToken)

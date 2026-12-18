@@ -210,6 +210,8 @@ func runMigrations() {
 
 	// Migration: users, workspaces and per-workspace data
 	migrateWorkspaces()
+
+	migrateOIDC()
 }
 
 func migrateToMultipleLists() {

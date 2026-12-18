@@ -23,7 +23,7 @@ func authApp() *fiber.App {
 	app.Post("/login", Login)
 	app.Post("/logout", Logout)
 	app.Use(AuthMiddleware)
-	RegisterRoutes(app)
+	RegisterRoutes(app, nil)
 	return app
 }
 

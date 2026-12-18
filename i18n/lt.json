@@ -111,6 +111,13 @@
 		"checkbox_only": "Žymėti tik apskritimu",
 		"checkbox_only_desc": "Palietus produkto pavadinimą, jis nebepažymimas kaip nupirktas"
 	},
+	"oidc": {
+	  "sign_in": "Prisijungti naudojant SSO",
+	  "link": "Susieti SSO paskyrą",
+	  "unlink": "Atsieti SSO paskyrą ir atsijungti",
+	  "no_password": "Ši paskyra neturi vietinio slaptažodžio. Prieš atsiedami paprašykite Koffan administratoriaus jį nustatyti.",
+	  "link_required": "Nėra pasiekiamos susietos paskyros. Jei jau turite Koffan paskyrą, prisijunkite slaptažodžiu ir susiekite ją skiltyje Jūsų paskyra."
+	},
 	"login": {
 		"title": "Prisijungimas – Koffan",
 		"subtitle": "Prisijunkite, kad tęstumėte",
@@ -303,6 +310,8 @@
 		"error_invalid_confirmation": "Netinkamas patvirtinimo žodis"
 	},
 	"workspaces": {
+		"error_oidc_failed": "Nepavyko prisijungti naudojant SSO. Bandykite dar kartą arba naudokite vietinį slaptažodį.",
+		"notice_oidc_linked": "SSO paskyra susieta",
 		"title": "Erdvės",
 		"current": "Dabartinė erdvė",
 		"switch": "Perjungti",

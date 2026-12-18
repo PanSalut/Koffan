@@ -111,6 +111,13 @@
     "checkbox_only": "Check items with the circle only",
     "checkbox_only_desc": "Tapping a product's name no longer marks it as bought"
   },
+  "oidc": {
+    "sign_in": "Sign in with SSO",
+    "link": "Link SSO account",
+    "unlink": "Unlink SSO account and sign out",
+    "no_password": "This account has no local password. Ask a Koffan administrator to set one before unlinking.",
+    "link_required": "No linked account is available. If you already have a Koffan account, sign in with your password and link it under Your account."
+  },
   "login": {
     "title": "Login - Koffan",
     "subtitle": "Log in to continue",
@@ -303,6 +310,8 @@
     "error_invalid_confirmation": "Invalid confirmation word"
   },
   "workspaces": {
+    "error_oidc_failed": "SSO could not be completed. Try again or use your local password.",
+    "notice_oidc_linked": "SSO account linked",
     "title": "Workspaces",
     "current": "Current workspace",
     "switch": "Switch",
