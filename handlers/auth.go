@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"crypto/rand"
+	"crypto/subtle"
 	"database/sql"
 	"encoding/hex"
 	"errors"
@@ -141,7 +142,7 @@ func Login(c *fiber.Ctx) error {
 			user, authenticated = u, true
 		}
 	} else {
-		authenticated = password == getAppPassword()
+		authenticated = subtle.ConstantTimeCompare([]byte(password), []byte(getAppPassword())) == 1
 	}
 
 	if !authenticated {
