@@ -224,6 +224,11 @@ docker compose -f docker-compose.local.yaml up -d
 | `API_TOKEN` | *(disabled)* | Enable REST API with this token ([docs](https://github.com/PanSalut/Koffan/wiki/REST-API)) |
 | `MULTI_USER` | `false` | Set to exactly `true` to enable accounts and workspaces ([see below](#accounts-and-workspaces-optional)); ignored when `DISABLE_AUTH=true` |
 | `ADMIN_USER` | `admin` | With `MULTI_USER`: username of the first administrator, created on the first start with accounts enabled, using `APP_PASSWORD` |
+| `OIDC_ISSUER_URL` | *(disabled)* | HTTPS issuer URL of the OIDC provider ([setup](#openid-connect-sso-optional)) |
+| `OIDC_CLIENT_ID` | *(unset)* | Client ID for Koffan at the provider |
+| `OIDC_CLIENT_SECRET` | *(unset)* | Client secret for Koffan at the provider; keep it private |
+| `OIDC_REDIRECT_URL` | *(unset)* | Exact public HTTPS URL of the Koffan `/auth/oidc/callback` endpoint |
+| `OIDC_ALLOWED_GROUP` | *(unset)* | Exact provider group required for OIDC sign-in and automatic account creation |
 | `API_WORKSPACE_ID` | `1` | With `MULTI_USER`: id of the workspace the REST API token works on ([details](#rest-api-and-webhooks-with-accounts)); ignored without `MULTI_USER` |
 | `WEBHOOK_URL` | *(disabled)* | HTTP or HTTPS endpoint for outbound item events |
 | `WEBHOOK_SECRET` | *(none)* | Secret used to sign webhook payloads with HMAC-SHA256 |
@@ -256,13 +261,55 @@ ADMIN_USER=admin
 - Everyone in a workspace sees its lists; people outside it cannot.
 - Anyone signed in can create a workspace and becomes its owner. Owners rename it, change its icon, add and remove people, clear its data and delete it. Members use its lists and can leave it. "Home" cannot be deleted.
 - **Administrators** create and delete accounts and set new passwords. They can also manage any workspace (rename it, delete it, add or remove people), even one they are not in, but they only see its lists after adding themselves to it, which shows them in its member list. The first administrator is created from `ADMIN_USER` and `APP_PASSWORD`; the last administrator cannot be deleted.
-- There is no e-mail or self-service sign-up: an administrator creates the account and hands over the username and password. Usernames have up to 40 characters, no spaces or commas, and are not case-sensitive.
+- By default there is no e-mail or self-service sign-up: an administrator creates the account and hands over the username and password. Optionally, OIDC can create accounts for a trusted provider group. Usernames have up to 40 characters, no spaces or commas, and are not case-sensitive.
 - Everyone can change their own password under *Your account* on the *Workspaces* page. The current password is required, wrong guesses count against the login rate limit, and the change signs you out on your other devices. A password set by an administrator (for someone who forgot theirs) signs that account out everywhere.
 - Export, import and *Clear database* work on the current workspace only. Only its owners and administrators can clear it.
 - Real-time updates only reach the people in the workspace that changed. Someone who is removed from a workspace, deleted, signed out or given a new password stops receiving them at once.
 - `APP_PASSWORD` is only used to create the first administrator; changing it later changes no one's password. Keep it set anyway: if you turn accounts off again, it becomes the shared password again (without it, the built-in default `shopping123` applies).
 - Turning accounts off again brings back the shared password. Nothing is deleted, but only "Home" is reachable (the other workspaces return when you turn accounts on again), and account sessions stop working.
 - `DISABLE_AUTH=true` (for example with forward-auth at a proxy) turns accounts off.
+
+#### OpenID Connect SSO (optional)
+
+Koffan can use an OpenID Connect (OIDC) provider for sign-in while continuing to manage its own accounts, sessions and workspace permissions. Pocket ID is the example below, but the same steps apply to other compatible providers. The provider must support OIDC discovery and the Authorization Code flow with PKCE (`S256`) for a confidential client.
+
+First [enable accounts and workspaces](#turning-accounts-on) with `MULTI_USER=true`, and leave `DISABLE_AUTH` unset or `false`. Keep a working local admin password for recovery. Both Koffan's browser address and the provider must use HTTPS.
+
+**1. Register Koffan with your OIDC provider**
+
+1. Register a confidential web client for Koffan that uses a client secret. Enable Authorization Code flow and PKCE (`S256`) if your provider requires enabling them explicitly.
+2. Register the redirect URI (also called a callback URL) as Koffan's browser-facing HTTPS address followed by `/auth/oidc/callback`, for example `https://koffan.example.com/auth/oidc/callback`. Use that exact URL, without a wildcard or trailing slash.
+3. If your provider restricts access to the client, grant access to the users or groups you want to test with. Copy the **issuer URL**, **client ID**, and **client secret**. Use the issuer itself (for example `https://id.example.com`), not the `/.well-known/openid-configuration` URL.
+
+**Pocket ID example:** In [Administration → Clients → Add client](https://pocket-id.org/docs/setup/connect-an-app), choose **Confidential** and enter the callback URL. Enable **PKCE** in the client's **Security** settings. Under **Access → Who can sign in**, allow a group that includes your test user; a new Pocket ID client does not grant access by default. Other providers may use different menu and field names for the same settings.
+
+**2. Configure Koffan**
+
+With Docker Compose, add the following settings to your untracked `.env` file next to the Compose file. Otherwise, set them in the environment of the Koffan process. Replace the example values and keep the client secret private.
+
+```dotenv
+MULTI_USER=true
+OIDC_ISSUER_URL=https://id.example.com
+OIDC_CLIENT_ID=replace-with-client-id
+OIDC_CLIENT_SECRET=replace-with-client-secret
+OIDC_REDIRECT_URL=https://koffan.example.com/auth/oidc/callback
+```
+
+Apply the environment changes with `docker compose up -d` (using the same Compose file as your deployment), or restart Koffan if you run it directly. Koffan itself must be able to reach the provider over HTTPS. If you use a reverse proxy, expose the callback at the same HTTPS address as the login page, forward its query string to Koffan, and omit it from access logs.
+
+**3. Link and test an existing account**
+
+Sign in to Koffan with the account's local password. On **Workspaces → Your account**, choose **Link SSO account**, confirm the local password, and finish signing in with your provider. Once Koffan confirms the link, sign out of Koffan and choose **Sign in with SSO**. Check that you return to the same Koffan account with the same workspace memberships. Matching usernames or e-mail addresses do not link accounts automatically.
+
+If the SSO button is missing, check the environment and Koffan's startup logs. If the provider refuses the login, check the client's access settings and verify that the registered redirect URI matches `OIDC_REDIRECT_URL` exactly.
+
+**Optional: allow a group to create accounts**
+
+Leave `OIDC_ALLOWED_GROUP` unset for linked accounts only. To allow automatic account creation on first SSO sign-in, set it to the exact provider group name (for example `koffan-users`) and apply the configuration again. The provider must allow those users to use the client and include the group in a `groups` array in the signed ID token. Koffan requests the `groups` scope and checks the claim when linking and on every SSO sign-in. Some providers require configuring this claim explicitly; with [Pocket ID](https://pocket-id.org/docs/guides/scopes-and-claims), users must allow the **Groups** scope if prompted.
+
+New accounts are not administrators and have no existing workspace memberships. They can create their own workspace or be added to one by a workspace owner. They have no local password until a Koffan admin sets one.
+
+Removing someone from the allowed group blocks new SSO sign-ins but does not end existing Koffan sessions or disable a local password. Remove group access before deleting an automatically created account, or it can be created again. Signing out of Koffan does not sign out of the provider. To turn off SSO, remove all `OIDC_` settings and apply the configuration again; Koffan retains its local accounts and links.
 
 #### REST API and webhooks with accounts
 

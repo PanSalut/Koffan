@@ -32,6 +32,8 @@ var (
 // 72nd byte, so longer passwords are refused instead of silently truncated.
 const MaxPasswordBytes = 72
 
+const noLocalPasswordHash = ""
+
 // User is an account that can sign in when MULTI_USER is enabled.
 type User struct {
 	ID          int64  `json:"id"`
@@ -248,6 +250,10 @@ func Authenticate(username, password string) (*User, error) {
 	if err != nil {
 		return nil, err
 	}
+	if hash == noLocalPasswordHash {
+		bcrypt.CompareHashAndPassword([]byte(dummyHash), []byte(password))
+		return nil, ErrInvalidCredentials
+	}
 	if bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)) != nil {
 		return nil, ErrInvalidCredentials
 	}
@@ -260,7 +266,7 @@ func CheckPassword(userID int64, password string) bool {
 	if err := DB.QueryRow(`SELECT password_hash FROM users WHERE id = ?`, userID).Scan(&hash); err != nil {
 		return false
 	}
-	return len(password) <= MaxPasswordBytes && bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)) == nil
+	return hash != noLocalPasswordHash && len(password) <= MaxPasswordBytes && bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)) == nil
 }
 
 // SetPassword gives an account a new password and signs it out everywhere
@@ -626,11 +632,15 @@ func ResolveSessionWorkspace(userID, preferred int64) (int64, error) {
 	if preferred != 0 && MemberRole(preferred, userID) != "" {
 		return preferred, nil
 	}
-	workspaces, err := WorkspacesForUser(userID)
-	if err != nil || len(workspaces) == 0 {
-		return 0, err
-	}
-	return workspaces[0].ID, nil
+	return firstSessionWorkspace(DB, userID)
+}
+
+func firstSessionWorkspace(q interface {
+	QueryRow(string, ...any) *sql.Row
+}, userID int64) (int64, error) {
+	var id int64
+	err := q.QueryRow(`SELECT COALESCE(MIN(workspace_id), 0) FROM workspace_members WHERE user_id = ?`, userID).Scan(&id)
+	return id, err
 }
 
 // SetSessionWorkspace remembers the workspace a session is currently viewing.
@@ -641,7 +651,13 @@ func SetSessionWorkspace(sessionID string, workspaceID int64) error {
 
 // CreateUserSession stores a session that belongs to a user.
 func CreateUserSession(id string, expiresAt, userID, workspaceID int64) error {
-	_, err := DB.Exec(`INSERT INTO sessions (id, expires_at, user_id, workspace_id) VALUES (?, ?, ?, ?)`,
+	return createUserSession(DB, id, expiresAt, userID, workspaceID)
+}
+
+func createUserSession(q interface {
+	Exec(string, ...any) (sql.Result, error)
+}, id string, expiresAt, userID, workspaceID int64) error {
+	_, err := q.Exec(`INSERT INTO sessions (id, expires_at, user_id, workspace_id) VALUES (?, ?, ?, ?)`,
 		id, expiresAt, userID, workspaceID)
 	return err
 }

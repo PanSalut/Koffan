@@ -77,7 +77,7 @@ func guardApp() *fiber.App {
 		}
 		return c.Next()
 	})
-	RegisterRoutes(app)
+	RegisterRoutes(app, nil)
 	return app
 }
 
@@ -347,7 +347,7 @@ func TestDefaultModeDeletesAreIdempotentToo(t *testing.T) {
 		t.Fatal(err)
 	}
 	app := fiber.New()
-	RegisterRoutes(app)
+	RegisterRoutes(app, nil)
 	for i := 0; i < 2; i++ {
 		resp, err := app.Test(httptest.NewRequest("DELETE", "/lists/"+id(list.ID), nil))
 		if err != nil {

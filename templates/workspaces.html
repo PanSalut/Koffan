@@ -228,12 +228,15 @@
                     {{if .User.IsAdmin}}
                     <span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-pink-50 dark:bg-pink-900/30 text-pink-500 flex-shrink-0" x-text="t('workspaces.is_admin')"></span>
                     {{end}}
+                    {{if .HasLocalPassword}}
                     <button type="button" x-show="!open" @click="open = true; $nextTick(() => $refs.current.focus())" :aria-expanded="open"
                         class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm text-stone-600 dark:text-stone-300 border border-stone-200 dark:border-stone-600 hover:border-pink-300 dark:hover:border-pink-700 hover:text-pink-500 transition-colors flex-shrink-0">
                         {{template "key_icon"}}
                         <span x-text="t('workspaces.change_password')"></span>
                     </button>
+                    {{end}}
                 </div>
+                {{if .HasLocalPassword}}
                 <form x-show="open" x-cloak action="/account/password" method="POST" class="px-5 pb-5 space-y-3" @keydown.escape="open = false">
                     <!-- Lets password managers file the new password under this account -->
                     <input type="text" name="username" value="{{.User.Username}}" autocomplete="username" class="hidden" tabindex="-1" aria-hidden="true">
@@ -251,6 +254,30 @@
                         <button type="button" @click="open = false" class="px-4 py-2.5 rounded-xl text-sm text-stone-500 dark:text-stone-400 hover:bg-stone-100 dark:hover:bg-stone-700 transition-colors" x-text="t('common.cancel')"></button>
                     </div>
                 </form>
+                {{end}}
+                {{if or .OIDCLinked .OIDCEnabled}}
+                <div class="px-5 pb-5 space-y-3">
+                    {{if .OIDCLinked}}
+                    <p class="text-sm text-stone-600 dark:text-stone-300" x-text="t('workspaces.notice_oidc_linked')"></p>
+                    {{end}}
+                    {{if .HasLocalPassword}}
+                    <details>
+                        <summary class="cursor-pointer text-sm font-medium text-pink-500"
+                            x-text="t({{if .OIDCLinked}}'oidc.unlink'{{else}}'oidc.link'{{end}})"></summary>
+                        <form action="{{if .OIDCLinked}}/account/oidc/unlink{{else}}/account/oidc/link{{end}}" method="POST" class="mt-4 space-y-3">
+                            <input type="text" name="username" value="{{.User.Username}}" autocomplete="username" class="hidden" tabindex="-1" aria-hidden="true">
+                            <label class="block text-sm font-medium text-stone-600 dark:text-stone-400 mb-2" for="oidc-password" x-text="t('workspaces.current_password')"></label>
+                            <input id="oidc-password" name="current_password" type="password" required autocomplete="current-password"
+                                class="w-full border border-stone-200 dark:border-stone-600 bg-white dark:bg-stone-700 rounded-xl px-4 py-3 text-sm text-stone-700 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-pink-400 focus:border-transparent">
+                            <button type="submit" class="px-4 py-2.5 rounded-xl bg-pink-400 hover:bg-pink-500 text-white text-sm font-medium"
+                                x-text="t({{if .OIDCLinked}}'oidc.unlink'{{else}}'oidc.link'{{end}})"></button>
+                        </form>
+                    </details>
+                    {{else}}
+                    <p class="text-sm text-stone-500 dark:text-stone-400" x-text="t('oidc.no_password')"></p>
+                    {{end}}
+                </div>
+                {{end}}
             </div>
         </section>
 

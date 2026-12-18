@@ -111,6 +111,13 @@
     "checkbox_only": "Bocka av bara med cirkeln",
     "checkbox_only_desc": "Ett tryck på varans namn bockar inte längre av den"
   },
+  "oidc": {
+    "sign_in": "Logga in med SSO",
+    "link": "Koppla SSO-konto",
+    "unlink": "Koppla bort SSO-kontot och logga ut",
+    "no_password": "Kontot saknar lokalt lösenord. Be en Koffan-administratör ange ett innan du kopplar bort kontot.",
+    "link_required": "Inget kopplat konto är tillgängligt. Om du redan har ett Koffan-konto, logga in med ditt lösenord och koppla det under Ditt konto."
+  },
   "login": {
     "title": "Logga in - Koffan",
     "subtitle": "Logga in för att fortsätta",
@@ -303,6 +310,8 @@
     "error_invalid_confirmation": "Ogiltigt bekräftelseord"
   },
   "workspaces": {
+    "error_oidc_failed": "SSO kunde inte slutföras. Försök igen eller använd ditt lokala lösenord.",
+    "notice_oidc_linked": "SSO-kontot är kopplat",
     "title": "Grupper",
     "current": "Aktuell grupp",
     "switch": "Byt",

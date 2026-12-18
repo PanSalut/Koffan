@@ -111,6 +111,13 @@
     "checkbox_only": "Zaznaczaj tylko kółkiem",
     "checkbox_only_desc": "Dotknięcie nazwy produktu nie oznacza go jako kupionego"
   },
+  "oidc": {
+    "sign_in": "Zaloguj się przez SSO",
+    "link": "Połącz konto SSO",
+    "unlink": "Odłącz konto SSO i wyloguj się",
+    "no_password": "To konto nie ma lokalnego hasła. Przed odłączeniem poproś administratora Koffana o jego ustawienie.",
+    "link_required": "Brak dostępnego połączonego konta. Jeśli masz już konto Koffan, zaloguj się hasłem i połącz je w sekcji Twoje konto."
+  },
   "login": {
     "title": "Logowanie - Koffan",
     "subtitle": "Zaloguj się aby kontynuować",
@@ -303,6 +310,8 @@
     "error_invalid_confirmation": "Nieprawidłowe słowo potwierdzające"
   },
   "workspaces": {
+    "error_oidc_failed": "Nie udało się dokończyć logowania przez SSO. Spróbuj ponownie lub użyj hasła lokalnego.",
+    "notice_oidc_linked": "Konto SSO jest połączone",
     "title": "Przestrzenie",
     "current": "Bieżąca przestrzeń",
     "switch": "Przełącz",

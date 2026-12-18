@@ -654,7 +654,7 @@
             // is not served offline to the next user of a shared device.
             document.addEventListener('submit', (e) => {
                 const form = e.target;
-                if (form.matches?.('form[action="/logout"]')) {
+                if (form.matches?.('form[action="/logout"], form[action="/account/oidc/unlink"]')) {
                     navigator.serviceWorker.controller?.postMessage({ type: 'CLEAR_CACHE' });
                 }
             }, true);

@@ -111,6 +111,13 @@
     "checkbox_only": "Alleen met het rondje afvinken",
     "checkbox_only_desc": "Tikken op de productnaam vinkt het niet meer af"
   },
+  "oidc": {
+    "sign_in": "Aanmelden met SSO",
+    "link": "SSO-account koppelen",
+    "unlink": "SSO-account ontkoppelen en afmelden",
+    "no_password": "Dit account heeft geen lokaal wachtwoord. Vraag een Koffan-beheerder er een in te stellen voordat je het ontkoppelt.",
+    "link_required": "Er is geen gekoppeld account beschikbaar. Heb je al een Koffan-account, meld je dan aan met je wachtwoord en koppel het onder Je account."
+  },
   "login": {
     "title": "Aanmelden - Koffan",
     "subtitle": "Melden Sie sich an, um fortzufahren",
@@ -303,6 +310,8 @@
     "error_invalid_confirmation": "Ongeldig bevestigingswoord"
   },
   "workspaces": {
+    "error_oidc_failed": "Aanmelden met SSO is niet gelukt. Probeer het opnieuw of gebruik je lokale wachtwoord.",
+    "notice_oidc_linked": "SSO-account gekoppeld",
     "title": "Groepen",
     "current": "Huidige groep",
     "switch": "Wisselen",

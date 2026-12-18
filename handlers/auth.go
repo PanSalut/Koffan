@@ -107,8 +107,8 @@ func sessionIDPrefix(sessionID string) string {
 	return sessionID[:prefixLength]
 }
 
-// LoginPage renders the login page
-func LoginPage(c *fiber.Ctx) error {
+// LoginPage renders the login page.
+func (s *OIDCLogin) LoginPage(c *fiber.Ctx) error {
 	// Check if already logged in
 	sessionID := c.Cookies(SessionCookieName)
 	if sessionID != "" {
@@ -120,6 +120,7 @@ func LoginPage(c *fiber.Ctx) error {
 	return c.Render("login", withPageI18n(c, fiber.Map{
 		"Error":     c.Query("error"),
 		"MultiUser": MultiUser(),
+		"OIDC":      s.enabled(),
 	}), "")
 }
 
@@ -166,14 +167,22 @@ func Login(c *fiber.Ctx) error {
 
 	var err error
 	if user != nil {
-		workspaceID, _ := db.ResolveSessionWorkspace(user.ID, 0)
-		err = db.CreateUserSession(sessionID, expiresAt.Unix(), user.ID, workspaceID)
+		var workspaceID int64
+		workspaceID, err = db.ResolveSessionWorkspace(user.ID, 0)
+		if err == nil {
+			err = db.CreateUserSession(sessionID, expiresAt.Unix(), user.ID, workspaceID)
+		}
 	} else {
 		err = db.CreateSession(sessionID, expiresAt.Unix())
 	}
 	if err != nil {
+		log.Printf("[AUTH] Could not create session: %v", err)
 		return sendError(c, 500, "error.session_failed")
 	}
+	return finishLogin(c, sessionID, expiresAt, isSecureConnection(c))
+}
+
+func finishLogin(c *fiber.Ctx, sessionID string, expiresAt time.Time, secure bool) error {
 	log.Printf("[AUTH] New session created: %s... (expires: %d)", sessionIDPrefix(sessionID), expiresAt.Unix())
 
 	// Set cookie
@@ -182,7 +191,7 @@ func Login(c *fiber.Ctx) error {
 		Value:    sessionID,
 		Expires:  expiresAt,
 		HTTPOnly: true,
-		Secure:   isSecureConnection(c),
+		Secure:   secure,
 		SameSite: "Lax",
 		Path:     "/",
 	})

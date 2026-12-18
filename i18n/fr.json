@@ -111,6 +111,13 @@
     "checkbox_only": "Cocher uniquement avec le cercle",
     "checkbox_only_desc": "Toucher le nom d'un produit ne le marque plus comme acheté"
   },
+  "oidc": {
+    "sign_in": "Se connecter avec le SSO",
+    "link": "Associer un compte SSO",
+    "unlink": "Dissocier le compte SSO et se déconnecter",
+    "no_password": "Ce compte n’a pas de mot de passe local. Demandez à un administrateur de Koffan d’en définir un avant la dissociation.",
+    "link_required": "Aucun compte associé n’est disponible. Si vous avez déjà un compte Koffan, connectez-vous avec votre mot de passe et associez-le dans Votre compte."
+  },
   "login": {
     "title": "Connexion - Koffan",
     "subtitle": "Connectez-vous pour continuer",
@@ -303,6 +310,8 @@
     "error_invalid_confirmation": "Mot de confirmation invalide"
   },
   "workspaces": {
+    "error_oidc_failed": "La connexion SSO n’a pas abouti. Réessayez ou utilisez votre mot de passe local.",
+    "notice_oidc_linked": "Compte SSO associé",
     "title": "Espaces",
     "current": "Espace actuel",
     "switch": "Changer",

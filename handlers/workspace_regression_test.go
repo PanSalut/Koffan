@@ -49,7 +49,7 @@ func TestTemplateFromListStaysInWorkspace(t *testing.T) {
 	engine.Loaded = true
 	app := fiber.New(fiber.Config{Views: engine})
 	app.Use(AuthMiddleware)
-	RegisterRoutes(app)
+	RegisterRoutes(app, nil)
 	r := authDo(t, app, sessionFor(t, h.user, h.workspace.ID), "POST", "/templates/from-list",
 		url.Values{"name": {"Private weekly plan"}, "description": {"Open items"}}, nil)
 	if r.status != http.StatusOK {
@@ -157,7 +157,7 @@ func TestWorkspacePageProtectsAPIAndConfirmsAccounts(t *testing.T) {
 	engine.Loaded = true
 	app := fiber.New(fiber.Config{Views: engine})
 	app.Use(AuthMiddleware)
-	RegisterRoutes(app)
+	RegisterRoutes(app, nil)
 	session := sessionFor(t, h.user, h.workspace.ID)
 	deleteAction := `action="/workspaces/` + id(h.workspace.ID) + `/delete"`
 	page := authDo(t, app, session, "GET", "/workspaces", nil, nil)
@@ -211,7 +211,7 @@ func TestConcurrentAdministratorsCannotDeleteLastAdmin(t *testing.T) {
 		}
 		return c.Next()
 	})
-	RegisterRoutes(app)
+	RegisterRoutes(app, nil)
 	done := make(chan authResult, 1)
 	go func() { done <- authDo(t, app, sb, "POST", "/admin/users/"+id(a.ID)+"/delete", nil, nil) }()
 	<-admitted

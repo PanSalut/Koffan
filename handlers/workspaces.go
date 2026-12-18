@@ -88,10 +88,11 @@ var workspaceErrors = map[string]bool{
 	"invalid_username": true, "username_too_long": true, "password_too_short": true,
 	"user_exists": true, "cannot_delete_self": true, "password_too_long": true, "sole_owner": true,
 	"wrong_password": true, "rate_limited": true, "cannot_delete_api": true, "last_admin": true,
+	"oidc_failed": true,
 }
 
 // workspaceNotices are the confirmations the page can show after a change.
-var workspaceNotices = map[string]bool{"password_changed": true, "password_reset": true, "account_created": true}
+var workspaceNotices = map[string]bool{"password_changed": true, "password_reset": true, "account_created": true, "oidc_linked": true}
 
 // ValidUsername refuses anything that cannot be typed and compared reliably:
 // spaces, commas, control and invisible format characters.
@@ -138,12 +139,17 @@ func workspaceNotice(c *fiber.Ctx, notice string) error {
 
 // GetWorkspacesPage shows the caller's workspaces, the members of the current
 // one, and (for administrators) all accounts.
-func GetWorkspacesPage(c *fiber.Ctx) error {
+func (s *OIDCLogin) GetWorkspacesPage(c *fiber.Ctx) error {
 	user := CurrentUser(c)
 	current := WorkspaceID(c)
 
 	workspaces, err := db.WorkspacesForUser(user.ID)
 	if err != nil {
+		return sendError(c, 500, "error.fetch_failed")
+	}
+	linked, hasPassword, err := db.OIDCAccountState(user.ID)
+	if err != nil {
+		log.Printf("Could not load account sign-in settings: %v", err)
 		return sendError(c, 500, "error.fetch_failed")
 	}
 
@@ -187,6 +193,9 @@ func GetWorkspacesPage(c *fiber.Ctx) error {
 		"AllUsers":         users,
 		"MinPassword":      MinPasswordLength,
 		"Icons":            WorkspaceIcons,
+		"HasLocalPassword": hasPassword,
+		"OIDCLinked":       linked,
+		"OIDCEnabled":      s.enabled(),
 	}))
 }
 
@@ -396,19 +405,26 @@ func DeleteUserAccount(c *fiber.Ctx) error {
 // used to lock the owner out, and wrong guesses count against the login limit.
 func ChangeOwnPassword(c *fiber.Ctx) error {
 	user := CurrentUser(c)
+	if code := confirmCurrentPassword(c, user.ID); code != "" {
+		return workspaceRedirect(c, code)
+	}
+	return setPassword(c, user.ID, c.FormValue("new_password"), "password_changed")
+}
+
+func confirmCurrentPassword(c *fiber.Ctx, userID int64) string {
 	ip := c.IP()
 	if loginLimiter != nil {
 		if blocked, _ := loginLimiter.IsBlocked(ip); blocked {
-			return workspaceRedirect(c, "rate_limited")
+			return "rate_limited"
 		}
 	}
-	if !db.CheckPassword(user.ID, c.FormValue("current_password")) {
+	if !db.CheckPassword(userID, c.FormValue("current_password")) {
 		if loginLimiter != nil && loginLimiter.RecordAttempt(ip) {
-			return workspaceRedirect(c, "rate_limited")
+			return "rate_limited"
 		}
-		return workspaceRedirect(c, "wrong_password")
+		return "wrong_password"
 	}
-	return setPassword(c, user.ID, c.FormValue("new_password"), "password_changed")
+	return ""
 }
 
 // ResetUserPassword lets an administrator give an account a new password, for

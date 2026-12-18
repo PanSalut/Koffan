@@ -92,6 +92,14 @@
         <div class="bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 px-4 py-3 rounded-xl mb-6 text-sm"
              x-text="t('login.error_rate_limited')">
         </div>
+        {{else if eq .Error "oidc_link_required"}}
+        <div class="bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 px-4 py-3 rounded-xl mb-6 text-sm"
+             role="alert" x-text="t('oidc.link_required')">
+        </div>
+        {{else if eq .Error "oidc_failed"}}
+        <div class="bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 px-4 py-3 rounded-xl mb-6 text-sm"
+             role="alert" x-text="t('workspaces.error_oidc_failed')">
+        </div>
         {{else if .Error}}
         <div class="bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 px-4 py-3 rounded-xl mb-6 text-sm" x-text="t({{if .MultiUser}}'login.error_invalid_account'{{else}}'login.error_invalid'{{end}})">
         </div>
@@ -137,6 +145,14 @@
             >
             </button>
         </form>
+        {{if .OIDC}}
+        <form action="/auth/oidc/start" method="POST" class="mt-4">
+            <button type="submit"
+                class="w-full border border-stone-200 dark:border-stone-600 rounded-lg px-4 py-3 text-sm font-medium hover:border-pink-400 focus:outline-none focus:ring-2 focus:ring-pink-400"
+                x-text="t('oidc.sign_in')">
+            </button>
+        </form>
+        {{end}}
     </div>
 </body>
 </html>

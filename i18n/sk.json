@@ -111,6 +111,13 @@
     "checkbox_only": "Označovať len krúžkom",
     "checkbox_only_desc": "Ťuknutie na názov produktu ho neoznačí ako kúpený"
   },
+  "oidc": {
+    "sign_in": "Prihlásiť sa pomocou SSO",
+    "link": "Prepojiť účet SSO",
+    "unlink": "Odpojiť účet SSO a odhlásiť sa",
+    "no_password": "Tento účet nemá miestne heslo. Pred odpojením účtu požiadajte správcu Koffanu, aby ho nastavil.",
+    "link_required": "Nie je dostupný žiadny prepojený účet. Ak už máte účet Koffan, prihláste sa heslom a prepojte ho v časti Váš účet."
+  },
   "login": {
     "title": "Prihlásenie - Koffan",
     "subtitle": "Pre pokračovanie sa prihlás",
@@ -303,6 +310,8 @@
     "error_invalid_confirmation": "Neplatné potvrdzujúce slovo"
   },
   "workspaces": {
+    "error_oidc_failed": "Prihlásenie pomocou SSO sa nepodarilo dokončiť. Skúste to znova alebo použite miestne heslo.",
+    "notice_oidc_linked": "Účet SSO je prepojený",
     "title": "Priestory",
     "current": "Aktuálny priestor",
     "switch": "Prepnúť",

@@ -111,6 +111,13 @@
     "checkbox_only": "Kryss av bare med sirkelen",
     "checkbox_only_desc": "Et trykk på varenavnet merker den ikke lenger som kjøpt"
   },
+  "oidc": {
+    "sign_in": "Logg inn med SSO",
+    "link": "Koble til SSO-konto",
+    "unlink": "Koble fra SSO-kontoen og logg ut",
+    "no_password": "Denne kontoen har ikke et lokalt passord. Be en Koffan-administrator angi et før du kobler fra kontoen.",
+    "link_required": "Ingen tilkoblet konto er tilgjengelig. Hvis du allerede har en Koffan-konto, logger du inn med passordet ditt og kobler den til under Din konto."
+  },
   "login": {
     "title": "Innlogging - Koffan",
     "subtitle": "Logg inn for å fortsette",
@@ -303,6 +310,8 @@
     "error_invalid_confirmation": "Ugyldig bekreftelsesord"
   },
   "workspaces": {
+    "error_oidc_failed": "Kunne ikke fullføre SSO. Prøv igjen eller bruk det lokale passordet ditt.",
+    "notice_oidc_linked": "SSO-kontoen er tilkoblet",
     "title": "Grupper",
     "current": "Gjeldende gruppe",
     "switch": "Bytt",
