@@ -16,6 +16,11 @@ services:
       - WEBHOOK_URL=${WEBHOOK_URL:-}
       - WEBHOOK_SECRET=${WEBHOOK_SECRET:-}
       - WEBHOOK_EVENTS=${WEBHOOK_EVENTS:-}
+      - DEFAULT_LANG=${DEFAULT_LANG:-en}
+      - TZ=${TZ:-UTC}
+      - PANTRY_SOON_DAYS=${PANTRY_SOON_DAYS:-3}
+      - PANTRY_CHECK_HOUR=${PANTRY_CHECK_HOUR:-9}
+      - PUSH_SUBJECT=${PUSH_SUBJECT:-}
     volumes:
       - shopping-data:/data
     restart: unless-stopped

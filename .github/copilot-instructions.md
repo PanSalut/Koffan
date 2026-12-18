@@ -53,6 +53,9 @@ CGO_ENABLED=1 go build -ldflags "-X shopping-list/handlers.AppVersion=$VERSION" 
 | `ADMIN_USER` | `admin` | With `MULTI_USER`: first administrator, created with `APP_PASSWORD` on first start |
 | `API_WORKSPACE_ID` | `1` | With `MULTI_USER`: workspace the REST API token works on |
 | `DEFAULT_LANG` | `en` | Fallback UI language |
+| `PANTRY_SOON_DAYS` | `3` | Days before expiry that count as "expires soon" (0-60) |
+| `PANTRY_CHECK_HOUR` | `9` | Hour (server time) of the daily expiry check and push |
+| `PUSH_SUBJECT` | Koffan repo URL | VAPID contact, `mailto:` or `https://` |
 
 ## Architecture Decisions
 

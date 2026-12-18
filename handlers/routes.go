@@ -114,6 +114,19 @@ func RegisterRoutes(app *fiber.App) {
 	app.Post("/admin/users/:id/password", RequireMultiUser, RequireAdmin, ResetUserPassword)
 	app.Post("/account/password", RequireMultiUser, ChangeOwnPassword)
 
+	// Pantry: food at home, expiration dates and what to buy
+	app.Get("/pantry", GetPantryPage)
+	app.Get("/pantry/shopping", GetShoppingSuggestions)
+	app.Post("/pantry", AddPantryItem)
+	app.Post("/pantry/:id/use", RequirePantryItem, UsePantryItem)
+	app.Post("/pantry/:id/delete", RequirePantryItem, DeletePantryItem)
+	app.Post("/pantry/:id/dismiss", RequirePantryItem, DismissPantrySuggestion)
+	app.Post("/pantry/:id/to-list", RequirePantryItem, AddPantryItemToList)
+	app.Get("/pantry/push/key", GetPushKey)
+	app.Post("/pantry/push/subscribe", SubscribePush)
+	app.Post("/pantry/push/unsubscribe", UnsubscribePush)
+	app.Post("/pantry/push/test", TestPush)
+
 	// Database management
 	app.Get("/api/database/csrf-token", GenerateCSRFToken)
 	app.Post("/api/database/clear", ClearDatabase)

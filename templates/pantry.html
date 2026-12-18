@@ -1,0 +1,98 @@
+{{define "pantry"}}
+<div x-data class="min-h-screen bg-stone-50 dark:bg-stone-900 pb-20">
+    {{template "partials/pantry_header" .}}
+
+    <main class="container mx-auto max-w-4xl px-4 space-y-6">
+        <div>
+            <a href="/" class="inline-flex items-center gap-1 -ml-1 mb-3 pr-2 py-1 text-sm text-stone-400 dark:text-stone-500 hover:text-pink-500 transition-colors">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
+                <span x-text="t('nav.back_to_lists')"></span>
+            </a>
+            <h1 class="text-2xl font-bold text-stone-800 dark:text-stone-100" x-text="t('pantry.title')"></h1>
+            <p class="text-sm text-stone-500 dark:text-stone-400 mt-1" x-text="t('pantry.hint', {days: {{.SoonDays}}})"></p>
+        </div>
+
+        {{template "partials/pantry_messages" .}}
+
+        <!-- Shopping suggestions -->
+        <a href="/pantry/shopping" data-testid="to-buy" class="flex items-center justify-between gap-3 p-4 rounded-2xl bg-pink-500 hover:bg-pink-600 text-white shadow-sm transition-colors">
+            <span class="flex items-center gap-3">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
+                <span class="font-medium" x-text="t('pantry.what_to_buy')"></span>
+            </span>
+            <span class="min-w-[2rem] h-8 px-2 rounded-full bg-white/20 flex items-center justify-center text-sm font-semibold">{{.ToBuy}}</span>
+        </a>
+
+        <!-- Notifications -->
+        <section x-data="pantryPush()" data-testid="push" :data-state="state" class="bg-white dark:bg-stone-800 rounded-2xl border border-stone-200 dark:border-stone-700 p-4 flex flex-wrap items-center gap-3">
+            <svg class="w-6 h-6 text-pink-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"></path></svg>
+            <p class="flex-1 min-w-[12rem] text-sm text-stone-600 dark:text-stone-300"
+               x-text="message || {on: t('pantry.push_on'), denied: t('pantry.push_denied'), unsupported: t('pantry.push_unsupported')}[state] || t('pantry.push_off_hint')"></p>
+            <div class="flex gap-2">
+                <button type="button" x-show="state === 'off'" @click="enable()" class="px-3 py-2 rounded-xl text-sm font-medium bg-stone-800 dark:bg-stone-100 text-white dark:text-stone-900 hover:opacity-90" x-text="t('pantry.push_enable')"></button>
+                <button type="button" x-show="state === 'on'" x-cloak @click="test()" class="px-3 py-2 rounded-xl text-sm font-medium bg-pink-50 dark:bg-pink-900/30 text-pink-600 dark:text-pink-300 hover:bg-pink-100" x-text="t('pantry.push_test')"></button>
+                <button type="button" x-show="state === 'on'" x-cloak @click="disable()" class="px-3 py-2 rounded-xl text-sm font-medium text-stone-500 dark:text-stone-400 hover:bg-stone-100 dark:hover:bg-stone-700" x-text="t('pantry.push_disable')"></button>
+            </div>
+        </section>
+
+        <!-- Add a purchase -->
+        <section class="bg-white dark:bg-stone-800 rounded-2xl border border-stone-200 dark:border-stone-700 p-4">
+            <h2 class="text-sm font-semibold uppercase tracking-wide text-stone-400 dark:text-stone-500 mb-3" x-text="t('pantry.add_title')"></h2>
+            <form action="/pantry" method="POST" class="grid grid-cols-2 sm:grid-cols-[1fr_6rem_10rem_auto] gap-3 items-end">
+                <label class="col-span-2 sm:col-span-1 block">
+                    <span class="block text-xs text-stone-500 dark:text-stone-400 mb-1" x-text="t('pantry.name')"></span>
+                    <input name="name" required maxlength="200" autocomplete="off" :placeholder="t('pantry.name_placeholder')"
+                        class="w-full px-3 py-2 rounded-xl border border-stone-200 dark:border-stone-600 bg-stone-50 dark:bg-stone-900 text-stone-800 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-pink-300">
+                </label>
+                <label class="block">
+                    <span class="block text-xs text-stone-500 dark:text-stone-400 mb-1" x-text="t('pantry.quantity')"></span>
+                    <input name="quantity" type="number" min="1" max="999" value="1" required
+                        class="w-full px-3 py-2 rounded-xl border border-stone-200 dark:border-stone-600 bg-stone-50 dark:bg-stone-900 text-stone-800 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-pink-300">
+                </label>
+                <label class="block">
+                    <span class="block text-xs text-stone-500 dark:text-stone-400 mb-1" x-text="t('pantry.expires_on')"></span>
+                    <input name="expires_on" type="date" required value="{{.Today}}"
+                        class="w-full px-3 py-2 rounded-xl border border-stone-200 dark:border-stone-600 bg-stone-50 dark:bg-stone-900 text-stone-800 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-pink-300">
+                </label>
+                <button type="submit" class="col-span-2 sm:col-span-1 px-4 py-2 rounded-xl bg-stone-800 dark:bg-stone-100 text-white dark:text-stone-900 font-medium hover:opacity-90" x-text="t('pantry.add')"></button>
+            </form>
+        </section>
+
+        <!-- Pantry contents -->
+        <section>
+            <h2 class="text-sm font-semibold uppercase tracking-wide text-stone-400 dark:text-stone-500 mb-3" x-text="t('pantry.contents')"></h2>
+            {{if .Items}}
+            <ul class="space-y-2" id="pantry-items">
+                {{range .Items}}
+                <li data-pantry-id="{{.ID}}" data-status="{{.Status}}" class="flex items-center gap-3 p-4 rounded-2xl bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700">
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span class="font-medium text-stone-800 dark:text-stone-100 truncate">{{.Name}}</span>
+                            {{template "partials/pantry_badge" .}}
+                        </div>
+                        <p class="mt-1 text-xs text-stone-500 dark:text-stone-400 flex flex-wrap gap-x-3 gap-y-1">
+                            <span x-text="t('pantry.left_of', {available: {{.AvailableQuantity}}, historic: {{.HistoricQuantity}}})"></span>
+                            <span x-text="t('pantry.expires', {date: '{{.Expires}}'})"></span>
+                            {{if .Holder}}<span x-text="t('pantry.added_by', {holder: $el.dataset.holder})" data-holder="{{.Holder}}"></span>{{end}}
+                        </p>
+                    </div>
+                    <form action="/pantry/{{.ID}}/use" method="POST">
+                        <button type="submit" {{if eq .AvailableQuantity 0}}disabled{{end}}
+                            class="px-3 py-2 rounded-xl text-sm font-medium bg-pink-50 dark:bg-pink-900/30 text-pink-600 dark:text-pink-300 hover:bg-pink-100 dark:hover:bg-pink-900/50 disabled:opacity-40 disabled:cursor-not-allowed"
+                            x-text="t('pantry.mark_used')"></button>
+                    </form>
+                    <form action="/pantry/{{.ID}}/delete" method="POST" @submit="if (!confirm(t('pantry.confirm_delete'))) $event.preventDefault()">
+                        <button type="submit" class="p-2 rounded-xl text-stone-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/30" :title="t('pantry.delete')" :aria-label="t('pantry.delete')">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                        </button>
+                    </form>
+                </li>
+                {{end}}
+            </ul>
+            {{else}}
+            <p class="p-6 text-center text-sm text-stone-400 dark:text-stone-500 bg-white dark:bg-stone-800 rounded-2xl border border-dashed border-stone-200 dark:border-stone-700" x-text="t('pantry.empty')"></p>
+            {{end}}
+        </section>
+    </main>
+</div>
+{{end}}

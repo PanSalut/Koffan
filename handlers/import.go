@@ -521,8 +521,10 @@ func importExportData(c *fiber.Ctx, exportData *ExportData, conflictResolution, 
 			}
 		}
 
-		// Set is_active if it was active in export
+		// Set is_active if it was active in export. Only one list may be active:
+		// "Delete bought items" works on every active list.
 		if exportList.IsActive {
+			tx.Exec("UPDATE lists SET is_active = FALSE WHERE workspace_id = ? AND id != ?", WorkspaceID(c), list.ID)
 			tx.Exec("UPDATE lists SET is_active = TRUE WHERE id = ?", list.ID)
 		}
 
@@ -539,7 +541,7 @@ func importExportData(c *fiber.Ctx, exportData *ExportData, conflictResolution, 
 			// Validate section name
 			sectionName := exportSection.Name
 			if len(sectionName) > MaxSectionNameLength {
-				sectionName = sectionName[:MaxSectionNameLength]
+				sectionName = truncateRunes(sectionName, MaxSectionNameLength)
 			}
 
 			section, err := db.CreateSectionForListTx(tx, list.ID, sectionName, sectionOrder)
@@ -553,11 +555,11 @@ func importExportData(c *fiber.Ctx, exportData *ExportData, conflictResolution, 
 				// Validate item fields
 				itemName := exportItem.Name
 				if len(itemName) > MaxItemNameLength {
-					itemName = itemName[:MaxItemNameLength]
+					itemName = truncateRunes(itemName, MaxItemNameLength)
 				}
 				itemDesc := exportItem.Description
 				if len(itemDesc) > MaxDescriptionLength {
-					itemDesc = itemDesc[:MaxDescriptionLength]
+					itemDesc = truncateRunes(itemDesc, MaxDescriptionLength)
 				}
 
 				item, err := db.CreateItemTx(tx, section.ID, itemName, itemDesc, exportItem.Quantity, itemOrder)
@@ -667,7 +669,7 @@ func importCSV(c *fiber.Ctx, data []byte, conflictResolution, copySuffix, delimi
 				continue
 			}
 			if len(listName) > MaxListNameLength {
-				listName = listName[:MaxListNameLength]
+				listName = truncateRunes(listName, MaxListNameLength)
 			}
 			if existingID, exists := existingNames[strings.ToLower(listName)]; exists {
 				if _, prepared := replacementWebhooks[existingID]; !prepared {
@@ -758,7 +760,7 @@ func importCSV(c *fiber.Ctx, data []byte, conflictResolution, copySuffix, delimi
 
 		// Validate list name
 		if len(listName) > MaxListNameLength {
-			listName = listName[:MaxListNameLength]
+			listName = truncateRunes(listName, MaxListNameLength)
 			listKey = strings.ToLower(listName)
 		}
 
@@ -795,10 +797,10 @@ func importCSV(c *fiber.Ctx, data []byte, conflictResolution, copySuffix, delimi
 
 		// Validate item fields
 		if len(itemName) > MaxItemNameLength {
-			itemName = itemName[:MaxItemNameLength]
+			itemName = truncateRunes(itemName, MaxItemNameLength)
 		}
 		if len(itemDescription) > MaxDescriptionLength {
-			itemDescription = itemDescription[:MaxDescriptionLength]
+			itemDescription = truncateRunes(itemDescription, MaxDescriptionLength)
 		}
 
 		// Get or create list
@@ -843,7 +845,7 @@ func importCSV(c *fiber.Ctx, data []byte, conflictResolution, copySuffix, delimi
 			sectionName = defaultSectionName
 		}
 		if len(sectionName) > MaxSectionNameLength {
-			sectionName = sectionName[:MaxSectionNameLength]
+			sectionName = truncateRunes(sectionName, MaxSectionNameLength)
 		}
 		sectionKey := strings.ToLower(sectionName)
 		section, exists := createdSections[listKey][sectionKey]
