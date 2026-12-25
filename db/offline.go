@@ -550,9 +550,9 @@ func offlineFields(values map[string]interface{}) ([]string, []interface{}) {
 
 func validateOfflineValues(operation OfflineOperation) (map[string]interface{}, error) {
 	allowed := map[string]map[string]bool{
-		"list":    {"name": true, "icon": true, "show_completed": true, "sort_order": true, "is_active": true},
+		"list":    {"name": true, "icon": true, "show_completed": true, "show_prices": true, "sort_order": true, "is_active": true},
 		"section": {"name": true, "list_id": true, "sort_mode": true, "sort_order": true},
-		"item":    {"name": true, "description": true, "quantity": true, "completed": true, "uncertain": true, "section_id": true, "sort_order": true},
+		"item":    {"name": true, "description": true, "quantity": true, "price": true, "completed": true, "uncertain": true, "section_id": true, "sort_order": true},
 	}[operation.Entity]
 	values := make(map[string]interface{}, len(operation.Values))
 	if operation.Action == "delete" && len(operation.Values) > 0 {
@@ -594,7 +594,7 @@ func validateOfflineValues(operation OfflineOperation) (map[string]interface{}, 
 				return nil, offlineInvalid("Invalid section sort mode")
 			}
 			values[field] = value
-		case "completed", "uncertain", "show_completed", "is_active":
+		case "completed", "uncertain", "show_completed", "show_prices", "is_active":
 			var value bool
 			if err := json.Unmarshal(raw, &value); err != nil {
 				return nil, offlineInvalid(field + " must be a boolean")
@@ -607,6 +607,9 @@ func validateOfflineValues(operation OfflineOperation) (map[string]interface{}, 
 			}
 			if (field == "quantity" || field == "sort_order") && value < 0 {
 				return nil, offlineInvalid(field + " cannot be negative")
+			}
+			if field == "price" && (value < 0 || value > MaxItemPrice) {
+				return nil, offlineInvalid(fmt.Sprintf("price must be between 0 and %d", MaxItemPrice))
 			}
 			if (field == "section_id" || field == "list_id") && value == 0 {
 				return nil, offlineInvalid(field + " cannot be zero")
@@ -676,7 +679,7 @@ func offlineSnapshotTx(tx *sql.Tx, workspaceID int64) (OfflineSnapshot, error) {
 	if sections != nil {
 		snapshot.Sections = sections
 	}
-	rows, err = tx.Query(`SELECT i.id, i.section_id, i.name, i.description, i.completed, i.uncertain, COALESCE(i.quantity, 0), i.sort_order, i.created_at, COALESCE(i.updated_at, 0)
+	rows, err = tx.Query(`SELECT i.id, i.section_id, i.name, i.description, i.completed, i.uncertain, COALESCE(i.quantity, 0), COALESCE(i.price, 0), i.sort_order, i.created_at, COALESCE(i.updated_at, 0)
 		FROM items i JOIN sections s ON s.id = i.section_id JOIN lists l ON l.id = s.list_id
 		WHERE l.workspace_id = ? AND l.name != '[HISTORY]' AND s.name != '[HISTORY]' ORDER BY i.section_id, i.sort_order, i.id`, workspaceID)
 	if err != nil {
@@ -719,7 +722,7 @@ func offlineSnapshotTx(tx *sql.Tx, workspaceID int64) (OfflineSnapshot, error) {
 func offlineItemEvents(tx *sql.Tx, entity string, id int64, eventName string) ([]OfflineItemEvent, error) {
 	column := map[string]string{"list": "l.id", "section": "s.id", "item": "i.id"}[entity]
 	rows, err := tx.Query(`SELECT i.id, i.section_id, i.name, i.description, i.completed, i.uncertain,
-		COALESCE(i.quantity, 0), i.sort_order, i.created_at, COALESCE(i.updated_at, 0),
+		COALESCE(i.quantity, 0), COALESCE(i.price, 0), i.sort_order, i.created_at, COALESCE(i.updated_at, 0),
 		s.id, s.name, l.id, l.name FROM items i JOIN sections s ON s.id = i.section_id
 		JOIN lists l ON l.id = s.list_id WHERE `+column+` = ? ORDER BY i.id`, id)
 	if err != nil {
@@ -730,7 +733,7 @@ func offlineItemEvents(tx *sql.Tx, entity string, id int64, eventName string) ([
 	for rows.Next() {
 		event := OfflineItemEvent{Event: eventName}
 		i := &event.Item
-		if err := rows.Scan(&i.ID, &i.SectionID, &i.Name, &i.Description, &i.Completed, &i.Uncertain, &i.Quantity, &i.SortOrder, &i.CreatedAt, &i.UpdatedAt,
+		if err := rows.Scan(&i.ID, &i.SectionID, &i.Name, &i.Description, &i.Completed, &i.Uncertain, &i.Quantity, &i.Price, &i.SortOrder, &i.CreatedAt, &i.UpdatedAt,
 			&event.Section.ID, &event.Section.Name, &event.List.ID, &event.List.Name); err != nil {
 			return nil, err
 		}

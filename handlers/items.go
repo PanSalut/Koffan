@@ -60,6 +60,13 @@ func CreateItem(c *fiber.Ctx) error {
 		}
 	}
 
+	price := 0
+	if p := c.FormValue("price"); p != "" {
+		if price, err = strconv.Atoi(p); err != nil || !db.ValidItemPrice(price) {
+			return sendError(c, 400, "error.invalid_request")
+		}
+	}
+
 	// Check if item with same name already exists in this section
 	existing, findErr := db.FindItemByNameInSection(sectionID, name)
 	if findErr != nil {
@@ -68,7 +75,7 @@ func CreateItem(c *fiber.Ctx) error {
 
 	if existing != nil {
 		if existing.Completed {
-			// Reactivate: uncheck and update description/quantity if provided
+			// Reactivate: uncheck and update description/quantity/price if provided
 			desc := description
 			if desc == "" {
 				desc = existing.Description
@@ -77,7 +84,10 @@ func CreateItem(c *fiber.Ctx) error {
 			if qty == 0 {
 				qty = existing.Quantity
 			}
-			item, err := db.ReactivateItem(existing.ID, desc, qty)
+			if price == 0 {
+				price = existing.Price
+			}
+			item, err := db.ReactivateItem(existing.ID, desc, qty, price)
 			if err != nil {
 				return sendError(c, 500, "error.check_failed")
 			}
@@ -97,7 +107,7 @@ func CreateItem(c *fiber.Ctx) error {
 		return c.SendStatus(200)
 	}
 
-	item, err := db.CreateItem(sectionID, name, description, quantity)
+	item, err := db.CreateItem(sectionID, name, description, quantity, price)
 	if err != nil {
 		return sendError(c, 500, "error.create_failed")
 	}
@@ -126,7 +136,7 @@ func CreateItem(c *fiber.Ctx) error {
 	}, "")
 }
 
-// UpdateItem updates an item's name, description and quantity
+// UpdateItem updates an item's name, description, quantity and price
 func UpdateItem(c *fiber.Ctx) error {
 	id, err := strconv.ParseInt(c.Params("id"), 10, 64)
 	if err != nil {
@@ -160,7 +170,15 @@ func UpdateItem(c *fiber.Ctx) error {
 		}
 	}
 
-	item, err := db.UpdateItem(id, name, description, quantity)
+	// Parse price in hundredths (preserve existing if not provided)
+	price := existing.Price
+	if p := c.FormValue("price"); p != "" {
+		if price, err = strconv.Atoi(p); err != nil || !db.ValidItemPrice(price) {
+			return sendError(c, 400, "error.invalid_request")
+		}
+	}
+
+	item, err := db.UpdateItem(id, name, description, quantity, price)
 	if err != nil {
 		return sendError(c, 500, "error.update_failed")
 	}

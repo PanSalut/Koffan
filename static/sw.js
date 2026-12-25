@@ -16,6 +16,7 @@ const STATIC_ASSETS = [
     '/static/viewport.js?v=__ASSET_HASH__',
     '/static/offline-storage.js?v=__ASSET_HASH__',
     '/static/offline-crud.js?v=__ASSET_HASH__',
+    '/static/price.js?v=__ASSET_HASH__',
     '/static/offline-view.js?v=__ASSET_HASH__',
     '/static/offline-app.js?v=__ASSET_HASH__',
     '/static/ui-scale.js?v=__ASSET_HASH__',

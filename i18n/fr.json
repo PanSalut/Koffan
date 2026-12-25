@@ -37,6 +37,9 @@
     "note_optional": "Note (facultatif)...",
     "name": "Nom...",
     "quantity": "Quantité (ex. 2)",
+    "price": "Prix",
+    "price_hint": "Prix à l'unité, ex. 2,49",
+    "price_total": "Total",
     "new_product": "Nouveau produit",
     "select_section": "Choisir un rayon...",
     "section": "Rayon...",
@@ -109,7 +112,9 @@
     "update_available": "Nouvelle version disponible",
     "delete_completed_count": "Achetés supprimés : {{count}}",
     "checkbox_only": "Cocher uniquement avec le cercle",
-    "checkbox_only_desc": "Toucher le nom d'un produit ne le marque plus comme acheté"
+    "checkbox_only_desc": "Toucher le nom d'un produit ne le marque plus comme acheté",
+    "show_prices": "Afficher les prix",
+    "show_prices_desc": "Prix de chaque produit et totaux de la liste"
   },
   "login": {
     "title": "Connexion - Koffan",

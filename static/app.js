@@ -364,6 +364,12 @@ function shoppingList() {
             percentage: window.initialStats?.percentage || 0
         },
 
+        // Saved with the list, so it applies on every device
+        showPrices: false,
+
+        // Sums of the item prices on this list, in hundredths
+        priceTotals: { toBuy: 0, bought: 0, total: 0 },
+
         // Current item for mobile actions
         mobileActionItem: null,
 
@@ -372,6 +378,7 @@ function shoppingList() {
         editItemName: '',
         editItemDescription: '',
         editItemQuantity: 0,
+        editItemPrice: '',
 
         // Auto-completion
         suggestions: [],
@@ -1558,7 +1565,8 @@ function shoppingList() {
                 description: item.description || '',
                 section_id: item.section_id,
                 uncertain: item.uncertain,
-                quantity: item.quantity || 0
+                quantity: item.quantity || 0,
+                price: item.price || 0
             };
         },
 
@@ -2324,6 +2332,7 @@ function shoppingList() {
         // Edit Item
         editItem(item) {
             this.editingItem = item;
+            this.editItemPrice = window.Price.input(item.price);
 
             // Check for offline-edited data in DOM attributes
             const itemEl = document.getElementById(`item-${item.id}`);
@@ -2767,6 +2776,8 @@ function shoppingList() {
             form.querySelector('input[name="name"]').value = '';
             const descInput = form.querySelector('input[name="description"]');
             if (descInput) descInput.value = '';
+            const priceInput = form.querySelector('input[name="price"]');
+            if (priceInput) priceInput.value = '';
             form.querySelector('select[name="section_id"]').value = sectionValue;
             this.addItemQuantity = 0;
             setTimeout(() => form.querySelector('input[name="name"]')?.focus(), 50);
@@ -2853,6 +2864,8 @@ function shoppingList() {
                 form.querySelector('[name=name]').value = '';
                 const descInput = form.querySelector('[name=description]');
                 if (descInput) descInput.value = '';
+                const priceInput = form.querySelector('[name=price]');
+                if (priceInput) priceInput.value = '';
                 setTimeout(() => form.querySelector('[name=name]')?.focus(), 150);
             }
         },

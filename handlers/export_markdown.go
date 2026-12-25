@@ -112,6 +112,7 @@ func exportListFromDB(list *db.List, sections []db.Section) ExportList {
 		Icon:          list.Icon,
 		IsActive:      list.IsActive,
 		ShowCompleted: &list.ShowCompleted,
+		ShowPrices:    list.ShowPrices,
 		Sections:      make([]ExportSection, 0, len(sections)),
 	}
 	for _, section := range sections {
@@ -126,6 +127,7 @@ func exportListFromDB(list *db.List, sections []db.Section) ExportList {
 				Completed:   item.Completed,
 				Uncertain:   item.Uncertain,
 				Quantity:    item.Quantity,
+				Price:       item.Price,
 			})
 		}
 		exportList.Sections = append(exportList.Sections, exportSection)

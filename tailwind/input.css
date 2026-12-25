@@ -64,6 +64,22 @@
 /* "Tap the circle only" (#128): the item text is not a button then. */
 .checkbox-only .item-content { cursor: default; }
 
+/* Prices are off unless the list has them turned on. */
+[data-list-id]:not(.show-prices) :is(.item-price, [data-price-field], [data-price-totals]) { display: none !important; }
+/* The price field takes its room in the desktop add form from these two. */
+.show-prices :is(.add-item-section, .add-item-note) { width: 8rem; }
+/* With a mouse, the price sits at the right edge and gives way to the row's
+   buttons, which otherwise keep an empty gap there until the row is hovered. */
+@media (min-width: 768px) and (hover: hover) and (pointer: fine) {
+    .show-prices .shopping-item { position: relative; }
+    .show-prices .shopping-item :is(.item-active-actions, .item-completed-delete) {
+        position: absolute;
+        right: 1rem;
+        background-color: inherit;
+    }
+    .show-prices .shopping-item:is(:hover, :has(:is(.item-active-actions, .item-completed-delete):focus-within)) .item-price { visibility: hidden; }
+}
+
 /* Printing a list (#116). preparePrint() builds #print-sheet as a direct child
    of <body> with what is left to buy and marks <html> with .print-sheet-ready;
    then only that sheet is printed, black on white in every theme. Other pages
@@ -84,6 +100,7 @@
     #print-sheet .print-box { flex: none; width: 0.9em; height: 0.9em; border: 1pt solid #000; border-radius: 2pt; transform: translateY(0.1em); }
     #print-sheet .print-name { flex: 1; }
     #print-sheet .print-qty { font-weight: 700; }
+    #print-sheet .print-price { white-space: nowrap; }
     #print-sheet .print-note { flex-basis: 100%; padding-left: 1.4em; color: #555; font-size: 9.5pt; }
     #print-sheet .print-uncertain { color: #555; }
     #print-sheet .print-empty { font-size: 12pt; }

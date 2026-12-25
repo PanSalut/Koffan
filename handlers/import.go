@@ -530,6 +530,9 @@ func importExportData(c *fiber.Ctx, exportData *ExportData, conflictResolution, 
 		if exportList.ShowCompleted != nil {
 			tx.Exec("UPDATE lists SET show_completed = ? WHERE id = ?", *exportList.ShowCompleted, list.ID)
 		}
+		if exportList.ShowPrices {
+			tx.Exec("UPDATE lists SET show_prices = TRUE WHERE id = ?", list.ID)
+		}
 
 		importedLists++
 
@@ -560,7 +563,12 @@ func importExportData(c *fiber.Ctx, exportData *ExportData, conflictResolution, 
 					itemDesc = itemDesc[:MaxDescriptionLength]
 				}
 
-				item, err := db.CreateItemTx(tx, section.ID, itemName, itemDesc, exportItem.Quantity, itemOrder)
+				itemPrice := exportItem.Price
+				if !db.ValidItemPrice(itemPrice) {
+					itemPrice = 0
+				}
+
+				item, err := db.CreateItemTx(tx, section.ID, itemName, itemDesc, exportItem.Quantity, itemPrice, itemOrder)
 				if err != nil {
 					continue
 				}
@@ -792,6 +800,10 @@ func importCSV(c *fiber.Ctx, data []byte, conflictResolution, copySuffix, delimi
 				itemQuantity = qty
 			}
 		}
+		itemPrice := 0
+		if len(row) > 8 {
+			itemPrice = parseCSVPrice(row[8])
+		}
 
 		// Validate item fields
 		if len(itemName) > MaxItemNameLength {
@@ -860,7 +872,7 @@ func importCSV(c *fiber.Ctx, data []byte, conflictResolution, copySuffix, delimi
 
 		// Create item
 		if itemName != "" {
-			item, err := db.CreateItemTx(tx, section.ID, itemName, itemDescription, itemQuantity, itemOrders[section.ID])
+			item, err := db.CreateItemTx(tx, section.ID, itemName, itemDescription, itemQuantity, itemPrice, itemOrders[section.ID])
 			if err != nil {
 				continue
 			}

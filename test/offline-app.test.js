@@ -18,6 +18,7 @@ function harness() {
         getNewItemPlacement: () => 'bottom',
         shoppingList: () => ({ init() {}, destroy() {}, request() {} }),
         homePage: () => ({}),
+        Price: require('../static/price.js'),
         addEventListener() {}, removeEventListener() {}
     };
     const document = {
@@ -91,6 +92,37 @@ test('new temporary list, section and item remain editable before synchronizatio
     assert.equal(app.crudFind('item', item.id).completed, true);
     assert.equal(app.crudFind('section', section.entity_id).name, 'Fruit');
     assert.equal(app.crudFind('list', list.entity_id).icon, '🍎');
+});
+
+test('showing prices is saved with the list, off by default', async () => {
+    const { app } = await modelHarness();
+    assert.ok(!app.crudFind('list', 1).show_prices);
+    await app.toggleShowPrices();
+    assert.equal(app.crudFind('list', 1).show_prices, true);
+    await app.toggleShowPrices();
+    assert.equal(app.crudFind('list', 1).show_prices, false);
+});
+
+test('prices can be added, edited, kept and removed', async () => {
+    const { app } = await modelHarness();
+    app.showPrices = true;
+    await app.crudAddItem(2, 'Butter', '', 0, '2,49');
+    const id = app.crudState().items.find(item => item.name === 'Butter').id;
+    assert.equal(app.crudFind('item', id).price, 249);
+    await app.crudMutate('item', 'update', id, { completed: true });
+    await app.crudAddItem(2, 'Butter');
+    assert.equal(app.crudFind('item', id).price, 249, 're-adding without a price keeps it');
+    const edit = async price => {
+        Object.assign(app, { editingItem: { id }, editItemName: 'Butter', editItemDescription: '', editItemQuantity: 0, editItemPrice: price });
+        await app.submitEditItem();
+        return app.crudFind('item', id).price;
+    };
+    assert.equal(await edit('3'), 300);
+    assert.equal(await edit('abc'), 300, 'unreadable text changes nothing');
+    app.showPrices = false;
+    assert.equal(await edit(''), 300, 'an edit with prices turned off keeps the price');
+    app.showPrices = true;
+    assert.equal(await edit(''), 0);
 });
 
 test('re-adding a bought item takes a new positive quantity and keeps the old one otherwise', async () => {

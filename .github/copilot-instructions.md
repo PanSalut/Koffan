@@ -52,6 +52,7 @@ CGO_ENABLED=1 go build -ldflags "-X shopping-list/handlers.AppVersion=$VERSION" 
 | `MULTI_USER` | `false` | Exactly `true` enables accounts and workspaces (see below) |
 | `ADMIN_USER` | `admin` | With `MULTI_USER`: first administrator, created with `APP_PASSWORD` on first start |
 | `API_WORKSPACE_ID` | `1` | With `MULTI_USER`: workspace the REST API token works on |
+| `CURRENCY` | *(unset)* | ISO 4217 code shown with item prices |
 | `DEFAULT_LANG` | `en` | Fallback UI language |
 
 ## Architecture Decisions

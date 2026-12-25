@@ -35,7 +35,7 @@ func newHousehold(t *testing.T, name string) household {
 	if err != nil {
 		t.Fatal(err)
 	}
-	item, err := CreateItem(section.ID, name+" milk", "", 1)
+	item, err := CreateItem(section.ID, name+" milk", "", 1, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

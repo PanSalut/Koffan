@@ -12,6 +12,8 @@ import (
 const (
 	MaxItemNameLength    = 200
 	MaxDescriptionLength = 500
+
+	priceRangeMessage = "Price must be between 0 and 99999999 (in hundredths, 249 is 2.49)"
 )
 
 // GetItem returns a single item by ID
@@ -79,6 +81,13 @@ func CreateItem(c *fiber.Ctx) error {
 		})
 	}
 
+	if !db.ValidItemPrice(req.Price) {
+		return c.Status(fiber.StatusBadRequest).JSON(ErrorResponse{
+			Error:   "validation_error",
+			Message: priceRangeMessage,
+		})
+	}
+
 	// Check if section exists
 	_, err := ownedSection(c, req.SectionID)
 	if err != nil {
@@ -105,7 +114,7 @@ func CreateItem(c *fiber.Ctx) error {
 
 	if existing != nil {
 		if existing.Completed {
-			// Reactivate: uncheck and update description/quantity if provided
+			// Reactivate: uncheck and update description/quantity/price if provided
 			desc := req.Description
 			if desc == "" {
 				desc = existing.Description
@@ -114,7 +123,11 @@ func CreateItem(c *fiber.Ctx) error {
 			if qty == 0 {
 				qty = existing.Quantity
 			}
-			item, err := db.ReactivateItem(existing.ID, desc, qty)
+			price := req.Price
+			if price == 0 {
+				price = existing.Price
+			}
+			item, err := db.ReactivateItem(existing.ID, desc, qty, price)
 			if err != nil {
 				return c.Status(fiber.StatusInternalServerError).JSON(ErrorResponse{
 					Error:   "reactivate_failed",
@@ -136,7 +149,7 @@ func CreateItem(c *fiber.Ctx) error {
 		})
 	}
 
-	item, err := db.CreateItem(req.SectionID, req.Name, req.Description, req.Quantity)
+	item, err := db.CreateItem(req.SectionID, req.Name, req.Description, req.Quantity, req.Price)
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(ErrorResponse{
 			Error:   "create_failed",
@@ -200,6 +213,17 @@ func UpdateItem(c *fiber.Ctx) error {
 		quantity = *req.Quantity
 	}
 
+	price := existing.Price
+	if req.Price != nil {
+		price = *req.Price
+	}
+	if !db.ValidItemPrice(price) {
+		return c.Status(fiber.StatusBadRequest).JSON(ErrorResponse{
+			Error:   "validation_error",
+			Message: priceRangeMessage,
+		})
+	}
+
 	if len(name) > MaxItemNameLength {
 		return c.Status(fiber.StatusBadRequest).JSON(ErrorResponse{
 			Error:   "validation_error",
@@ -214,7 +238,7 @@ func UpdateItem(c *fiber.Ctx) error {
 		})
 	}
 
-	item, err := db.UpdateItem(int64(id), name, description, quantity)
+	item, err := db.UpdateItem(int64(id), name, description, quantity, price)
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(ErrorResponse{
 			Error:   "update_failed",

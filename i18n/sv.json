@@ -36,6 +36,9 @@
     "note": "Notis...",
     "note_optional": "Notis (valfri)...",
     "quantity": "Antal (t.ex. 2)",
+    "price": "Pris",
+    "price_hint": "Pris per styck, t.ex. 2,49",
+    "price_total": "Totalt",
     "name": "Namn...",
     "new_product": "Ny vara",
     "select_section": "Välj avdelning...",
@@ -109,7 +112,9 @@
     "update_available": "Ny version tillgänglig",
     "delete_completed_count": "Borttagna köpta: {{count}}",
     "checkbox_only": "Bocka av bara med cirkeln",
-    "checkbox_only_desc": "Ett tryck på varans namn bockar inte längre av den"
+    "checkbox_only_desc": "Ett tryck på varans namn bockar inte längre av den",
+    "show_prices": "Visa priser",
+    "show_prices_desc": "Pris per vara och summor för listan"
   },
   "login": {
     "title": "Logga in - Koffan",

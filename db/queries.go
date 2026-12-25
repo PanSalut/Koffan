@@ -20,6 +20,14 @@ type Section struct {
 	Items     []Item    `json:"items"`
 }
 
+// MaxItemPrice is the highest price per piece (999,999.99), in hundredths.
+const MaxItemPrice = 99999999
+
+// ValidItemPrice reports whether price can be stored; 0 means no price.
+func ValidItemPrice(price int) bool {
+	return price >= 0 && price <= MaxItemPrice
+}
+
 // Item represents a shopping list item
 type Item struct {
 	ID          int64     `json:"id"`
@@ -29,6 +37,7 @@ type Item struct {
 	Completed   bool      `json:"completed"`
 	Uncertain   bool      `json:"uncertain"`
 	Quantity    int       `json:"quantity"`
+	Price       int       `json:"price"` // per piece, in hundredths of the currency unit; 0 means no price
 	SortOrder   int       `json:"sort_order"`
 	CreatedAt   time.Time `json:"created_at"`
 	UpdatedAt   int64     `json:"updated_at"`
@@ -50,6 +59,7 @@ type List struct {
 	SortOrder     int       `json:"sort_order"`
 	IsActive      bool      `json:"is_active"`
 	ShowCompleted bool      `json:"show_completed"`
+	ShowPrices    bool      `json:"show_prices"`
 	CreatedAt     time.Time `json:"created_at"`
 	UpdatedAt     int64     `json:"updated_at"`
 	Stats         Stats     `json:"stats,omitempty"`
@@ -82,7 +92,7 @@ type TemplateItem struct {
 // listSelectWithStats is a shared SELECT that joins lists with aggregated item stats in a single query.
 const listSelectWithStats = `
 	SELECT l.id, l.name, COALESCE(l.icon, '🛒'), l.sort_order, l.is_active,
-	       COALESCE(l.show_completed, TRUE), l.created_at, COALESCE(l.updated_at, 0),
+	       COALESCE(l.show_completed, TRUE), COALESCE(l.show_prices, FALSE), l.created_at, COALESCE(l.updated_at, 0),
 	       COALESCE(COUNT(i.id), 0) AS total_items,
 	       COALESCE(SUM(CASE WHEN i.completed = TRUE THEN 1 ELSE 0 END), 0) AS completed_items
 	FROM lists l
@@ -96,7 +106,7 @@ func scanListWithStats(scanner interface {
 }) (List, error) {
 	var l List
 	var total, completed int
-	if err := scanner.Scan(&l.ID, &l.Name, &l.Icon, &l.SortOrder, &l.IsActive, &l.ShowCompleted, &l.CreatedAt, &l.UpdatedAt, &total, &completed); err != nil {
+	if err := scanner.Scan(&l.ID, &l.Name, &l.Icon, &l.SortOrder, &l.IsActive, &l.ShowCompleted, &l.ShowPrices, &l.CreatedAt, &l.UpdatedAt, &total, &completed); err != nil {
 		return l, err
 	}
 	l.Stats.TotalItems = total
@@ -227,6 +237,15 @@ func ToggleListShowCompleted(id int64) (*List, error) {
 // SetListShowCompleted explicitly sets the show_completed flag on a list
 func SetListShowCompleted(id int64, value bool) (*List, error) {
 	_, err := DB.Exec(`UPDATE lists SET show_completed = ?, updated_at = strftime('%s', 'now') WHERE id = ?`, value, id)
+	if err != nil {
+		return nil, err
+	}
+	return GetListByID(id)
+}
+
+// SetListShowPrices sets whether a list shows item prices and totals
+func SetListShowPrices(id int64, value bool) (*List, error) {
+	_, err := DB.Exec(`UPDATE lists SET show_prices = ?, updated_at = strftime('%s', 'now') WHERE id = ?`, value, id)
 	if err != nil {
 		return nil, err
 	}
@@ -592,11 +611,11 @@ func MoveSectionDown(id int64) error {
 func FindItemByNameInSection(sectionID int64, name string) (*Item, error) {
 	var i Item
 	err := DB.QueryRow(`
-		SELECT id, section_id, name, description, completed, uncertain, COALESCE(quantity, 0), sort_order, created_at, COALESCE(updated_at, 0)
+		SELECT id, section_id, name, description, completed, uncertain, COALESCE(quantity, 0), COALESCE(price, 0), sort_order, created_at, COALESCE(updated_at, 0)
 		FROM items
 		WHERE section_id = ? AND LOWER(name) = LOWER(?)
 		LIMIT 1
-	`, sectionID, name).Scan(&i.ID, &i.SectionID, &i.Name, &i.Description, &i.Completed, &i.Uncertain, &i.Quantity, &i.SortOrder, &i.CreatedAt, &i.UpdatedAt)
+	`, sectionID, name).Scan(&i.ID, &i.SectionID, &i.Name, &i.Description, &i.Completed, &i.Uncertain, &i.Quantity, &i.Price, &i.SortOrder, &i.CreatedAt, &i.UpdatedAt)
 	if err != nil {
 		if err == sql.ErrNoRows {
 			return nil, nil
@@ -606,12 +625,12 @@ func FindItemByNameInSection(sectionID int64, name string) (*Item, error) {
 	return &i, nil
 }
 
-// ReactivateItem unchecks a completed item and optionally updates description/quantity
-func ReactivateItem(id int64, description string, quantity int) (*Item, error) {
+// ReactivateItem unchecks a completed item and optionally updates description/quantity/price
+func ReactivateItem(id int64, description string, quantity, price int) (*Item, error) {
 	_, err := DB.Exec(`
-		UPDATE items SET completed = FALSE, description = ?, quantity = ?, updated_at = strftime('%s', 'now')
+		UPDATE items SET completed = FALSE, description = ?, quantity = ?, price = ?, updated_at = strftime('%s', 'now')
 		WHERE id = ?
-	`, description, quantity, id)
+	`, description, quantity, price, id)
 	if err != nil {
 		return nil, err
 	}
@@ -634,19 +653,19 @@ func getItemsBySectionWithMode(sectionID int64, sortMode string) ([]Item, error)
 	switch sortMode {
 	case "alphabetical":
 		query = `
-		SELECT id, section_id, name, description, completed, uncertain, COALESCE(quantity, 0), sort_order, created_at, COALESCE(updated_at, 0)
+		SELECT id, section_id, name, description, completed, uncertain, COALESCE(quantity, 0), COALESCE(price, 0), sort_order, created_at, COALESCE(updated_at, 0)
 		FROM items
 		WHERE section_id = ?
 		ORDER BY completed ASC, name COLLATE NOCASE ASC, id ASC`
 	case "alphabetical_desc":
 		query = `
-		SELECT id, section_id, name, description, completed, uncertain, COALESCE(quantity, 0), sort_order, created_at, COALESCE(updated_at, 0)
+		SELECT id, section_id, name, description, completed, uncertain, COALESCE(quantity, 0), COALESCE(price, 0), sort_order, created_at, COALESCE(updated_at, 0)
 		FROM items
 		WHERE section_id = ?
 		ORDER BY completed ASC, name COLLATE NOCASE DESC, id ASC`
 	default:
 		query = `
-		SELECT id, section_id, name, description, completed, uncertain, COALESCE(quantity, 0), sort_order, created_at, COALESCE(updated_at, 0)
+		SELECT id, section_id, name, description, completed, uncertain, COALESCE(quantity, 0), COALESCE(price, 0), sort_order, created_at, COALESCE(updated_at, 0)
 		FROM items
 		WHERE section_id = ?
 		ORDER BY completed ASC, sort_order ASC, id ASC`
@@ -661,7 +680,7 @@ func getItemsBySectionWithMode(sectionID int64, sortMode string) ([]Item, error)
 	var items []Item
 	for rows.Next() {
 		var i Item
-		err := rows.Scan(&i.ID, &i.SectionID, &i.Name, &i.Description, &i.Completed, &i.Uncertain, &i.Quantity, &i.SortOrder, &i.CreatedAt, &i.UpdatedAt)
+		err := rows.Scan(&i.ID, &i.SectionID, &i.Name, &i.Description, &i.Completed, &i.Uncertain, &i.Quantity, &i.Price, &i.SortOrder, &i.CreatedAt, &i.UpdatedAt)
 		if err != nil {
 			return nil, err
 		}
@@ -677,7 +696,7 @@ func CheckAllItems(sectionID int64) ([]Item, error) {
 		UPDATE items SET completed = TRUE, updated_at = strftime('%s', 'now')
 		WHERE section_id = ? AND completed = FALSE
 		RETURNING id, section_id, name, description, completed, uncertain,
-		          COALESCE(quantity, 0), sort_order, created_at, COALESCE(updated_at, 0)
+		          COALESCE(quantity, 0), COALESCE(price, 0), sort_order, created_at, COALESCE(updated_at, 0)
 	`, sectionID)
 	if err != nil {
 		return nil, err
@@ -692,7 +711,7 @@ func UncheckAllItems(sectionID int64) ([]Item, error) {
 		UPDATE items SET completed = FALSE, updated_at = strftime('%s', 'now')
 		WHERE section_id = ? AND completed = TRUE
 		RETURNING id, section_id, name, description, completed, uncertain,
-		          COALESCE(quantity, 0), sort_order, created_at, COALESCE(updated_at, 0)
+		          COALESCE(quantity, 0), COALESCE(price, 0), sort_order, created_at, COALESCE(updated_at, 0)
 	`, sectionID)
 	if err != nil {
 		return nil, err
@@ -713,7 +732,7 @@ func scanItemRows(rows *sql.Rows) ([]Item, error) {
 			&item.Description,
 			&item.Completed,
 			&item.Uncertain,
-			&item.Quantity,
+			&item.Quantity, &item.Price,
 			&item.SortOrder,
 			&item.CreatedAt,
 			&item.UpdatedAt,
@@ -728,23 +747,23 @@ func scanItemRows(rows *sql.Rows) ([]Item, error) {
 func GetItemByID(id int64) (*Item, error) {
 	var i Item
 	err := DB.QueryRow(`
-		SELECT id, section_id, name, description, completed, uncertain, COALESCE(quantity, 0), sort_order, created_at, COALESCE(updated_at, 0)
+		SELECT id, section_id, name, description, completed, uncertain, COALESCE(quantity, 0), COALESCE(price, 0), sort_order, created_at, COALESCE(updated_at, 0)
 		FROM items WHERE id = ?
-	`, id).Scan(&i.ID, &i.SectionID, &i.Name, &i.Description, &i.Completed, &i.Uncertain, &i.Quantity, &i.SortOrder, &i.CreatedAt, &i.UpdatedAt)
+	`, id).Scan(&i.ID, &i.SectionID, &i.Name, &i.Description, &i.Completed, &i.Uncertain, &i.Quantity, &i.Price, &i.SortOrder, &i.CreatedAt, &i.UpdatedAt)
 	if err != nil {
 		return nil, err
 	}
 	return &i, nil
 }
 
-func CreateItem(sectionID int64, name, description string, quantity int) (*Item, error) {
+func CreateItem(sectionID int64, name, description string, quantity, price int) (*Item, error) {
 	// Get max sort_order for this section
 	var maxOrder int
 	DB.QueryRow("SELECT COALESCE(MAX(sort_order), -1) FROM items WHERE section_id = ?", sectionID).Scan(&maxOrder)
 
 	result, err := DB.Exec(`
-		INSERT INTO items (section_id, name, description, quantity, sort_order) VALUES (?, ?, ?, ?, ?)
-	`, sectionID, name, description, quantity, maxOrder+1)
+		INSERT INTO items (section_id, name, description, quantity, price, sort_order) VALUES (?, ?, ?, ?, ?, ?)
+	`, sectionID, name, description, quantity, price, maxOrder+1)
 	if err != nil {
 		return nil, err
 	}
@@ -753,10 +772,10 @@ func CreateItem(sectionID int64, name, description string, quantity int) (*Item,
 	return GetItemByID(id)
 }
 
-func UpdateItem(id int64, name, description string, quantity int) (*Item, error) {
+func UpdateItem(id int64, name, description string, quantity, price int) (*Item, error) {
 	_, err := DB.Exec(`
-		UPDATE items SET name = ?, description = ?, quantity = ?, updated_at = strftime('%s', 'now') WHERE id = ?
-	`, name, description, quantity, id)
+		UPDATE items SET name = ?, description = ?, quantity = ?, price = ?, updated_at = strftime('%s', 'now') WHERE id = ?
+	`, name, description, quantity, price, id)
 	if err != nil {
 		return nil, err
 	}
@@ -803,7 +822,7 @@ func DeleteCompletedItems(workspaceID int64) ([]Item, error) {
 			WHERE l.is_active = TRUE AND l.workspace_id = ?
 		)
 		RETURNING id, section_id, name, description, completed, uncertain,
-		          COALESCE(quantity, 0), sort_order, created_at, COALESCE(updated_at, 0)
+		          COALESCE(quantity, 0), COALESCE(price, 0), sort_order, created_at, COALESCE(updated_at, 0)
 	`, workspaceID)
 	if err != nil {
 		return nil, err
@@ -827,9 +846,9 @@ func SetItemCompleted(id int64, completed bool) (*Item, bool, error) {
 		UPDATE items SET completed = ?, updated_at = strftime('%s', 'now')
 		WHERE id = ? AND completed != ?
 		RETURNING id, section_id, name, description, completed, uncertain,
-		          COALESCE(quantity, 0), sort_order, created_at, COALESCE(updated_at, 0)
+		          COALESCE(quantity, 0), COALESCE(price, 0), sort_order, created_at, COALESCE(updated_at, 0)
 	`, completed, id, completed).Scan(&item.ID, &item.SectionID, &item.Name,
-		&item.Description, &item.Completed, &item.Uncertain, &item.Quantity,
+		&item.Description, &item.Completed, &item.Uncertain, &item.Quantity, &item.Price,
 		&item.SortOrder, &item.CreatedAt, &item.UpdatedAt)
 	if err == sql.ErrNoRows {
 		current, readErr := GetItemByID(id)
@@ -1938,10 +1957,10 @@ func CreateSectionForListTx(tx *sql.Tx, listID int64, name string, sortOrder int
 }
 
 // CreateItemTx creates an item within a transaction
-func CreateItemTx(tx *sql.Tx, sectionID int64, name, description string, quantity, sortOrder int) (*Item, error) {
+func CreateItemTx(tx *sql.Tx, sectionID int64, name, description string, quantity, price, sortOrder int) (*Item, error) {
 	result, err := tx.Exec(`
-		INSERT INTO items (section_id, name, description, quantity, sort_order) VALUES (?, ?, ?, ?, ?)
-	`, sectionID, name, description, quantity, sortOrder)
+		INSERT INTO items (section_id, name, description, quantity, price, sort_order) VALUES (?, ?, ?, ?, ?, ?)
+	`, sectionID, name, description, quantity, price, sortOrder)
 	if err != nil {
 		return nil, err
 	}
@@ -1950,9 +1969,9 @@ func CreateItemTx(tx *sql.Tx, sectionID int64, name, description string, quantit
 
 	var i Item
 	err = tx.QueryRow(`
-		SELECT id, section_id, name, description, completed, uncertain, COALESCE(quantity, 0), sort_order, created_at, COALESCE(updated_at, 0)
+		SELECT id, section_id, name, description, completed, uncertain, COALESCE(quantity, 0), COALESCE(price, 0), sort_order, created_at, COALESCE(updated_at, 0)
 		FROM items WHERE id = ?
-	`, id).Scan(&i.ID, &i.SectionID, &i.Name, &i.Description, &i.Completed, &i.Uncertain, &i.Quantity, &i.SortOrder, &i.CreatedAt, &i.UpdatedAt)
+	`, id).Scan(&i.ID, &i.SectionID, &i.Name, &i.Description, &i.Completed, &i.Uncertain, &i.Quantity, &i.Price, &i.SortOrder, &i.CreatedAt, &i.UpdatedAt)
 	if err != nil {
 		return nil, err
 	}

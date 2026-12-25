@@ -33,7 +33,7 @@ func TestItemCompletionRetriesPreserveDesiredState(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	item, err := db.CreateItem(section.ID, "Milk", "", 1)
+	item, err := db.CreateItem(section.ID, "Milk", "", 1, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,7 +86,7 @@ func TestCreateItemReactivationQuantity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	item, err := db.CreateItem(section.ID, "Milk", "", 5)
+	item, err := db.CreateItem(section.ID, "Milk", "", 5, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -142,7 +142,7 @@ func TestSetItemCompletedNoOpDoesNotChangeVersion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	item, err := db.CreateItem(section.ID, "Milk", "", 1)
+	item, err := db.CreateItem(section.ID, "Milk", "", 1, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

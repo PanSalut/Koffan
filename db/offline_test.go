@@ -54,7 +54,7 @@ func TestOfflineAtomicCRUDAndLostAcknowledgement(t *testing.T) {
 		offlineOperation("item", "update", -1, map[string]interface{}{"name": "Oat milk", "description": "Unsweetened", "quantity": 2, "completed": true, "uncertain": true, "sort_order": 3}),
 		offlineOperation("item", "update", -1, map[string]interface{}{"section_id": -2}),
 		offlineOperation("section", "update", -2, map[string]interface{}{"name": "Vegan", "sort_mode": "alphabetical_desc", "sort_order": 2}),
-		offlineOperation("list", "update", -2, map[string]interface{}{"name": "Weekend", "icon": "🥛", "show_completed": false, "sort_order": 2}),
+		offlineOperation("list", "update", -2, map[string]interface{}{"name": "Weekend", "icon": "🥛", "show_completed": false, "show_prices": true, "sort_order": 2}),
 		offlineOperation("list", "delete", -1, nil),
 	)
 	request := OfflineSyncRequest{ClientID: uuid.NewString(), Operations: operations}
@@ -69,7 +69,7 @@ func TestOfflineAtomicCRUDAndLostAcknowledgement(t *testing.T) {
 	if len(snapshot.Lists) != 1 || len(snapshot.Sections) != 1 || len(snapshot.Items) != 1 {
 		t.Fatalf("cascade or move failed: %#v", snapshot)
 	}
-	if list := snapshot.Lists[0]; list.Name != "Weekend" || list.Icon != "🥛" || list.ShowCompleted || list.SortOrder != 2 || list.Stats.TotalItems != 1 || list.Stats.CompletedItems != 1 {
+	if list := snapshot.Lists[0]; list.Name != "Weekend" || list.Icon != "🥛" || list.ShowCompleted || !list.ShowPrices || list.SortOrder != 2 || list.Stats.TotalItems != 1 || list.Stats.CompletedItems != 1 {
 		t.Fatalf("list = %#v", list)
 	}
 	if section := snapshot.Sections[0]; section.Name != "Vegan" || section.SortMode != "alphabetical_desc" || section.SortOrder != 2 || section.ListID != snapshot.Lists[0].ID {
@@ -246,6 +246,9 @@ func TestOfflineValidationRejectsInvalidFieldsAndReferences(t *testing.T) {
 		{"string boolean", "item", "completed", "true", false},
 		{"null boolean", "item", "completed", nil, false},
 		{"null quantity", "item", "quantity", nil, false},
+		{"negative price", "item", "price", -1, false},
+		{"fractional price", "item", "price", 2.49, false},
+		{"too high price", "item", "price", MaxItemPrice + 1, false},
 		{"null description", "item", "description", nil, false},
 		{"zero parent", "section", "list_id", 0, false},
 		{"deleted destination list", "section", "list_id", 999999, true},
@@ -466,7 +469,7 @@ func TestOfflineSnapshotExcludesReservedHistoryContainersAndCounters(t *testing.
 		t.Fatal(err)
 	}
 	for _, sectionID := range []int64{listSection.ID, historySection.ID} {
-		item, err := CreateItem(sectionID, "Hidden history", "", 1)
+		item, err := CreateItem(sectionID, "Hidden history", "", 1, 0)
 		if err != nil {
 			t.Fatal(err)
 		}

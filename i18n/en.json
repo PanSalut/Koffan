@@ -37,6 +37,9 @@
     "note_optional": "Note (optional)...",
     "name": "Name...",
     "quantity": "Quantity (e.g. 2)",
+    "price": "Price",
+    "price_hint": "Price per piece, e.g. 2.49",
+    "price_total": "Total",
     "new_product": "New product",
     "select_section": "Select section...",
     "section": "Section...",
@@ -109,7 +112,9 @@
     "update_available": "New version available",
     "delete_completed_count": "Deleted bought: {{count}}",
     "checkbox_only": "Check items with the circle only",
-    "checkbox_only_desc": "Tapping a product's name no longer marks it as bought"
+    "checkbox_only_desc": "Tapping a product's name no longer marks it as bought",
+    "show_prices": "Show prices",
+    "show_prices_desc": "A price for each product and totals for the list"
   },
   "login": {
     "title": "Login - Koffan",

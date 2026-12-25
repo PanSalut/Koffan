@@ -58,6 +58,7 @@ type BatchItemInput struct {
 	Name        string `json:"name"`
 	Description string `json:"description,omitempty"`
 	Quantity    int    `json:"quantity,omitempty"`
+	Price       int    `json:"price,omitempty"` // hundredths of the currency unit
 }
 
 // BatchCreateResponse represents the response from batch creation
@@ -78,6 +79,7 @@ type UpdateListRequest struct {
 	Name          string `json:"name,omitempty"`
 	Icon          string `json:"icon,omitempty"`
 	ShowCompleted *bool  `json:"show_completed,omitempty"`
+	ShowPrices    *bool  `json:"show_prices,omitempty"`
 }
 
 // CreateSectionRequest for creating a new section
@@ -102,6 +104,7 @@ type CreateItemRequest struct {
 	Name        string `json:"name"`
 	Description string `json:"description,omitempty"`
 	Quantity    int    `json:"quantity,omitempty"`
+	Price       int    `json:"price,omitempty"` // hundredths of the currency unit
 }
 
 // UpdateItemRequest for updating an item
@@ -109,6 +112,7 @@ type UpdateItemRequest struct {
 	Name        string `json:"name,omitempty"`
 	Description string `json:"description,omitempty"`
 	Quantity    *int   `json:"quantity,omitempty"`
+	Price       *int   `json:"price,omitempty"` // hundredths of the currency unit; 0 removes the price
 	Completed   *bool  `json:"completed,omitempty"`
 	Uncertain   *bool  `json:"uncertain,omitempty"`
 }

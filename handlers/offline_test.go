@@ -110,7 +110,7 @@ func TestOfflineSnapshotHTTPIncludesEveryListRegardlessOfActiveList(t *testing.T
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := db.CreateItem(section.ID, name+" item", "", 1); err != nil {
+		if _, err := db.CreateItem(section.ID, name+" item", "", 1, 0); err != nil {
 			t.Fatal(err)
 		}
 		if err := db.SetActiveList(list.ID); err != nil {

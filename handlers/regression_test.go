@@ -111,11 +111,11 @@ func TestBulkItemMutationsReturnOnlyExactChangedRows(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create section: %v", err)
 	}
-	first, err := db.CreateItem(section.ID, "Milk", "", 1)
+	first, err := db.CreateItem(section.ID, "Milk", "", 1, 0)
 	if err != nil {
 		t.Fatalf("create first item: %v", err)
 	}
-	second, err := db.CreateItem(section.ID, "Bread", "", 1)
+	second, err := db.CreateItem(section.ID, "Bread", "", 1, 0)
 	if err != nil {
 		t.Fatalf("create second item: %v", err)
 	}

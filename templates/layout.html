@@ -131,6 +131,7 @@
         window.pageLang = {{.PageLang | toJSON}};
         window.locales = {{.Locales | toJSON}};
         window.defaultLang = {{.DefaultLang | toJSON}};
+        window.currency = {{.Currency | toJSON}};
 
         // Language: localStorage > page language (lang cookie or server default)
         (function() {
@@ -251,7 +252,8 @@
         .shopping-item[data-completed="true"] .item-completed-delete { display: block; }
         .shopping-item[data-completed="true"] .item-content { margin-left: 0; }
         .shopping-item[data-completed="true"] .item-name,
-        .shopping-item[data-completed="true"] .item-quantity {
+        .shopping-item[data-completed="true"] .item-quantity,
+        .shopping-item[data-completed="true"] .item-price {
             color: #a8a29e;
             text-decoration-line: line-through;
         }
@@ -262,6 +264,7 @@
         }
         .dark .shopping-item[data-completed="true"] .item-name,
         .dark .shopping-item[data-completed="true"] .item-quantity,
+        .dark .shopping-item[data-completed="true"] .item-price,
         .dark .shopping-item[data-completed="true"] .item-description { color: #78716c; }
         :root {
             --app-viewport-height: 100vh;
@@ -597,6 +600,7 @@
     <script>window.offlineBootstrap = {{.OfflineSnapshot | toJSON}};</script>
     <script src="{{asset "app.js"}}"></script>
     <script src="{{asset "offline-crud.js"}}"></script>
+    <script src="{{asset "price.js"}}"></script>
     <script src="{{asset "offline-view.js"}}"></script>
     <script src="{{asset "offline-app.js"}}"></script>
     <script>

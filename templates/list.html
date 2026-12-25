@@ -1,5 +1,5 @@
 {{define "list"}}
-<div x-data="shoppingList()" x-init="init()" x-show="_crudReady || _crudShown" x-cloak @refresh-list.window="refreshList()" @beforeprint.window="preparePrint()" class="min-h-screen pb-28 md:pb-8 bg-stone-50 dark:bg-stone-900 transition-colors" data-list-id="{{.List.ID}}" data-show-completed="{{.ShowCompleted}}">
+<div x-data="shoppingList()" :class="showPrices && 'show-prices'" x-init="init()" x-show="_crudReady || _crudShown" x-cloak @refresh-list.window="refreshList()" @beforeprint.window="preparePrint()" class="min-h-screen pb-28 md:pb-8 bg-stone-50 dark:bg-stone-900 transition-colors" data-list-id="{{.List.ID}}" data-show-completed="{{.ShowCompleted}}">
     <div x-show="crudError" x-cloak role="alert" class="mx-auto max-w-4xl p-3 text-sm bg-amber-50 dark:bg-amber-950 text-amber-900 dark:text-amber-100">
         <span x-text="crudError"></span>
         <button @click="crudRetry()" class="underline ml-2" x-text="t('offline.retry')"></button>
@@ -194,7 +194,7 @@
                     class="flex items-center gap-3"
                 >
                     <select name="section_id" x-ref="desktopSectionSelect" required
-                        class="w-40 border border-stone-200 dark:border-stone-600 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-pink-400 focus:border-transparent bg-stone-50 dark:bg-stone-700 text-stone-700 dark:text-stone-200">
+                        class="add-item-section w-40 border border-stone-200 dark:border-stone-600 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-pink-400 focus:border-transparent bg-stone-50 dark:bg-stone-700 text-stone-700 dark:text-stone-200">
                         {{range $index, $section := .Sections}}
                         <option value="{{$section.ID}}" {{if eq $index 0}}selected{{end}}>{{$section.Name}}</option>
                         {{end}}
@@ -225,7 +225,10 @@
                         </div>
                     </div>
                     <input type="text" name="description" :placeholder="t('items.note')" maxlength="500"
-                        class="w-48 border border-stone-200 dark:border-stone-600 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-pink-400 focus:border-transparent placeholder:text-stone-400 dark:placeholder:text-stone-500 bg-white dark:bg-stone-700 text-stone-800 dark:text-stone-100">
+                        class="add-item-note w-48 border border-stone-200 dark:border-stone-600 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-pink-400 focus:border-transparent placeholder:text-stone-400 dark:placeholder:text-stone-500 bg-white dark:bg-stone-700 text-stone-800 dark:text-stone-100">
+                    <input type="text" inputmode="decimal" name="price" autocomplete="off" maxlength="12" :pattern="Price.pattern" :placeholder="t('items.price')" :title="t('items.price_hint')" :aria-label="t('items.price')"
+                        data-price-field
+                        class="w-20 border border-stone-200 dark:border-stone-600 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-pink-400 bg-white dark:bg-stone-700 text-stone-800 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500">
                     <div class="flex items-center gap-1.5">
                         <button type="button"
                             @click="addItemQuantity = Math.max(0, addItemQuantity - 1)"
@@ -286,6 +289,14 @@
             <!-- Empty states (also cloned by checkEmptyStates from the templates below) -->
             {{if and .Sections (eq .Stats.TotalItems 0)}}{{template "partials/empty_no_products"}}{{end}}
             {{if not .Sections}}{{template "partials/empty_no_sections"}}{{end}}
+        </div>
+
+        <!-- Price totals, only when something on the list has a price -->
+        <div x-show="priceTotals.total > 0" x-cloak data-price-totals
+             class="flex flex-wrap items-center justify-end gap-x-4 gap-y-1 px-4 py-3 text-sm tabular-nums text-stone-500 dark:text-stone-400 bg-white dark:bg-stone-800 rounded-xl border border-stone-200 dark:border-stone-700">
+            <span x-text="t('print.to_buy', { count: Price.format(priceTotals.toBuy) })"></span>
+            <span x-text="t('list.bought') + ': ' + Price.format(priceTotals.bought)"></span>
+            <span class="font-semibold text-stone-800 dark:text-stone-100" x-text="t('items.price_total') + ': ' + Price.format(priceTotals.total)"></span>
         </div>
     </div>
 
@@ -413,6 +424,8 @@
                     </button>
                     <input type="hidden" name="quantity" :value="addItemQuantity">
                 </div>
+                <input type="text" inputmode="decimal" name="price" autocomplete="off" maxlength="12" :pattern="Price.pattern" :placeholder="t('items.price')" :title="t('items.price_hint')" :aria-label="t('items.price')" data-price-field
+                    class="w-full border border-stone-200 dark:border-stone-600 rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-pink-400 bg-white dark:bg-stone-700 text-stone-800 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500">
                 <label class="flex items-center justify-between py-2 cursor-pointer select-none">
                     <span class="text-sm text-stone-600 dark:text-stone-300" x-text="t('items.add_more')"></span>
                     <div class="relative">
@@ -623,6 +636,8 @@
                         +
                     </button>
                 </div>
+                <input type="text" inputmode="decimal" x-model="editItemPrice" autocomplete="off" maxlength="12" :pattern="Price.pattern" :placeholder="t('items.price')" :title="t('items.price_hint')" :aria-label="t('items.price')" data-price-field
+                    class="w-full border border-stone-200 dark:border-stone-600 rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-pink-400 bg-white dark:bg-stone-700 text-stone-800 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500">
                 <div class="flex gap-3 pt-2">
                     <button type="button" @click="editingItem = null"
                         class="flex-1 border border-stone-200 dark:border-stone-600 text-stone-600 dark:text-stone-300 py-3 rounded-lg text-sm font-medium hover:bg-stone-50 dark:hover:bg-stone-700 transition-colors"
@@ -883,6 +898,21 @@
                  x-transition:enter="transition ease-out duration-150"
                  x-transition:enter-start="opacity-0"
                  x-transition:enter-end="opacity-100">
+                <!-- Item prices and totals, saved with the list -->
+                <div class="mb-6">
+                    <button type="button" role="switch" :aria-checked="showPrices" data-setting="show-prices"
+                        @click="toggleShowPrices()"
+                        class="w-full flex items-center gap-3 p-3 bg-stone-50 dark:bg-stone-700 rounded-xl text-left hover:bg-stone-100 dark:hover:bg-stone-600 transition-colors">
+                        <div class="flex-1 min-w-0">
+                            <p class="text-sm font-medium text-stone-700 dark:text-stone-200" x-text="t('settings.show_prices')"></p>
+                            <p class="text-xs text-stone-400 dark:text-stone-500" x-text="t('settings.show_prices_desc')"></p>
+                        </div>
+                        <span class="relative inline-flex h-6 w-11 flex-shrink-0 rounded-full transition-colors" :class="showPrices ? 'bg-pink-400' : 'bg-stone-300 dark:bg-stone-500'">
+                            <span class="absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform" :class="showPrices && 'translate-x-5'"></span>
+                        </span>
+                    </button>
+                </div>
+
                 <!-- History section mapping mode -->
                 <div class="mb-6">
                     <label class="block text-sm font-medium text-stone-600 dark:text-stone-400 mb-3" x-text="t('settings.history_section_mode')"></label>

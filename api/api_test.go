@@ -41,7 +41,7 @@ func newAPIWorkspace(t *testing.T, name string) apiWorkspace {
 	if err != nil {
 		t.Fatal(err)
 	}
-	item, err := db.CreateItem(section.ID, name+" milk", "", 1)
+	item, err := db.CreateItem(section.ID, name+" milk", "", 1, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -271,5 +271,52 @@ func TestCreateItemReactivationQuantity(t *testing.T) {
 				t.Fatalf("reactivated item = %#v, want active with quantity %d", response.Item, test.want)
 			}
 		})
+	}
+}
+
+func TestItemPrice(t *testing.T) {
+	t.Setenv("DB_PATH", filepath.Join(t.TempDir(), "api.db"))
+	db.Init()
+	t.Cleanup(db.Close)
+	workspace := newAPIWorkspace(t, "own")
+	t.Setenv("API_TOKEN", "secret-token")
+	t.Setenv("MULTI_USER", "true")
+	t.Setenv("API_WORKSPACE_ID", id(workspace.id))
+	app := fiber.New()
+	Register(app)
+	path := "/api/v1/items/" + id(workspace.item.ID)
+
+	for _, test := range []struct {
+		name    string
+		payload map[string]interface{}
+		status  int
+		want    int
+	}{
+		{"set", map[string]interface{}{"price": 249}, http.StatusOK, 249},
+		{"omitted keeps it", map[string]interface{}{"quantity": 3}, http.StatusOK, 249},
+		{"negative is refused", map[string]interface{}{"price": -1}, http.StatusBadRequest, 249},
+		{"too high is refused", map[string]interface{}{"price": db.MaxItemPrice + 1}, http.StatusBadRequest, 249},
+		{"zero removes it", map[string]interface{}{"price": 0}, http.StatusOK, 0},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			if status, body := apiCall(t, app, "PUT", path, test.payload); status != test.status {
+				t.Fatalf("PUT item: %d %s", status, body)
+			}
+			if item, err := db.GetItemByID(workspace.item.ID); err != nil || item.Price != test.want {
+				t.Fatalf("item = %#v, %v; want price %d", item, err, test.want)
+			}
+		})
+	}
+
+	batch := map[string]interface{}{"section_id": workspace.section.ID, "items": []map[string]interface{}{{"name": "Bread", "price": -1}}}
+	if status, body := apiCall(t, app, "POST", "/api/v1/batch", batch); status != http.StatusBadRequest {
+		t.Fatalf("batch with a negative price: %d %s", status, body)
+	}
+
+	for _, want := range []bool{true, false} {
+		status, body := apiCall(t, app, "PUT", "/api/v1/lists/"+id(workspace.list.ID), map[string]interface{}{"show_prices": want})
+		if list, err := db.GetListByID(workspace.list.ID); status != http.StatusOK || err != nil || list.ShowPrices != want {
+			t.Fatalf("show_prices = %v: %d %s, list = %#v, %v", want, status, body, list, err)
+		}
 	}
 }

@@ -36,6 +36,9 @@
     "note": "Poznámky...",
     "note_optional": "Poznámky (voliteľné)...",
     "quantity": "Množstvo (napr. 2)",
+    "price": "Cena",
+    "price_hint": "Cena za kus, napr. 2,49",
+    "price_total": "Spolu",
     "name": "Názov...",
     "new_product": "Nový produkt",
     "select_section": "Výber sekcie...",
@@ -109,7 +112,9 @@
     "update_available": "Dostupná nová verzia",
     "delete_completed_count": "Zmazané kúpené: {{count}}",
     "checkbox_only": "Označovať len krúžkom",
-    "checkbox_only_desc": "Ťuknutie na názov produktu ho neoznačí ako kúpený"
+    "checkbox_only_desc": "Ťuknutie na názov produktu ho neoznačí ako kúpený",
+    "show_prices": "Zobraziť ceny",
+    "show_prices_desc": "Cena každého produktu a súčty zoznamu"
   },
   "login": {
     "title": "Prihlásenie - Koffan",

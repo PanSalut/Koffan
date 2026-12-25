@@ -43,6 +43,9 @@
             {{if gt .Item.Quantity 0}}
             <span class="item-quantity px-1.5 py-0.5 text-xs font-medium bg-stone-100 dark:bg-stone-700 text-stone-600 dark:text-stone-300 rounded-full flex-shrink-0">{{.Item.Quantity}}x</span>
             {{end}}
+            {{if gt .Item.Price 0}}
+            <span class="item-price ml-auto pl-2 flex-shrink-0 text-sm tabular-nums text-stone-600 dark:text-stone-300" x-text="Price.format({{if gt .Item.Quantity 1}}{{mul .Item.Price .Item.Quantity}}{{else}}{{.Item.Price}}{{end}})"></span>
+            {{end}}
         </div>
         {{if .Item.Description}}
         <p class="item-description text-xs text-stone-400 dark:text-stone-500 line-clamp-2 break-words mt-0.5">{{.Item.Description}}</p>
@@ -68,11 +71,13 @@
             data-item-name="{{.Item.Name}}"
             data-item-description="{{.Item.Description}}"
             data-item-quantity="{{.Item.Quantity}}"
+            data-item-price="{{.Item.Price}}"
             @click="$data.editItem({
                 id: parseInt($el.dataset.itemId),
                 name: $el.dataset.itemName,
                 description: $el.dataset.itemDescription || '',
-                quantity: parseInt($el.dataset.itemQuantity) || 0
+                quantity: parseInt($el.dataset.itemQuantity) || 0,
+                price: parseInt($el.dataset.itemPrice) || 0
             })"
             class="p-1.5 rounded-md hover:bg-stone-100 dark:hover:bg-stone-700 text-stone-400 dark:text-stone-500 transition-colors"
             :title="t('common.edit')"
@@ -131,6 +136,7 @@
         data-item-name="{{.Item.Name}}"
         data-item-description="{{.Item.Description}}"
         data-item-quantity="{{.Item.Quantity}}"
+            data-item-price="{{.Item.Price}}"
         data-section-id="{{.Item.SectionID}}"
         data-uncertain="{{.Item.Uncertain}}"
         @click="$dispatch('open-mobile-action', {
@@ -138,6 +144,7 @@
             name: $el.dataset.itemName,
             description: $el.dataset.itemDescription,
             quantity: parseInt($el.dataset.itemQuantity) || 0,
+                price: parseInt($el.dataset.itemPrice) || 0,
             section_id: parseInt($el.dataset.sectionId),
             uncertain: $el.dataset.uncertain === 'true'
         })"

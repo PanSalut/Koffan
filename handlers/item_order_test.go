@@ -35,7 +35,7 @@ func TestCompletionOrderMatchesClientFixtures(t *testing.T) {
 	}
 	ids := map[int64]int{}
 	for _, fixture := range fixtures.Items {
-		item, err := db.CreateItem(section.ID, fixture.Name, "", 1)
+		item, err := db.CreateItem(section.ID, fixture.Name, "", 1, 0)
 		if err != nil {
 			t.Fatal(err)
 		}
