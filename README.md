@@ -58,6 +58,7 @@ I built the first version in **Next.js**, but it turned out to be very resource-
 - **New item position** - Choose in settings whether new products appear at the top or the bottom of a section
 - Mark products as purchased, with a short **Undo** after each tap (swipe it away when you don't need it), and an optional setting to mark them with the circle only
 - **Print** - A clean two-column sheet with what is left to buy, from the list header or Settings
+- **Prices (optional)** - A price per piece for each product, with totals of what is left to buy and already bought
 - Mark products as "uncertain" (can't find it in the store)
 - Real-time synchronization (WebSocket)
 - Responsive interface (mobile-first)
@@ -81,7 +82,7 @@ Open Koffan online and sign in once so the app and shopping data can be saved on
 
 You can create a new list with new sections and products entirely offline. Changes are saved on the device before the view updates and remain available after a page reload or reopening the app. When the connection returns, Koffan automatically sends pending changes and refreshes the list. Retrying a request after a lost response does not duplicate the same operation.
 
-Other shoppers see your offline changes after they reach the server. Changes to different products are combined. Reordering or moving a product is saved relative to its neighbours, so products another shopper added in the meantime keep their place. For overlapping edits, the last value accepted by the server for each updated field wins. Saving product details sends its name, note and quantity together.
+Other shoppers see your offline changes after they reach the server. Changes to different products are combined. Reordering or moving a product is saved relative to its neighbours, so products another shopper added in the meantime keep their place. For overlapping edits, the last value accepted by the server for each updated field wins. Saving product details sends its name, note, quantity and price together.
 
 If a change cannot be applied, for example because another shopper deleted the edited product, it stays pending and the app offers retry and discard controls. Discarding a failed change can also remove local changes that depend on it.
 
@@ -114,7 +115,7 @@ Lists written in Markdown (for example in Joplin or Obsidian) can be imported in
 
 ### Exporting to Markdown
 
-*Settings → Export Data → Download as Markdown* saves all lists of the workspace in this format (`/export/list/<id>?format=markdown` exports one list), so the file can be read anywhere and imported back. Unbought items are written as `- [ ]`, and characters that would be read as Markdown are escaped with a backslash. List icons, the "uncertain" mark, templates and item history are not included, and empty sections are not restored on import: use the JSON export for a full backup.
+*Settings → Export Data → Download as Markdown* saves all lists of the workspace in this format (`/export/list/<id>?format=markdown` exports one list), so the file can be read anywhere and imported back. Unbought items are written as `- [ ]`, and characters that would be read as Markdown are escaped with a backslash. List icons, prices, the "uncertain" mark, templates and item history are not included, and empty sections are not restored on import: use the JSON export for a full backup.
 
 ## Tech Stack
 
@@ -217,6 +218,7 @@ docker compose -f docker-compose.local.yaml up -d
 | `PORT` | `8080` (Docker) / `3000` (local) | Server port |
 | `HTTP_READ_BUFFER_SIZE` | `16384` | Max size in bytes for request headers (raise if you see HTTP 431 behind an SSO proxy) |
 | `DB_PATH` | `./shopping.db` | Database file path |
+| `CURRENCY` | *(none)* | Three-letter currency code for item prices, e.g. `EUR`; without it prices are shown as plain numbers |
 | `DEFAULT_LANG` | `en` | Default UI language ([supported codes](i18n/README.md#supported-languages)) |
 | `LOGIN_MAX_ATTEMPTS` | `5` | Max failed login attempts before lockout; set to `0` to disable login rate limiting |
 | `LOGIN_WINDOW_MINUTES` | `15` | Time window for counting attempts |

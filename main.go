@@ -39,6 +39,9 @@ func main() {
 	}
 
 	// Set default language from env var (if specified)
+	if currency := os.Getenv("CURRENCY"); currency != "" && !handlers.SetCurrency(currency) {
+		log.Printf("Ignoring CURRENCY=%q: it must be a three-letter code such as EUR", currency)
+	}
 	if lang := os.Getenv("DEFAULT_LANG"); lang != "" {
 		i18n.SetDefaultLang(lang)
 	}

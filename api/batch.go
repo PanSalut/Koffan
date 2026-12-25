@@ -71,6 +71,12 @@ func batchCreateNewList(c *fiber.Ctx, req BatchCreateRequest) error {
 					Message: "Item name is required",
 				})
 			}
+			if !db.ValidItemPrice(item.Price) {
+				return c.Status(fiber.StatusBadRequest).JSON(ErrorResponse{
+					Error:   "validation_error",
+					Message: priceRangeMessage,
+				})
+			}
 			if len(item.Name) > MaxItemNameLength {
 				return c.Status(fiber.StatusBadRequest).JSON(ErrorResponse{
 					Error:   "validation_error",
@@ -121,7 +127,7 @@ func batchCreateNewList(c *fiber.Ctx, req BatchCreateRequest) error {
 
 		var sectionItems []db.Item
 		for itemOrder, itemInput := range sectionInput.Items {
-			item, err := db.CreateItemTx(tx, section.ID, itemInput.Name, itemInput.Description, itemInput.Quantity, itemOrder)
+			item, err := db.CreateItemTx(tx, section.ID, itemInput.Name, itemInput.Description, itemInput.Quantity, itemInput.Price, itemOrder)
 			if err != nil {
 				return c.Status(fiber.StatusInternalServerError).JSON(ErrorResponse{
 					Error:   "create_failed",
@@ -201,6 +207,12 @@ func batchAddToList(c *fiber.Ctx, req BatchCreateRequest) error {
 					Message: "Item name is required",
 				})
 			}
+			if !db.ValidItemPrice(item.Price) {
+				return c.Status(fiber.StatusBadRequest).JSON(ErrorResponse{
+					Error:   "validation_error",
+					Message: priceRangeMessage,
+				})
+			}
 			if len(item.Name) > MaxItemNameLength {
 				return c.Status(fiber.StatusBadRequest).JSON(ErrorResponse{
 					Error:   "validation_error",
@@ -238,7 +250,7 @@ func batchAddToList(c *fiber.Ctx, req BatchCreateRequest) error {
 
 		var sectionItems []db.Item
 		for itemOrder, itemInput := range sectionInput.Items {
-			item, err := db.CreateItemTx(tx, section.ID, itemInput.Name, itemInput.Description, itemInput.Quantity, itemOrder)
+			item, err := db.CreateItemTx(tx, section.ID, itemInput.Name, itemInput.Description, itemInput.Quantity, itemInput.Price, itemOrder)
 			if err != nil {
 				return c.Status(fiber.StatusInternalServerError).JSON(ErrorResponse{
 					Error:   "create_failed",
@@ -300,6 +312,12 @@ func batchAddToSection(c *fiber.Ctx, req BatchCreateRequest) error {
 				Message: "Item name is required",
 			})
 		}
+		if !db.ValidItemPrice(item.Price) {
+			return c.Status(fiber.StatusBadRequest).JSON(ErrorResponse{
+				Error:   "validation_error",
+				Message: priceRangeMessage,
+			})
+		}
 		if len(item.Name) > MaxItemNameLength {
 			return c.Status(fiber.StatusBadRequest).JSON(ErrorResponse{
 				Error:   "validation_error",
@@ -325,7 +343,7 @@ func batchAddToSection(c *fiber.Ctx, req BatchCreateRequest) error {
 
 	// Create items
 	for i, itemInput := range req.Items {
-		item, err := db.CreateItemTx(tx, req.SectionID, itemInput.Name, itemInput.Description, itemInput.Quantity, baseItemOrder+i)
+		item, err := db.CreateItemTx(tx, req.SectionID, itemInput.Name, itemInput.Description, itemInput.Quantity, itemInput.Price, baseItemOrder+i)
 		if err != nil {
 			return c.Status(fiber.StatusInternalServerError).JSON(ErrorResponse{
 				Error:   "create_failed",

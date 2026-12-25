@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"shopping-list/db"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
@@ -48,6 +49,7 @@ type ExportItem struct {
 	Completed   bool   `json:"completed"`
 	Uncertain   bool   `json:"uncertain"`
 	Quantity    int    `json:"quantity"`
+	Price       int    `json:"price,omitempty"` // hundredths of the currency unit
 }
 
 // ExportTemplate represents a template
@@ -227,7 +229,7 @@ func exportAllAsCSV(c *fiber.Ctx, lists []db.List) error {
 	defer writer.Flush()
 
 	// Header
-	writer.Write([]string{"list_name", "list_icon", "section_name", "item_name", "item_description", "item_completed", "item_uncertain", "item_quantity"})
+	writer.Write([]string{"list_name", "list_icon", "section_name", "item_name", "item_description", "item_completed", "item_uncertain", "item_quantity", "item_price"})
 
 	for _, list := range lists {
 		sections, err := db.GetSectionsByList(list.ID)
@@ -248,6 +250,7 @@ func exportAllAsCSV(c *fiber.Ctx, lists []db.List) error {
 					strconv.FormatBool(item.Completed),
 					strconv.FormatBool(item.Uncertain),
 					strconv.Itoa(item.Quantity),
+					formatCSVPrice(item.Price),
 				})
 			}
 		}
@@ -257,6 +260,7 @@ func exportAllAsCSV(c *fiber.Ctx, lists []db.List) error {
 			writer.Write([]string{
 				list.Name,
 				list.Icon,
+				"",
 				"",
 				"",
 				"",
@@ -287,6 +291,7 @@ func exportAllAsCSV(c *fiber.Ctx, lists []db.List) error {
 					"",
 					"",
 					"",
+					"",
 				})
 			}
 		}
@@ -307,7 +312,7 @@ func exportListAsCSV(c *fiber.Ctx, list *db.List, sections []db.Section) error {
 	defer writer.Flush()
 
 	// Header
-	writer.Write([]string{"list_name", "list_icon", "section_name", "item_name", "item_description", "item_completed", "item_uncertain", "item_quantity"})
+	writer.Write([]string{"list_name", "list_icon", "section_name", "item_name", "item_description", "item_completed", "item_uncertain", "item_quantity", "item_price"})
 
 	for _, section := range sections {
 		for _, item := range section.Items {
@@ -320,11 +325,34 @@ func exportListAsCSV(c *fiber.Ctx, list *db.List, sections []db.Section) error {
 				strconv.FormatBool(item.Completed),
 				strconv.FormatBool(item.Uncertain),
 				strconv.Itoa(item.Quantity),
+				formatCSVPrice(item.Price),
 			})
 		}
 	}
 
 	return nil
+}
+
+// formatCSVPrice writes a price in hundredths as a decimal number, "" for none.
+func formatCSVPrice(price int) string {
+	if price <= 0 {
+		return ""
+	}
+	return fmt.Sprintf("%d.%02d", price/100, price%100)
+}
+
+// parseCSVPrice reads a decimal number with a point or comma into hundredths.
+// Anything else, including thousands separators, counts as no price.
+func parseCSVPrice(value string) int {
+	whole, fraction, _ := strings.Cut(strings.Replace(strings.TrimSpace(value), ",", ".", 1), ".")
+	if !isDigits(whole) || len(fraction) > 2 || (fraction != "" && !isDigits(fraction)) {
+		return 0
+	}
+	price, err := strconv.Atoi(whole + (fraction + "00")[:2])
+	if err != nil || !db.ValidItemPrice(price) {
+		return 0
+	}
+	return price
 }
 
 // sanitizeFilename removes or replaces characters that are not safe for filenames

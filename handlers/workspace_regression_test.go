@@ -28,7 +28,7 @@ func TestTemplateFromListStaysInWorkspace(t *testing.T) {
 	if err := db.SetActiveList(h.list.ID); err != nil {
 		t.Fatal(err)
 	}
-	completed, err := db.CreateItem(h.section.ID, "already bought", "", 1)
+	completed, err := db.CreateItem(h.section.ID, "already bought", "", 1, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

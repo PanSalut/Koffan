@@ -375,6 +375,7 @@
                 }
                 window.checkEmptyStates();
                 this.stats = stats;
+                this.priceTotals = window.Price.totals(items);
                 this._crudHasRendered = true;
                 this._crudShown = true;
                 this.$nextTick(() => {
@@ -448,36 +449,40 @@
             },
             async submitEditItem() {
                 if (!this.editingItem || !this.editItemName.trim()) return;
-                await this.crudMutate('item','update',this.editingItem.id,{name:this.editItemName.trim(),description:this.editItemDescription.trim(),quantity:Number(this.editItemQuantity)||0});
+                const price = window.Price.parse(this.editItemPrice);
+                if (price === null) return;
+                await this.crudMutate('item','update',this.editingItem.id,{name:this.editItemName.trim(),description:this.editItemDescription.trim(),quantity:Number(this.editItemQuantity)||0,price});
                 this.editingItem = null;
             },
-            async crudAddItem(sectionId,name,description='',quantity=0) {
+            async crudAddItem(sectionId,name,description='',quantity=0,priceText='') {
                 await this.initCRUD();
                 const state = this.crudState();
                 const existing = state.items.find(item => item.section_id === Number(sectionId) && item.name.replace(/[A-Z]/g, c => c.toLowerCase()) === name.replace(/[A-Z]/g, c => c.toLowerCase()));
                 const parsedQuantity = Number(quantity);
                 const normalizedQuantity = Number.isInteger(parsedQuantity) && parsedQuantity > 0 ? parsedQuantity : 0;
+                const price = window.Price.parse(priceText) || 0;
                 if (existing) {
                     if (existing.completed) {
-                        // Same rule as the server: a positive quantity replaces the old one, 0 or none keeps it.
+                        // Same rule as the server: a positive quantity or price replaces the old one, 0 or none keeps it.
                         const changes = { completed: false };
                         if (normalizedQuantity > 0) changes.quantity = normalizedQuantity;
+                        if (price > 0) changes.price = price;
                         await this.crudMutate('item', 'update', existing.id, changes);
                     }
                     return;
                 }
-                return this.crudMutate('item', 'create', undefined, { section_id: Number(sectionId), name, description, quantity: normalizedQuantity }, { prepend: window.getNewItemPlacement() === 'top' });
+                return this.crudMutate('item', 'create', undefined, { section_id: Number(sectionId), name, description, quantity: normalizedQuantity, price }, { prepend: window.getNewItemPlacement() === 'top' });
             },
             async submitAddItemForm(form) {
                 const values = Object.fromEntries(new FormData(form));
                 if (!values.name?.trim()) return;
-                await this.crudAddItem(values.section_id,values.name.trim(),values.description?.trim()||'',values.quantity);
+                await this.crudAddItem(values.section_id,values.name.trim(),values.description?.trim()||'',values.quantity,values.price);
                 this._resetDesktopAddForm(form);
             },
             async submitAddItemFormMobile(form) {
                 const values = Object.fromEntries(new FormData(form));
                 if (!values.name?.trim()) return;
-                await this.crudAddItem(values.section_id,values.name.trim(),values.description?.trim()||'',values.quantity);
+                await this.crudAddItem(values.section_id,values.name.trim(),values.description?.trim()||'',values.quantity,values.price);
                 this._resetMobileAddForm(form);
             },
             async submitQuickAdd(sectionId) {
@@ -503,7 +508,7 @@
                     const items = window.OfflineView.sortItems(state.items.filter(item => item.section_id === section.id && !item.completed), section.sort_mode);
                     total += items.length;
                     if (!items.length) return '';
-                    const rows = items.map(item => `<li><span class="print-box"></span><span class="print-name">${escape(item.name)}${item.uncertain ? ' <span class="print-uncertain">?</span>' : ''}</span>${item.quantity > 0 ? `<span class="print-qty">${item.quantity}×</span>` : ''}${item.description ? `<span class="print-note">${escape(item.description)}</span>` : ''}</li>`).join('');
+                    const rows = items.map(item => `<li><span class="print-box"></span><span class="print-name">${escape(item.name)}${item.uncertain ? ' <span class="print-uncertain">?</span>' : ''}</span>${item.quantity > 0 ? `<span class="print-qty">${item.quantity}×</span>` : ''}${item.price > 0 ? `<span class="print-price">${escape(window.Price.format(item.price))}</span>` : ''}${item.description ? `<span class="print-note">${escape(item.description)}</span>` : ''}</li>`).join('');
                     return `<section><h2>${escape(section.name)}</h2><ul>${rows}</ul></section>`;
                 }).join('');
                 // The app calls Ukrainian "ua"; the locale tag is "uk".

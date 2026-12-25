@@ -45,7 +45,7 @@ func newGuardHousehold(t *testing.T, name string) guardHousehold {
 	if err != nil {
 		t.Fatal(err)
 	}
-	item, err := db.CreateItem(section.ID, name+" milk", "", 1)
+	item, err := db.CreateItem(section.ID, name+" milk", "", 1, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

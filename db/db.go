@@ -210,6 +210,9 @@ func runMigrations() {
 
 	// Migration: users, workspaces and per-workspace data
 	migrateWorkspaces()
+
+	// Migration: Add price to items
+	migrateItemPrice()
 }
 
 func migrateToMultipleLists() {
@@ -361,6 +364,29 @@ func migrateItemQuantity() {
 	}
 
 	log.Println("Migration completed: Item quantity added")
+}
+
+func migrateItemPrice() {
+	var count int
+	err := DB.QueryRow("SELECT COUNT(*) FROM pragma_table_info('items') WHERE name='price'").Scan(&count)
+	if err != nil {
+		log.Println("Migration check failed:", err)
+		return
+	}
+
+	if count > 0 {
+		return // Already migrated
+	}
+
+	log.Println("Running migration: Adding price to items...")
+
+	_, err = DB.Exec("ALTER TABLE items ADD COLUMN price INTEGER DEFAULT 0")
+	if err != nil {
+		log.Println("Migration failed - adding price to items:", err)
+		return
+	}
+
+	log.Println("Migration completed: Item price added")
 }
 
 func migrateSectionSortMode() {

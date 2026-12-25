@@ -84,6 +84,7 @@
     #print-sheet .print-box { flex: none; width: 0.9em; height: 0.9em; border: 1pt solid #000; border-radius: 2pt; transform: translateY(0.1em); }
     #print-sheet .print-name { flex: 1; }
     #print-sheet .print-qty { font-weight: 700; }
+    #print-sheet .print-price { white-space: nowrap; }
     #print-sheet .print-note { flex-basis: 100%; padding-left: 1.4em; color: #555; font-size: 9.5pt; }
     #print-sheet .print-uncertain { color: #555; }
     #print-sheet .print-empty { font-size: 12pt; }

@@ -126,6 +126,7 @@ func exportListFromDB(list *db.List, sections []db.Section) ExportList {
 				Completed:   item.Completed,
 				Uncertain:   item.Uncertain,
 				Quantity:    item.Quantity,
+				Price:       item.Price,
 			})
 		}
 		exportList.Sections = append(exportList.Sections, exportSection)

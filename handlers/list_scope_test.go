@@ -26,7 +26,7 @@ func TestListSnapshotsAndStatsRemainScopedWhenAnotherTabChangesActiveList(t *tes
 		t.Fatal(err)
 	}
 	for _, name := range []string{"Milk", "Bread"} {
-		item, err := db.CreateItem(section.ID, name, "", 1)
+		item, err := db.CreateItem(section.ID, name, "", 1, 0)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -76,7 +76,7 @@ func TestPreparedItemWebhookKeepsContextAfterSectionDeletion(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create section: %v", err)
 	}
-	item, err := db.CreateItem(section.ID, "Milk", "", 1)
+	item, err := db.CreateItem(section.ID, "Milk", "", 1, 0)
 	if err != nil {
 		t.Fatalf("create item: %v", err)
 	}
@@ -159,7 +159,7 @@ func TestImportReplaceEmitsDeletedAndCreatedItemWebhooks(t *testing.T) {
 			if err != nil {
 				t.Fatalf("create existing section: %v", err)
 			}
-			if _, err := db.CreateItem(section.ID, "Old item", "", 1); err != nil {
+			if _, err := db.CreateItem(section.ID, "Old item", "", 1, 0); err != nil {
 				t.Fatalf("create existing item: %v", err)
 			}
 
@@ -212,7 +212,7 @@ func TestClearDatabaseEmitsDeletedItemWebhooks(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create section: %v", err)
 	}
-	if _, err := db.CreateItem(section.ID, "Milk", "", 1); err != nil {
+	if _, err := db.CreateItem(section.ID, "Milk", "", 1, 0); err != nil {
 		t.Fatalf("create item: %v", err)
 	}
 

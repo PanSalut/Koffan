@@ -246,6 +246,9 @@ func TestOfflineValidationRejectsInvalidFieldsAndReferences(t *testing.T) {
 		{"string boolean", "item", "completed", "true", false},
 		{"null boolean", "item", "completed", nil, false},
 		{"null quantity", "item", "quantity", nil, false},
+		{"negative price", "item", "price", -1, false},
+		{"fractional price", "item", "price", 2.49, false},
+		{"too high price", "item", "price", MaxItemPrice + 1, false},
 		{"null description", "item", "description", nil, false},
 		{"zero parent", "section", "list_id", 0, false},
 		{"deleted destination list", "section", "list_id", 999999, true},
@@ -466,7 +469,7 @@ func TestOfflineSnapshotExcludesReservedHistoryContainersAndCounters(t *testing.
 		t.Fatal(err)
 	}
 	for _, sectionID := range []int64{listSection.ID, historySection.ID} {
-		item, err := CreateItem(sectionID, "Hidden history", "", 1)
+		item, err := CreateItem(sectionID, "Hidden history", "", 1, 0)
 		if err != nil {
 			t.Fatal(err)
 		}

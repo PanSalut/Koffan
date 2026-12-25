@@ -197,3 +197,10 @@ test('all rendered action labels use existing translation keys', () => {
         assert.equal(typeof translation, 'string', `missing translation for ${key}`);
     }
 });
+
+test('a price is shown only for items that have one', () => {
+    const html = view.item({ ...base, price: 249 }, sections);
+    assert.match(html, /data-item-price="249"/);
+    assert.match(html, /x-text="Price\.format\(249\)"/);
+    assert.doesNotMatch(view.item(base, sections), /item-price"|class="item-price/);
+});
