@@ -44,7 +44,7 @@
             <span class="item-quantity px-1.5 py-0.5 text-xs font-medium bg-stone-100 dark:bg-stone-700 text-stone-600 dark:text-stone-300 rounded-full flex-shrink-0">{{.Item.Quantity}}x</span>
             {{end}}
             {{if gt .Item.Price 0}}
-            <span class="item-price ml-auto pl-2 flex-shrink-0 text-sm tabular-nums text-stone-600 dark:text-stone-300" x-text="Price.format({{.Item.Price}})"></span>
+            <span class="item-price ml-auto pl-2 flex-shrink-0 text-sm tabular-nums text-stone-600 dark:text-stone-300" x-text="Price.format({{if gt .Item.Quantity 1}}{{mul .Item.Price .Item.Quantity}}{{else}}{{.Item.Price}}{{end}})"></span>
             {{end}}
         </div>
         {{if .Item.Description}}

@@ -201,6 +201,7 @@ test('all rendered action labels use existing translation keys', () => {
 test('a price is shown only for items that have one', () => {
     const html = view.item({ ...base, price: 249 }, sections);
     assert.match(html, /data-item-price="249"/);
-    assert.match(html, /x-text="Price\.format\(249\)"/);
+    assert.match(html, /x-text="Price\.format\(498\)"/, 'the row shows price x quantity, like the totals');
+    for (const quantity of [0, 1]) assert.match(view.item({ ...base, price: 249, quantity }, sections), /x-text="Price\.format\(249\)"/);
     assert.doesNotMatch(view.item(base, sections), /item-price"|class="item-price/);
 });
