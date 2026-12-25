@@ -112,7 +112,9 @@
     "update_available": "Neue Version verfügbar",
     "delete_completed_count": "Gekaufte gelöscht: {{count}}",
     "checkbox_only": "Nur über den Kreis abhaken",
-    "checkbox_only_desc": "Ein Tippen auf den Produktnamen hakt es nicht mehr ab"
+    "checkbox_only_desc": "Ein Tippen auf den Produktnamen hakt es nicht mehr ab",
+    "show_prices": "Preise anzeigen",
+    "show_prices_desc": "Preis pro Produkt und Summen der Liste"
   },
   "login": {
     "title": "Anmeldung - Koffan",

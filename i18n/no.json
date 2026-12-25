@@ -112,7 +112,9 @@
     "update_available": "Ny versjon tilgjengelig",
     "delete_completed_count": "Slettet kjøpte: {{count}}",
     "checkbox_only": "Kryss av bare med sirkelen",
-    "checkbox_only_desc": "Et trykk på varenavnet merker den ikke lenger som kjøpt"
+    "checkbox_only_desc": "Et trykk på varenavnet merker den ikke lenger som kjøpt",
+    "show_prices": "Vis priser",
+    "show_prices_desc": "Pris per vare og summer for listen"
   },
   "login": {
     "title": "Innlogging - Koffan",

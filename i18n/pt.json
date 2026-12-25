@@ -112,7 +112,9 @@
     "update_available": "Nova versão disponível",
     "delete_completed_count": "Comprados eliminados: {{count}}",
     "checkbox_only": "Marcar só com o círculo",
-    "checkbox_only_desc": "Tocar no nome do produto já não o marca como comprado"
+    "checkbox_only_desc": "Tocar no nome do produto já não o marca como comprado",
+    "show_prices": "Mostrar preços",
+    "show_prices_desc": "Preço de cada produto e totais da lista"
   },
   "login": {
     "title": "Iniciar sessão - Koffan",

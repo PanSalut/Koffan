@@ -194,7 +194,7 @@
                     class="flex items-center gap-3"
                 >
                     <select name="section_id" x-ref="desktopSectionSelect" required
-                        class="w-32 border border-stone-200 dark:border-stone-600 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-pink-400 focus:border-transparent bg-stone-50 dark:bg-stone-700 text-stone-700 dark:text-stone-200">
+                        class="add-item-section w-40 border border-stone-200 dark:border-stone-600 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-pink-400 focus:border-transparent bg-stone-50 dark:bg-stone-700 text-stone-700 dark:text-stone-200">
                         {{range $index, $section := .Sections}}
                         <option value="{{$section.ID}}" {{if eq $index 0}}selected{{end}}>{{$section.Name}}</option>
                         {{end}}
@@ -225,8 +225,9 @@
                         </div>
                     </div>
                     <input type="text" name="description" :placeholder="t('items.note')" maxlength="500"
-                        class="w-32 border border-stone-200 dark:border-stone-600 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-pink-400 focus:border-transparent placeholder:text-stone-400 dark:placeholder:text-stone-500 bg-white dark:bg-stone-700 text-stone-800 dark:text-stone-100">
+                        class="add-item-note w-48 border border-stone-200 dark:border-stone-600 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-pink-400 focus:border-transparent placeholder:text-stone-400 dark:placeholder:text-stone-500 bg-white dark:bg-stone-700 text-stone-800 dark:text-stone-100">
                     <input type="text" inputmode="decimal" name="price" autocomplete="off" maxlength="12" :pattern="Price.pattern" :placeholder="t('items.price')" :title="t('items.price_hint')" :aria-label="t('items.price')"
+                        data-price-field
                         class="w-20 border border-stone-200 dark:border-stone-600 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-pink-400 bg-white dark:bg-stone-700 text-stone-800 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500">
                     <div class="flex items-center gap-1.5">
                         <button type="button"
@@ -423,7 +424,7 @@
                     </button>
                     <input type="hidden" name="quantity" :value="addItemQuantity">
                 </div>
-                <input type="text" inputmode="decimal" name="price" autocomplete="off" maxlength="12" :pattern="Price.pattern" :placeholder="t('items.price')" :title="t('items.price_hint')" :aria-label="t('items.price')"
+                <input type="text" inputmode="decimal" name="price" autocomplete="off" maxlength="12" :pattern="Price.pattern" :placeholder="t('items.price')" :title="t('items.price_hint')" :aria-label="t('items.price')" data-price-field
                     class="w-full border border-stone-200 dark:border-stone-600 rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-pink-400 bg-white dark:bg-stone-700 text-stone-800 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500">
                 <label class="flex items-center justify-between py-2 cursor-pointer select-none">
                     <span class="text-sm text-stone-600 dark:text-stone-300" x-text="t('items.add_more')"></span>
@@ -635,7 +636,7 @@
                         +
                     </button>
                 </div>
-                <input type="text" inputmode="decimal" x-model="editItemPrice" autocomplete="off" maxlength="12" :pattern="Price.pattern" :placeholder="t('items.price')" :title="t('items.price_hint')" :aria-label="t('items.price')"
+                <input type="text" inputmode="decimal" x-model="editItemPrice" autocomplete="off" maxlength="12" :pattern="Price.pattern" :placeholder="t('items.price')" :title="t('items.price_hint')" :aria-label="t('items.price')" data-price-field
                     class="w-full border border-stone-200 dark:border-stone-600 rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-pink-400 bg-white dark:bg-stone-700 text-stone-800 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500">
                 <div class="flex gap-3 pt-2">
                     <button type="button" @click="editingItem = null"
@@ -822,6 +823,21 @@
                         </div>
                         <span class="relative inline-flex h-6 w-11 flex-shrink-0 rounded-full transition-colors" :class="circleOnly ? 'bg-pink-400' : 'bg-stone-300 dark:bg-stone-500'">
                             <span class="absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform" :class="circleOnly && 'translate-x-5'"></span>
+                        </span>
+                    </button>
+                </div>
+
+                <!-- Item prices and totals -->
+                <div class="mb-6" x-data="{ showPrices: getShowPrices() }" @storage.window="showPrices = getShowPrices()">
+                    <button type="button" role="switch" :aria-checked="showPrices" data-setting="show-prices"
+                        @click="showPrices = !showPrices; setShowPrices(showPrices)"
+                        class="w-full flex items-center gap-3 p-3 bg-stone-50 dark:bg-stone-700 rounded-xl text-left hover:bg-stone-100 dark:hover:bg-stone-600 transition-colors">
+                        <div class="flex-1 min-w-0">
+                            <p class="text-sm font-medium text-stone-700 dark:text-stone-200" x-text="t('settings.show_prices')"></p>
+                            <p class="text-xs text-stone-400 dark:text-stone-500" x-text="t('settings.show_prices_desc')"></p>
+                        </div>
+                        <span class="relative inline-flex h-6 w-11 flex-shrink-0 rounded-full transition-colors" :class="showPrices ? 'bg-pink-400' : 'bg-stone-300 dark:bg-stone-500'">
+                            <span class="absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform" :class="showPrices && 'translate-x-5'"></span>
                         </span>
                     </button>
                 </div>

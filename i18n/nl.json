@@ -112,7 +112,9 @@
     "update_available": "Nieuwe update beschikbaar",
     "delete_completed_count": "Gekochte verwijderd: {{count}}",
     "checkbox_only": "Alleen met het rondje afvinken",
-    "checkbox_only_desc": "Tikken op de productnaam vinkt het niet meer af"
+    "checkbox_only_desc": "Tikken op de productnaam vinkt het niet meer af",
+    "show_prices": "Prijzen tonen",
+    "show_prices_desc": "Prijs per product en totalen van de lijst"
   },
   "login": {
     "title": "Aanmelden - Koffan",

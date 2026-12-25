@@ -19,6 +19,7 @@ function harness() {
         shoppingList: () => ({ init() {}, destroy() {}, request() {} }),
         homePage: () => ({}),
         Price: require('../static/price.js'),
+        getShowPrices: () => true,
         addEventListener() {}, removeEventListener() {}
     };
     const document = {
@@ -95,7 +96,7 @@ test('new temporary list, section and item remain editable before synchronizatio
 });
 
 test('prices can be added, edited, kept and removed', async () => {
-    const { app } = await modelHarness();
+    const { app, context } = await modelHarness();
     await app.crudAddItem(2, 'Butter', '', 0, '2,49');
     const id = app.crudState().items.find(item => item.name === 'Butter').id;
     assert.equal(app.crudFind('item', id).price, 249);
@@ -109,6 +110,9 @@ test('prices can be added, edited, kept and removed', async () => {
     };
     assert.equal(await edit('3'), 300);
     assert.equal(await edit('abc'), 300, 'unreadable text changes nothing');
+    context.window.getShowPrices = () => false;
+    assert.equal(await edit(''), 300, 'an edit with prices turned off keeps the price');
+    context.window.getShowPrices = () => true;
     assert.equal(await edit(''), 0);
 });
 

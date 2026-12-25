@@ -112,7 +112,9 @@
     "update_available": "Nouvelle version disponible",
     "delete_completed_count": "Achetés supprimés : {{count}}",
     "checkbox_only": "Cocher uniquement avec le cercle",
-    "checkbox_only_desc": "Toucher le nom d'un produit ne le marque plus comme acheté"
+    "checkbox_only_desc": "Toucher le nom d'un produit ne le marque plus comme acheté",
+    "show_prices": "Afficher les prix",
+    "show_prices_desc": "Prix de chaque produit et totaux de la liste"
   },
   "login": {
     "title": "Connexion - Koffan",

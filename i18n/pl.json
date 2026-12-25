@@ -112,7 +112,9 @@
     "update_available": "Dostępna nowa wersja",
     "delete_completed_count": "Usunięto kupione: {{count}}",
     "checkbox_only": "Zaznaczaj tylko kółkiem",
-    "checkbox_only_desc": "Dotknięcie nazwy produktu nie oznacza go jako kupionego"
+    "checkbox_only_desc": "Dotknięcie nazwy produktu nie oznacza go jako kupionego",
+    "show_prices": "Pokazuj ceny",
+    "show_prices_desc": "Cena każdego produktu i sumy listy"
   },
   "login": {
     "title": "Logowanie - Koffan",

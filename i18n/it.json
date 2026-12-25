@@ -112,7 +112,9 @@
     "update_available": "Nuova versione disponibile",
     "delete_completed_count": "Acquistati eliminati: {{count}}",
     "checkbox_only": "Spunta solo con il cerchio",
-    "checkbox_only_desc": "Toccare il nome del prodotto non lo segna più come comprato"
+    "checkbox_only_desc": "Toccare il nome del prodotto non lo segna più come comprato",
+    "show_prices": "Mostra prezzi",
+    "show_prices_desc": "Prezzo di ogni prodotto e totali della lista"
   },
   "login": {
     "title": "Accedi - Koffan",

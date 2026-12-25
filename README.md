@@ -58,7 +58,7 @@ I built the first version in **Next.js**, but it turned out to be very resource-
 - **New item position** - Choose in settings whether new products appear at the top or the bottom of a section
 - Mark products as purchased, with a short **Undo** after each tap (swipe it away when you don't need it), and an optional setting to mark them with the circle only
 - **Print** - A clean two-column sheet with what is left to buy, from the list header or Settings
-- **Prices (optional)** - A price per piece for each product, with totals of what is left to buy and already bought
+- **Prices (optional)** - A price per piece for each product, with totals of what is left to buy and already bought; off by default, turn it on in *Settings → Account*
 - Mark products as "uncertain" (can't find it in the store)
 - Real-time synchronization (WebSocket)
 - Responsive interface (mobile-first)

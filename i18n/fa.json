@@ -112,7 +112,9 @@
     "update_available": "نسخه جدید موجود است",
     "delete_completed_count": "خریداری‌شده‌های حذف‌شده: {{count}}",
     "checkbox_only": "علامت‌گذاری فقط با دایره",
-    "checkbox_only_desc": "لمس نام محصول دیگر آن را خریده‌شده علامت نمی‌زند"
+    "checkbox_only_desc": "لمس نام محصول دیگر آن را خریده‌شده علامت نمی‌زند",
+    "show_prices": "نمایش قیمت‌ها",
+    "show_prices_desc": "قیمت هر محصول و جمع کل لیست"
   },
   "login": {
     "title": "ورود - کوفان",

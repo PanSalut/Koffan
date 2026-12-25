@@ -112,7 +112,9 @@
     "update_available": "有新版本可用",
     "delete_completed_count": "已删除已购商品：{{count}}",
     "checkbox_only": "仅点击圆圈勾选",
-    "checkbox_only_desc": "点击商品名称不再将其标记为已购买"
+    "checkbox_only_desc": "点击商品名称不再将其标记为已购买",
+    "show_prices": "显示价格",
+    "show_prices_desc": "每件商品的价格和清单合计"
   },
   "login": {
     "title": "登录 - Koffan",

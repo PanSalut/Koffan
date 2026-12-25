@@ -449,9 +449,13 @@
             },
             async submitEditItem() {
                 if (!this.editingItem || !this.editItemName.trim()) return;
-                const price = window.Price.parse(this.editItemPrice);
-                if (price === null) return;
-                await this.crudMutate('item','update',this.editingItem.id,{name:this.editItemName.trim(),description:this.editItemDescription.trim(),quantity:Number(this.editItemQuantity)||0,price});
+                const values = {name:this.editItemName.trim(),description:this.editItemDescription.trim(),quantity:Number(this.editItemQuantity)||0};
+                // With prices turned off the field is hidden: leave a stored price alone.
+                if (window.getShowPrices()) {
+                    values.price = window.Price.parse(this.editItemPrice);
+                    if (values.price === null) return;
+                }
+                await this.crudMutate('item','update',this.editingItem.id,values);
                 this.editingItem = null;
             },
             async crudAddItem(sectionId,name,description='',quantity=0,priceText='') {
@@ -508,7 +512,7 @@
                     const items = window.OfflineView.sortItems(state.items.filter(item => item.section_id === section.id && !item.completed), section.sort_mode);
                     total += items.length;
                     if (!items.length) return '';
-                    const rows = items.map(item => `<li><span class="print-box"></span><span class="print-name">${escape(item.name)}${item.uncertain ? ' <span class="print-uncertain">?</span>' : ''}</span>${item.quantity > 0 ? `<span class="print-qty">${item.quantity}×</span>` : ''}${item.price > 0 ? `<span class="print-price">${escape(window.Price.format(item.price))}</span>` : ''}${item.description ? `<span class="print-note">${escape(item.description)}</span>` : ''}</li>`).join('');
+                    const rows = items.map(item => `<li><span class="print-box"></span><span class="print-name">${escape(item.name)}${item.uncertain ? ' <span class="print-uncertain">?</span>' : ''}</span>${item.quantity > 0 ? `<span class="print-qty">${item.quantity}×</span>` : ''}${item.price > 0 && window.getShowPrices() ? `<span class="print-price">${escape(window.Price.format(item.price))}</span>` : ''}${item.description ? `<span class="print-note">${escape(item.description)}</span>` : ''}</li>`).join('');
                     return `<section><h2>${escape(section.name)}</h2><ul>${rows}</ul></section>`;
                 }).join('');
                 // The app calls Ukrainian "ua"; the locale tag is "uk".

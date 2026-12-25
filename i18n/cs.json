@@ -112,7 +112,9 @@
     "update_available": "Dostupná nová verze",
     "delete_completed_count": "Smazáno koupených: {{count}}",
     "checkbox_only": "Označovat jen kolečkem",
-    "checkbox_only_desc": "Klepnutí na název produktu ho neoznačí jako koupený"
+    "checkbox_only_desc": "Klepnutí na název produktu ho neoznačí jako koupený",
+    "show_prices": "Zobrazit ceny",
+    "show_prices_desc": "Cena u každého produktu a součty seznamu"
   },
   "login": {
     "title": "Přihlášení - Koffan",
