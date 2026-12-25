@@ -181,23 +181,6 @@
         document.documentElement.classList.toggle('checkbox-only', getCheckboxOnly());
         window.addEventListener('storage', () => document.documentElement.classList.toggle('checkbox-only', getCheckboxOnly()));
 
-        // Prices are optional: CSS hides them unless this setting is on.
-        function showPricesKey() {
-            const user = document.querySelector('meta[name="koffan-user"]')?.content || 'local';
-            return 'showPrices:' + user;
-        }
-
-        function getShowPrices() {
-            return localStorage.getItem(showPricesKey()) === 'true';
-        }
-
-        function setShowPrices(value) {
-            localStorage.setItem(showPricesKey(), value);
-            document.documentElement.classList.toggle('show-prices', value);
-        }
-        document.documentElement.classList.toggle('show-prices', getShowPrices());
-        window.addEventListener('storage', () => document.documentElement.classList.toggle('show-prices', getShowPrices()));
-
         // Translation helper function
         function t(key, params) {
             const lang = window.currentLang;

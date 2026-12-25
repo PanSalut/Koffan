@@ -530,6 +530,9 @@ func importExportData(c *fiber.Ctx, exportData *ExportData, conflictResolution, 
 		if exportList.ShowCompleted != nil {
 			tx.Exec("UPDATE lists SET show_completed = ? WHERE id = ?", *exportList.ShowCompleted, list.ID)
 		}
+		if exportList.ShowPrices {
+			tx.Exec("UPDATE lists SET show_prices = TRUE WHERE id = ?", list.ID)
+		}
 
 		importedLists++
 

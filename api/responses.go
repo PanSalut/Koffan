@@ -79,6 +79,7 @@ type UpdateListRequest struct {
 	Name          string `json:"name,omitempty"`
 	Icon          string `json:"icon,omitempty"`
 	ShowCompleted *bool  `json:"show_completed,omitempty"`
+	ShowPrices    *bool  `json:"show_prices,omitempty"`
 }
 
 // CreateSectionRequest for creating a new section

@@ -1,5 +1,5 @@
 {{define "list"}}
-<div x-data="shoppingList()" x-init="init()" x-show="_crudReady || _crudShown" x-cloak @refresh-list.window="refreshList()" @beforeprint.window="preparePrint()" class="min-h-screen pb-28 md:pb-8 bg-stone-50 dark:bg-stone-900 transition-colors" data-list-id="{{.List.ID}}" data-show-completed="{{.ShowCompleted}}">
+<div x-data="shoppingList()" :class="showPrices && 'show-prices'" x-init="init()" x-show="_crudReady || _crudShown" x-cloak @refresh-list.window="refreshList()" @beforeprint.window="preparePrint()" class="min-h-screen pb-28 md:pb-8 bg-stone-50 dark:bg-stone-900 transition-colors" data-list-id="{{.List.ID}}" data-show-completed="{{.ShowCompleted}}">
     <div x-show="crudError" x-cloak role="alert" class="mx-auto max-w-4xl p-3 text-sm bg-amber-50 dark:bg-amber-950 text-amber-900 dark:text-amber-100">
         <span x-text="crudError"></span>
         <button @click="crudRetry()" class="underline ml-2" x-text="t('offline.retry')"></button>
@@ -827,21 +827,6 @@
                     </button>
                 </div>
 
-                <!-- Item prices and totals -->
-                <div class="mb-6" x-data="{ showPrices: getShowPrices() }" @storage.window="showPrices = getShowPrices()">
-                    <button type="button" role="switch" :aria-checked="showPrices" data-setting="show-prices"
-                        @click="showPrices = !showPrices; setShowPrices(showPrices)"
-                        class="w-full flex items-center gap-3 p-3 bg-stone-50 dark:bg-stone-700 rounded-xl text-left hover:bg-stone-100 dark:hover:bg-stone-600 transition-colors">
-                        <div class="flex-1 min-w-0">
-                            <p class="text-sm font-medium text-stone-700 dark:text-stone-200" x-text="t('settings.show_prices')"></p>
-                            <p class="text-xs text-stone-400 dark:text-stone-500" x-text="t('settings.show_prices_desc')"></p>
-                        </div>
-                        <span class="relative inline-flex h-6 w-11 flex-shrink-0 rounded-full transition-colors" :class="showPrices ? 'bg-pink-400' : 'bg-stone-300 dark:bg-stone-500'">
-                            <span class="absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform" :class="showPrices && 'translate-x-5'"></span>
-                        </span>
-                    </button>
-                </div>
-
                 <!-- UI Size Selection -->
                 <div class="mb-6">
                     <label class="block text-sm font-medium text-stone-600 dark:text-stone-400 mb-2" x-text="t('settings.ui_size')"></label>
@@ -913,6 +898,21 @@
                  x-transition:enter="transition ease-out duration-150"
                  x-transition:enter-start="opacity-0"
                  x-transition:enter-end="opacity-100">
+                <!-- Item prices and totals, saved with the list -->
+                <div class="mb-6">
+                    <button type="button" role="switch" :aria-checked="showPrices" data-setting="show-prices"
+                        @click="toggleShowPrices()"
+                        class="w-full flex items-center gap-3 p-3 bg-stone-50 dark:bg-stone-700 rounded-xl text-left hover:bg-stone-100 dark:hover:bg-stone-600 transition-colors">
+                        <div class="flex-1 min-w-0">
+                            <p class="text-sm font-medium text-stone-700 dark:text-stone-200" x-text="t('settings.show_prices')"></p>
+                            <p class="text-xs text-stone-400 dark:text-stone-500" x-text="t('settings.show_prices_desc')"></p>
+                        </div>
+                        <span class="relative inline-flex h-6 w-11 flex-shrink-0 rounded-full transition-colors" :class="showPrices ? 'bg-pink-400' : 'bg-stone-300 dark:bg-stone-500'">
+                            <span class="absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform" :class="showPrices && 'translate-x-5'"></span>
+                        </span>
+                    </button>
+                </div>
+
                 <!-- History section mapping mode -->
                 <div class="mb-6">
                     <label class="block text-sm font-medium text-stone-600 dark:text-stone-400 mb-3" x-text="t('settings.history_section_mode')"></label>

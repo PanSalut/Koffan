@@ -550,7 +550,7 @@ func offlineFields(values map[string]interface{}) ([]string, []interface{}) {
 
 func validateOfflineValues(operation OfflineOperation) (map[string]interface{}, error) {
 	allowed := map[string]map[string]bool{
-		"list":    {"name": true, "icon": true, "show_completed": true, "sort_order": true, "is_active": true},
+		"list":    {"name": true, "icon": true, "show_completed": true, "show_prices": true, "sort_order": true, "is_active": true},
 		"section": {"name": true, "list_id": true, "sort_mode": true, "sort_order": true},
 		"item":    {"name": true, "description": true, "quantity": true, "price": true, "completed": true, "uncertain": true, "section_id": true, "sort_order": true},
 	}[operation.Entity]
@@ -594,7 +594,7 @@ func validateOfflineValues(operation OfflineOperation) (map[string]interface{}, 
 				return nil, offlineInvalid("Invalid section sort mode")
 			}
 			values[field] = value
-		case "completed", "uncertain", "show_completed", "is_active":
+		case "completed", "uncertain", "show_completed", "show_prices", "is_active":
 			var value bool
 			if err := json.Unmarshal(raw, &value); err != nil {
 				return nil, offlineInvalid(field + " must be a boolean")

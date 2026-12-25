@@ -312,4 +312,11 @@ func TestItemPrice(t *testing.T) {
 	if status, body := apiCall(t, app, "POST", "/api/v1/batch", batch); status != http.StatusBadRequest {
 		t.Fatalf("batch with a negative price: %d %s", status, body)
 	}
+
+	for _, want := range []bool{true, false} {
+		status, body := apiCall(t, app, "PUT", "/api/v1/lists/"+id(workspace.list.ID), map[string]interface{}{"show_prices": want})
+		if list, err := db.GetListByID(workspace.list.ID); status != http.StatusOK || err != nil || list.ShowPrices != want {
+			t.Fatalf("show_prices = %v: %d %s, list = %#v, %v", want, status, body, list, err)
+		}
+	}
 }

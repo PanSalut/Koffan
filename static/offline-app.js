@@ -288,6 +288,7 @@
                 const icon = root.querySelector('[data-list-icon]');
                 if (icon) icon.textContent = list.icon;
                 this.showCompleted = list.show_completed;
+                this.showPrices = !!list.show_prices;
                 const sections = state.sections.filter(section => section.list_id === listId).sort(byOrder);
                 const sectionIds = new Set(sections.map(section => section.id));
                 const items = state.items.filter(item => sectionIds.has(item.section_id));
@@ -451,7 +452,7 @@
                 if (!this.editingItem || !this.editItemName.trim()) return;
                 const values = {name:this.editItemName.trim(),description:this.editItemDescription.trim(),quantity:Number(this.editItemQuantity)||0};
                 // With prices turned off the field is hidden: leave a stored price alone.
-                if (window.getShowPrices()) {
+                if (this.showPrices) {
                     values.price = window.Price.parse(this.editItemPrice);
                     if (values.price === null) return;
                 }
@@ -512,7 +513,7 @@
                     const items = window.OfflineView.sortItems(state.items.filter(item => item.section_id === section.id && !item.completed), section.sort_mode);
                     total += items.length;
                     if (!items.length) return '';
-                    const rows = items.map(item => `<li><span class="print-box"></span><span class="print-name">${escape(item.name)}${item.uncertain ? ' <span class="print-uncertain">?</span>' : ''}</span>${item.quantity > 0 ? `<span class="print-qty">${item.quantity}×</span>` : ''}${item.price > 0 && window.getShowPrices() ? `<span class="print-price">${escape(window.Price.format(item.price))}</span>` : ''}${item.description ? `<span class="print-note">${escape(item.description)}</span>` : ''}</li>`).join('');
+                    const rows = items.map(item => `<li><span class="print-box"></span><span class="print-name">${escape(item.name)}${item.uncertain ? ' <span class="print-uncertain">?</span>' : ''}</span>${item.quantity > 0 ? `<span class="print-qty">${item.quantity}×</span>` : ''}${item.price > 0 && list.show_prices ? `<span class="print-price">${escape(window.Price.format(item.price))}</span>` : ''}${item.description ? `<span class="print-note">${escape(item.description)}</span>` : ''}</li>`).join('');
                     return `<section><h2>${escape(section.name)}</h2><ul>${rows}</ul></section>`;
                 }).join('');
                 // The app calls Ukrainian "ua"; the locale tag is "uk".
@@ -627,6 +628,11 @@
                 await this.initCRUD();
                 const list = this.crudFind('list',id);
                 await this.crudMutate('list','update',list.id,{show_completed:!list.show_completed});
+            },
+            async toggleShowPrices() {
+                await this.initCRUD();
+                const list = this.crudFind('list',this.currentListId());
+                await this.crudMutate('list','update',list.id,{show_prices:!list.show_prices});
             },
             async deleteSelectedSections() {
                 if (!this.selectedSections.length || !confirm(t('confirm.delete_sections',{count:this.selectedSections.length}))) return;

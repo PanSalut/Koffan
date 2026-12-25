@@ -36,6 +36,9 @@ func TestPriceExportImportRoundTrip(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			if list, err = db.SetListShowPrices(list.ID, true); err != nil || !list.ShowPrices {
+				t.Fatalf("list = %#v, %v; want prices shown", list, err)
+			}
 			section, err := db.CreateSectionForList(list.ID, "Dairy")
 			if err != nil {
 				t.Fatal(err)
@@ -63,6 +66,10 @@ func TestPriceExportImportRoundTrip(t *testing.T) {
 			snapshot, err := db.GetOfflineSnapshot(db.DefaultWorkspaceID)
 			if err != nil || len(snapshot.Items) != 1 || snapshot.Items[0].Price != 249 || snapshot.Items[0].Quantity != 2 {
 				t.Fatalf("items after import = %#v, %v", snapshot.Items, err)
+			}
+			// CSV has no list settings.
+			if snapshot.Lists[0].ShowPrices != (format == "json") {
+				t.Fatalf("show_prices after %s import = %v", format, snapshot.Lists[0].ShowPrices)
 			}
 		})
 	}

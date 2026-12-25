@@ -213,6 +213,9 @@ func runMigrations() {
 
 	// Migration: Add price to items
 	migrateItemPrice()
+
+	// Migration: Add show_prices to lists
+	migrateListShowPrices()
 }
 
 func migrateToMultipleLists() {
@@ -433,6 +436,29 @@ func migrateListShowCompleted() {
 	}
 
 	log.Println("Migration completed: List show_completed added")
+}
+
+func migrateListShowPrices() {
+	var count int
+	err := DB.QueryRow("SELECT COUNT(*) FROM pragma_table_info('lists') WHERE name='show_prices'").Scan(&count)
+	if err != nil {
+		log.Println("Migration check failed:", err)
+		return
+	}
+
+	if count > 0 {
+		return // Already migrated
+	}
+
+	log.Println("Running migration: Adding show_prices to lists...")
+
+	_, err = DB.Exec("ALTER TABLE lists ADD COLUMN show_prices BOOLEAN DEFAULT FALSE")
+	if err != nil {
+		log.Println("Migration failed - adding show_prices to lists:", err)
+		return
+	}
+
+	log.Println("Migration completed: List show_prices added")
 }
 
 func Close() {

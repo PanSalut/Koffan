@@ -19,7 +19,6 @@ function harness() {
         shoppingList: () => ({ init() {}, destroy() {}, request() {} }),
         homePage: () => ({}),
         Price: require('../static/price.js'),
-        getShowPrices: () => true,
         addEventListener() {}, removeEventListener() {}
     };
     const document = {
@@ -95,8 +94,18 @@ test('new temporary list, section and item remain editable before synchronizatio
     assert.equal(app.crudFind('list', list.entity_id).icon, '🍎');
 });
 
+test('showing prices is saved with the list, off by default', async () => {
+    const { app } = await modelHarness();
+    assert.ok(!app.crudFind('list', 1).show_prices);
+    await app.toggleShowPrices();
+    assert.equal(app.crudFind('list', 1).show_prices, true);
+    await app.toggleShowPrices();
+    assert.equal(app.crudFind('list', 1).show_prices, false);
+});
+
 test('prices can be added, edited, kept and removed', async () => {
-    const { app, context } = await modelHarness();
+    const { app } = await modelHarness();
+    app.showPrices = true;
     await app.crudAddItem(2, 'Butter', '', 0, '2,49');
     const id = app.crudState().items.find(item => item.name === 'Butter').id;
     assert.equal(app.crudFind('item', id).price, 249);
@@ -110,9 +119,9 @@ test('prices can be added, edited, kept and removed', async () => {
     };
     assert.equal(await edit('3'), 300);
     assert.equal(await edit('abc'), 300, 'unreadable text changes nothing');
-    context.window.getShowPrices = () => false;
+    app.showPrices = false;
     assert.equal(await edit(''), 300, 'an edit with prices turned off keeps the price');
-    context.window.getShowPrices = () => true;
+    app.showPrices = true;
     assert.equal(await edit(''), 0);
 });
 

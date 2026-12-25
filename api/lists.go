@@ -211,6 +211,17 @@ func UpdateList(c *fiber.Ctx) error {
 		}
 	}
 
+	// Handle show_prices the same way
+	if req.ShowPrices != nil && *req.ShowPrices != list.ShowPrices {
+		list, err = db.SetListShowPrices(int64(id), *req.ShowPrices)
+		if err != nil {
+			return c.Status(fiber.StatusInternalServerError).JSON(ErrorResponse{
+				Error:   "update_failed",
+				Message: "Failed to update show_prices",
+			})
+		}
+	}
+
 	handlers.BroadcastUpdate(c, "list_updated", list)
 	return c.JSON(list)
 }

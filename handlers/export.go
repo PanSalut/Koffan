@@ -33,6 +33,7 @@ type ExportList struct {
 	Icon          string          `json:"icon"`
 	IsActive      bool            `json:"is_active"`
 	ShowCompleted *bool           `json:"show_completed,omitempty"`
+	ShowPrices    bool            `json:"show_prices,omitempty"`
 	Sections      []ExportSection `json:"sections"`
 }
 

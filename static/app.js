@@ -364,6 +364,9 @@ function shoppingList() {
             percentage: window.initialStats?.percentage || 0
         },
 
+        // Saved with the list, so it applies on every device
+        showPrices: false,
+
         // Sums of the item prices on this list, in hundredths
         priceTotals: { toBuy: 0, bought: 0, total: 0 },
 

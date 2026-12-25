@@ -59,6 +59,7 @@ type List struct {
 	SortOrder     int       `json:"sort_order"`
 	IsActive      bool      `json:"is_active"`
 	ShowCompleted bool      `json:"show_completed"`
+	ShowPrices    bool      `json:"show_prices"`
 	CreatedAt     time.Time `json:"created_at"`
 	UpdatedAt     int64     `json:"updated_at"`
 	Stats         Stats     `json:"stats,omitempty"`
@@ -91,7 +92,7 @@ type TemplateItem struct {
 // listSelectWithStats is a shared SELECT that joins lists with aggregated item stats in a single query.
 const listSelectWithStats = `
 	SELECT l.id, l.name, COALESCE(l.icon, '🛒'), l.sort_order, l.is_active,
-	       COALESCE(l.show_completed, TRUE), l.created_at, COALESCE(l.updated_at, 0),
+	       COALESCE(l.show_completed, TRUE), COALESCE(l.show_prices, FALSE), l.created_at, COALESCE(l.updated_at, 0),
 	       COALESCE(COUNT(i.id), 0) AS total_items,
 	       COALESCE(SUM(CASE WHEN i.completed = TRUE THEN 1 ELSE 0 END), 0) AS completed_items
 	FROM lists l
@@ -105,7 +106,7 @@ func scanListWithStats(scanner interface {
 }) (List, error) {
 	var l List
 	var total, completed int
-	if err := scanner.Scan(&l.ID, &l.Name, &l.Icon, &l.SortOrder, &l.IsActive, &l.ShowCompleted, &l.CreatedAt, &l.UpdatedAt, &total, &completed); err != nil {
+	if err := scanner.Scan(&l.ID, &l.Name, &l.Icon, &l.SortOrder, &l.IsActive, &l.ShowCompleted, &l.ShowPrices, &l.CreatedAt, &l.UpdatedAt, &total, &completed); err != nil {
 		return l, err
 	}
 	l.Stats.TotalItems = total
@@ -236,6 +237,15 @@ func ToggleListShowCompleted(id int64) (*List, error) {
 // SetListShowCompleted explicitly sets the show_completed flag on a list
 func SetListShowCompleted(id int64, value bool) (*List, error) {
 	_, err := DB.Exec(`UPDATE lists SET show_completed = ?, updated_at = strftime('%s', 'now') WHERE id = ?`, value, id)
+	if err != nil {
+		return nil, err
+	}
+	return GetListByID(id)
+}
+
+// SetListShowPrices sets whether a list shows item prices and totals
+func SetListShowPrices(id int64, value bool) (*List, error) {
+	_, err := DB.Exec(`UPDATE lists SET show_prices = ?, updated_at = strftime('%s', 'now') WHERE id = ?`, value, id)
 	if err != nil {
 		return nil, err
 	}

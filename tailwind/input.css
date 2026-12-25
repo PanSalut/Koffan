@@ -64,8 +64,8 @@
 /* "Tap the circle only" (#128): the item text is not a button then. */
 .checkbox-only .item-content { cursor: default; }
 
-/* Prices are off unless turned on in Settings > Account. */
-html:not(.show-prices) :is(.item-price, [data-price-field], [data-price-totals]) { display: none !important; }
+/* Prices are off unless the list has them turned on. */
+[data-list-id]:not(.show-prices) :is(.item-price, [data-price-field], [data-price-totals]) { display: none !important; }
 /* The price field takes its room in the desktop add form from these two. */
 .show-prices :is(.add-item-section, .add-item-note) { width: 8rem; }
 
